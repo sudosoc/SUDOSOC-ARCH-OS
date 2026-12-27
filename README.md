@@ -1,0 +1,170 @@
+# SUDOSOC ARCH OS
+
+One system that runs Linux, Windows and Android software side by side, with a
+security toolkit on top.
+
+Short name: **SUDOSOC OS**. Base: **Arch Linux**.
+
+---
+
+## What this actually is
+
+This is not a new kernel and not a new operating system written from scratch.
+It is an Arch Linux system configured so that three application ecosystems run
+on it at the same time:
+
+| Layer   | How it runs                               | Honest limits                                                    |
+|---------|-------------------------------------------|------------------------------------------------------------------|
+| Linux   | Natively                                  | None                                                              |
+| Windows | Wine / Proton translating the Win32 API   | Not 100%. Anti-cheat, kernel drivers and some DRM will not run.    |
+| Android | Waydroid — a container on the host kernel | Needs a real kernel with binder. Will not work inside WSL.         |
+
+Anything claiming a single OS that runs all three *natively* is wrong: Windows
+programs need the NT kernel and a closed-source Win32, Android needs Binder,
+ART and SurfaceFlinger. Translation layers are the only honest answer, and they
+are good enough that most software just works.
+
+## Requirements
+
+- Arch Linux, already installed and booting
+- A normal user account with `sudo`
+- ~25 GB free on `/`
+- x86_64 (ARM works for Linux and Android; Wine on ARM is a different story)
+- A kernel with binder. The stock `linux` and `linux-zen` kernels ship
+  `rust_binder`; anything else gets `binder_linux-dkms` installed automatically.
+
+Not supported: WSL (no real kernel access, so Waydroid cannot run), and VMs
+without nested virtualisation.
+
+## Install
+
+```bash
+git clone <your-repo-url> sudosoc-arch-os
+cd sudosoc-arch-os
+chmod +x install.sh
+./install.sh
+```
+
+See every command without changing anything:
+
+```bash
+./install.sh --dry-run
+```
+
+Non-interactive:
+
+```bash
+./install.sh --desktop=kde --android=gapps --yes
+```
+
+### Options
+
+| Option | Values |
+|---|---|
+| `--desktop=` | `kde` (default) · `gnome` · `hyprland` · `none` |
+| `--android=` | `gapps` · `vanilla` · `none` |
+| `--skip=` | comma list of `desktop,windows,android,security,branding` |
+| `--yes` | accept the default for every prompt |
+| `--dry-run` | print commands, change nothing |
+
+## After installing
+
+Reboot. The binder module and the new user groups both need it.
+
+```bash
+sudosoc-android start          # bring the Android layer up
+sudosoc-arsenal                # the security tool manager
+sudosoc-run-exe program.exe    # or just double-click the .exe
+```
+
+Double-clicking an `.apk` installs it into the Android layer; double-clicking an
+`.exe` or `.msi` runs it under Wine.
+
+### Play Store
+
+If you chose the GAPPS image, Play Store refuses to sign in until the device is
+registered with Google — once, by hand:
+
+```bash
+sudosoc-android register       # prints the Android ID
+```
+
+Paste it at <https://google.com/android/uncertified>, wait 10–20 minutes, then
+`sudosoc-android restart`.
+
+## SUDOSOC Arsenal
+
+A single window for every security tool on the system.
+
+- A curated catalogue of ~90 tools across 10 categories, each with an Arabic
+  description
+- Type three characters and the search reaches past the catalogue into **every
+  enabled repository**, BlackArch included
+- Install, update and remove without a terminal — a graphical password prompt
+  feeds `sudo` directly and nothing is stored
+- Package sources are resolved live from `pacman`, so an entry never breaks when
+  a tool moves between the official repos, the AUR and BlackArch
+
+BlackArch is wired up as a repository but none of its thousands of packages are
+installed up front. The installer prints the SHA1 of `strap.sh` and asks you to
+compare it against blackarch.org before running it.
+
+## Layout
+
+```
+install.sh                  orchestrator; parses options, asks, runs the modules
+lib/
+  common.sh                 logging, prompts, package helpers
+  00-preflight.sh           environment checks — refuses to run where it would break
+  10-base.sh                repos, multilib, build tools, AUR helper
+  20-desktop.sh             KDE / GNOME / Hyprland
+  30-windows.sh             Wine, Bottles, Proton-GE, .exe association
+  40-android.sh             binder, Waydroid, ARM translation, .apk association
+  50-security.sh            BlackArch repo, core tools, Arsenal
+  60-branding.sh            os-release, wallpapers, colours, fastfetch
+  70-finalize.sh            verification and the closing summary
+arsenal/
+  arsenal.py                the tool manager
+  catalog.json              the curated catalogue
+  askpass.py                graphical sudo password prompt
+  logo.svg
+branding/
+  make-wallpapers.py        regenerates the wallpapers from the palette
+  wallpapers/
+```
+
+Each module is a function (`step_base`, `step_windows`, …) sourced by
+`install.sh`. Adding a stage means dropping in `lib/NN-name.sh` and calling it.
+
+## Palette
+
+| Role | Hex |
+|---|---|
+| Background | `#0A0A0A` |
+| Panel | `#141414` |
+| Border | `#242424` |
+| Muted text | `#8A8A8A` |
+| Text | `#E8E6E3` |
+| Accent | `#2A5894` |
+| Alert | `#8B1A26` |
+
+## Known limits
+
+- Wine will not run anti-cheat games, kernel-level drivers, or some DRM.
+- Waydroid runs one Android instance. It keeps running in the background after
+  you close an app and costs RAM and battery until stopped.
+- Play Store apps that are ARM-only need the translation layer the installer
+  adds; a few still misbehave.
+- Quiet-mode and some Waydroid features behave differently per kernel.
+- Tested on x86_64 Arch. Other bases are not supported by this script.
+
+## Roadmap
+
+1. `archiso` profile so this ships as a bootable ISO rather than a script
+2. Arsenal: tool groups, saved sets, export and import
+3. A first-run setup wizard
+4. ARM64 support
+
+## Licence
+
+MIT.
