@@ -631,11 +631,53 @@ show_status() {
     say ""
 }
 
+# key=value for anything that wants to read this rather than look at it.
+# Parsing the human table means guessing at column padding, and a label
+# that happens to be one character longer silently drops a row.
+porcelain() {
+    local mode="locked"
+    [[ -r "$STATE" ]] && mode="$(cat "$STATE")"
+    echo "mode=$mode"
+
+    if have firewall-cmd && systemctl is-active --quiet firewalld 2>/dev/null; then
+        echo "firewall=$(priv firewall-cmd --get-default-zone || echo unknown)"
+        echo "lab_sources=$(priv firewall-cmd --zone=sudosoc-lab --list-sources || echo '')"
+    else
+        echo "firewall="
+        echo "lab_sources="
+    fi
+
+    if have aa-status && grep -qw apparmor /sys/kernel/security/lsm 2>/dev/null; then
+        echo "apparmor=active"
+        echo "apparmor_enforced=$(priv aa-status --enforced || echo '')"
+        echo "apparmor_complaining=$(priv aa-status --complaining || echo '')"
+    else
+        echo "apparmor=inactive"
+        echo "apparmor_enforced="
+        echo "apparmor_complaining="
+    fi
+
+    if systemctl is-active --quiet auditd 2>/dev/null; then
+        echo "auditd=running"
+        echo "audit_rules=$(priv auditctl -l | grep -c . || echo '')"
+    else
+        echo "auditd=stopped"
+        echo "audit_rules="
+    fi
+
+    echo "ptrace_scope=$(sysctl -n kernel.yama.ptrace_scope 2>/dev/null || echo '')"
+    echo "ip_forward=$(sysctl -n net.ipv4.ip_forward 2>/dev/null || echo '')"
+    echo "sshd=$(systemctl is-active sshd 2>/dev/null || true)"
+    echo "privileged=$PRIV_OK"
+}
+
 case "${1:-status}" in
+    --porcelain|porcelain) porcelain ;;
     lab)      set_mode lab ;;
     locked)   set_mode locked ;;
     apply)    m="locked"; [[ -r "$STATE" ]] && m="$(cat "$STATE")"; set_mode "$m" ;;
-    status|"") show_status ;;
+    status) [[ "${2:-}" == "--porcelain" ]] && porcelain || show_status ;;
+    "")     show_status ;;
     -h|--help)
         cat <<'EOF'
 sudosoc-mode - switch SUDOSOC ARCH OS between two postures
@@ -647,6 +689,8 @@ sudosoc-mode - switch SUDOSOC ARCH OS between two postures
                           networks, AppArmor complaining, tool services
                           up, forwarding and ptrace available
   sudosoc-mode apply      re-apply the stored mode
+  sudosoc-mode --porcelain
+                          the same state as key=value, for scripts
 
 What it changes is listed in /etc/sudosoc/mode.conf
 EOF

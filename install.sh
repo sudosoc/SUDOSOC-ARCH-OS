@@ -16,7 +16,7 @@ SUDOSOC_VERSION="0.2.0"
 
 # shellcheck source=lib/common.sh
 source "$SUDOSOC_ROOT/lib/common.sh"
-for module in 00-preflight 10-base 20-desktop 30-windows 40-android 50-security 55-hardening 60-branding 70-finalize; do
+for module in 00-preflight 10-base 20-desktop 30-windows 40-android 50-security 55-hardening 60-branding 66-settings 70-finalize; do
     # shellcheck disable=SC1090
     source "$SUDOSOC_ROOT/lib/${module}.sh"
 done
@@ -40,7 +40,7 @@ Options:
   --desktop=kde|gnome|hyprland|none   pick the desktop without being asked
   --android=gapps|vanilla|none        pick the Android image without being asked
   --skip=a,b,c                        skip stages: base desktop windows
-                                      android security hardening branding
+                                      android security hardening branding settings
   --only=a,b,c                        run ONLY these stages (plus preflight),
                                       e.g. --only=security to redo one part
   --restart                           ignore what an earlier run finished
@@ -137,6 +137,7 @@ main() {
     _plan_line security  "Security tools + the Arsenal manager"
     _plan_line hardening "Hardening: firewall, AppArmor, auditd, two modes"
     _plan_line branding  "SUDOSOC branding"
+    _plan_line settings  "Themes, boot splashes and SUDOSOC Settings"
 
     printf '\n%s%s%s\n\n' "$C_AMBER" \
         "This downloads several gigabytes and takes 30-90 minutes." "$C_RESET"
@@ -163,6 +164,7 @@ main() {
     run_stage security  step_security
     run_stage hardening step_hardening
     run_stage branding  step_branding
+    run_stage settings  step_settings
     step_finalize
 
     local mins=$(( ($(date +%s) - started) / 60 ))

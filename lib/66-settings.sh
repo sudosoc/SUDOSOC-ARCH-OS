@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+#
+# The theme engine, the boot splashes, and SUDOSOC Settings.
+#
+# This runs after branding because it replaces what branding set up with
+# something the user can change afterwards: branding puts one look on the
+# machine, this puts a chooser in their hands.
+
+step_settings() {
+    step "SUDOSOC Settings and themes"
+
+    _settings_deps
+    _settings_themes
+    _settings_splash
+    _settings_tools
+    _settings_app
+    _settings_first_theme
+
+    ok "Settings installed - open it from the menu or: sudosoc-settings"
+}
+
+_settings_deps() {
+    log "GUI dependencies..."
+    pac_install python-pyqt6 python-pyqt6-sip
+}
+
+_settings_themes() {
+    log "Theme palettes..."
+    run sudo install -d -m 755 /usr/share/sudosoc/themes
+    local f count=0
+    for f in "$SUDOSOC_ROOT"/themes/*.json; do
+        [[ -f "$f" ]] || continue
+        run sudo install -m 644 "$f" /usr/share/sudosoc/themes/
+        count=$((count + 1))
+    done
+    ok "$count themes available."
+}
+
+_settings_splash() {
+    log "Boot splash styles..."
+    run sudo install -d -m 755 /usr/share/sudosoc/splash/styles
+    local f
+    for f in "$SUDOSOC_ROOT"/branding/splash/styles/*.script; do
+        [[ -f "$f" ]] || continue
+        run sudo install -m 644 "$f" /usr/share/sudosoc/splash/styles/
+    done
+
+    # Assets are per theme, so the whole tree goes across rather than a
+    # flat copy - a splash drawn in another theme's accent is worse than
+    # no splash at all.
+    local d name
+    for d in "$SUDOSOC_ROOT"/branding/splash/assets/*/; do
+        [[ -d "$d" ]] || continue
+        name="$(basename "$d")"
+        run sudo install -d -m 755 "/usr/share/sudosoc/splash/assets/$name"
+        run_sh "sudo install -m 644 '$d'*.png '/usr/share/sudosoc/splash/assets/$name/'"
+    done
+}
+
+_settings_tools() {
+    log "Theme and splash commands..."
+    run sudo install -m 755 "$SUDOSOC_ROOT/tools/sudosoc-theme" \
+        /usr/local/bin/sudosoc-theme
+    run sudo install -m 755 "$SUDOSOC_ROOT/tools/build-splash" \
+        /usr/local/bin/build-splash
+    run sudo install -m 755 "$SUDOSOC_ROOT/tools/doctor.sh" \
+        /usr/local/bin/sudosoc-doctor
+}
+
+_settings_app() {
+    log "Settings application..."
+    run sudo install -d -m 755 /usr/lib/sudosoc
+    run sudo install -m 644 "$SUDOSOC_ROOT/settings/sudosoc_settings.py" \
+        /usr/lib/sudosoc/sudosoc_settings.py
+
+    # Detached, for the same reason Arsenal is: a settings window that
+    # holds a terminal open until you close it is not a system app.
+    write_root_file /usr/local/bin/sudosoc-settings <<'EOF'
+#!/usr/bin/env bash
+APP=/usr/lib/sudosoc/sudosoc_settings.py
+if [[ "${1:-}" == "--debug" ]]; then shift; exec python3 "$APP" "$@"; fi
+log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/sudosoc"; mkdir -p "$log_dir"
+log="$log_dir/settings.log"
+setsid python3 "$APP" "$@" >>"$log" 2>&1 </dev/null &
+pid=$!; disown "$pid" 2>/dev/null || true
+sleep 0.6
+if ! kill -0 "$pid" 2>/dev/null; then
+    echo "Settings exited at once. Last lines of $log:" >&2
+    tail -n 15 "$log" >&2; exit 1
+fi
+EOF
+    run sudo chmod 755 /usr/local/bin/sudosoc-settings
+
+    write_root_file /usr/share/applications/sudosoc-settings.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=SUDOSOC Settings
+Name[ar]=إعدادات SUDOSOC
+Comment=Themes, security mode, Windows and Android layers, maintenance
+Comment[ar]=الثيمات ووضع الأمان وطبقتي ويندوز وأندرويد والصيانة
+Exec=sudosoc-settings
+Icon=sudosoc
+Terminal=false
+Categories=Settings;System;
+Keywords=sudosoc;theme;security;settings;
+EOF
+}
+
+_settings_first_theme() {
+    [[ "${DRY_RUN:-0}" == "1" ]] && return 0
+    local theme="${SUDOSOC_THEME:-blood-moon}"
+    log "Applying the $theme theme..."
+    /usr/local/bin/sudosoc-theme apply "$theme" >/dev/null 2>&1 \
+        || warn "Could not apply the theme - try: sudosoc-theme apply $theme"
+    sudo /usr/local/bin/sudosoc-theme system "$theme" >/dev/null 2>&1 \
+        || warn "Could not update the login and boot screens."
+    return 0
+}

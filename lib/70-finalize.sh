@@ -52,6 +52,15 @@ step_finalize() {
         _check "boot splash" test -f /usr/share/plymouth/themes/sudosoc/sudosoc.plymouth
     fi
 
+    if ! skipped settings; then
+        _check "sudosoc-settings"  test -x /usr/local/bin/sudosoc-settings
+        _check "sudosoc-theme"     test -x /usr/local/bin/sudosoc-theme
+        _check "themes installed"  bash -c \
+            'ls /usr/share/sudosoc/themes/*.json >/dev/null 2>&1'
+        _check "splash styles"     bash -c \
+            'ls /usr/share/sudosoc/splash/styles/*.script >/dev/null 2>&1'
+    fi
+
     [[ "${DESKTOP:-none}" != "none" ]] && _check "display manager" \
         bash -c 'systemctl is-enabled sddm.service || systemctl is-enabled gdm.service'
 
@@ -91,6 +100,8 @@ ${C_LIGHTGRAY}sudosoc-arsenal${C_RESET}        security tool manager
 ${C_LIGHTGRAY}sudosoc-android${C_RESET}        control the Android layer
 ${C_LIGHTGRAY}sudosoc-run-exe <file>${C_RESET} run a Windows program
 ${C_LIGHTGRAY}sudosoc-mode${C_RESET}           switch between lab and locked
+${C_LIGHTGRAY}sudosoc-settings${C_RESET}       themes, security, layers, maintenance
+${C_LIGHTGRAY}sudosoc-theme${C_RESET}          change the look from a terminal
 
   ${C_OFFWHITE}How to run things:${C_RESET}
 Windows program   double-click the .exe

@@ -50,6 +50,12 @@ FILES=(
     /usr/local/bin/sudosoc-android
     /usr/local/bin/sudosoc-run-exe
     /usr/local/bin/sudosoc-mode
+    /usr/local/bin/sudosoc-settings
+    /usr/local/bin/sudosoc-theme
+    /usr/local/bin/build-splash
+    /usr/local/bin/sudosoc-doctor
+    /usr/share/applications/sudosoc-settings.desktop
+    /usr/share/plymouth/themes/sudosoc
     /usr/lib/sudosoc
     /usr/share/sudosoc
     /usr/share/applications/sudosoc-arsenal.desktop
