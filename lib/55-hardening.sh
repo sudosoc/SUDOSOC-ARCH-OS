@@ -350,8 +350,8 @@ apply_firewall() {
 
 apply_apparmor() {
     have aa-status || { note "AppArmor tools missing - profiles unchanged."; return 0; }
-    aa-status --enabled 2>/dev/null || {
-        note "AppArmor is not active in the kernel - profiles unchanged."
+    grep -qw apparmor /sys/kernel/security/lsm 2>/dev/null || {
+        note "AppArmor is not in this kernel's LSM list - reboot, then: sudosoc-mode apply"
         return 0
     }
 
@@ -484,6 +484,24 @@ set_mode() {
     fi
 }
 
+# Showing the status must never pop a password box. Anything needing root
+# goes through priv(), which uses sudo non-interactively and simply fails
+# if there is no cached timestamp - the line then says so instead of
+# asking. PRIV_OK records whether that worked, so the footer can tell you
+# the difference between "nothing to report" and "not allowed to look".
+PRIV_OK=1
+
+priv() {
+    if [[ $EUID -eq 0 ]]; then
+        "$@" 2>/dev/null
+    elif sudo -n true 2>/dev/null; then
+        sudo -n "$@" 2>/dev/null
+    else
+        PRIV_OK=0
+        return 1
+    fi
+}
+
 show_status() {
     local mode="locked"
     [[ -r "$STATE" ]] && mode="$(cat "$STATE")"
@@ -491,32 +509,47 @@ show_status() {
     say ""
     printf '  SUDOSOC mode: %s%s%s\n\n' "$G" "$mode" "$N"
 
-    if have firewall-cmd && systemctl is-active --quiet firewalld 2>/dev/null; then
-        printf '  firewall   %s\n' "$(firewall-cmd --get-default-zone 2>/dev/null)"
-        local src
-        src="$(firewall-cmd --zone=sudosoc-lab --list-sources 2>/dev/null)"
+    local zone src
+    if ! have firewall-cmd || ! systemctl is-active --quiet firewalld 2>/dev/null; then
+        printf '  firewall   %snot running%s\n' "$R" "$N"
+    elif zone="$(priv firewall-cmd --get-default-zone)" && [[ -n "$zone" ]]; then
+        printf '  firewall   %s\n' "$zone"
+        src="$(priv firewall-cmd --zone=sudosoc-lab --list-sources)"
         printf '  lab zone   %s\n' "${src:-(no sources - inbound rejected)}"
     else
-        printf '  firewall   %snot running%s\n' "$R" "$N"
+        printf '  firewall   running (need root to read the zones)\n'
     fi
 
-    if have aa-status && aa-status --enabled 2>/dev/null; then
-        printf '  apparmor   %s enforcing, %s complaining\n' \
-            "$(aa-status --enforced 2>/dev/null)" \
-            "$(aa-status --complaining 2>/dev/null)"
+    # /sys/kernel/security/lsm is world readable, so whether AppArmor is
+    # live in this kernel can be answered without asking for anything.
+    local enf com
+    if ! have aa-status; then
+        printf '  apparmor   %snot installed%s\n' "$A" "$N"
+    elif ! grep -qw apparmor /sys/kernel/security/lsm 2>/dev/null; then
+        printf '  apparmor   %snot active in this kernel - reboot after the install%s\n' "$A" "$N"
+    elif enf="$(priv aa-status --enforced)" && [[ -n "$enf" ]]; then
+        com="$(priv aa-status --complaining)"
+        printf '  apparmor   active: %s enforcing, %s complaining\n' "$enf" "${com:-?}"
     else
-        printf '  apparmor   %snot active in the kernel%s\n' "$A" "$N"
+        printf '  apparmor   active (need root for the profile counts)\n'
     fi
 
-    if systemctl is-active --quiet auditd 2>/dev/null; then
-        printf '  auditd     running, %s rules\n' "$(auditctl -l 2>/dev/null | wc -l)"
-    else
+    local rules
+    if ! systemctl is-active --quiet auditd 2>/dev/null; then
         printf '  auditd     %snot running%s\n' "$A" "$N"
+    elif rules="$(priv auditctl -l)"; then
+        printf '  auditd     running, %s rules\n' "$(printf '%s\n' "$rules" | grep -c .)"
+    else
+        printf '  auditd     running (need root to count the rules)\n'
     fi
 
     printf '  ptrace     %s\n' "$(sysctl -n kernel.yama.ptrace_scope 2>/dev/null || echo '?')"
     printf '  forwarding %s\n' "$(sysctl -n net.ipv4.ip_forward 2>/dev/null || echo '?')"
     printf '  sshd       %s\n' "$(systemctl is-active sshd 2>/dev/null || true)"
+
+    if [[ "$PRIV_OK" == "0" ]]; then
+        printf '\n  %sSome lines need root: sudo sudosoc-mode%s\n' "$D" "$N"
+    fi
     say ""
 }
 
