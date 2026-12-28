@@ -427,15 +427,22 @@ apply_apparmor() {
     local enf com
     enf="$(aa-status --enforced 2>/dev/null)"
     com="$(aa-status --complaining 2>/dev/null)"
-    if [[ "$1" == "lab" ]]; then
-        if [[ "${enf:-0}" -gt 0 ]]; then
-            bad "AppArmor: $com complaining, but $enf still enforcing."
-            bad "Those can still block a tool. See which: aa-status"
-        else
-            good "AppArmor: all $com profiles complaining - logs, does not block."
-        fi
-    else
+    if [[ "$1" != "lab" ]]; then
         good "AppArmor: $enf enforcing, $com complaining."
+    elif [[ "${enf:-0}" -eq 0 ]]; then
+        good "AppArmor: all $com profiles complaining - logs, does not block."
+    elif (( ${#rejects[@]} )); then
+        # Known reason, and usually a harmless one: the files above are
+        # profile fragments meant to be pulled into another profile, so
+        # the tools will not rewrite them. On Arch these are the LXC
+        # container profiles, which confine containers - Waydroid - and
+        # not anything you start from a shell.
+        good "AppArmor: $com complaining."
+        note "$enf stay enforcing - from the files above, which the tools cannot rewrite."
+        note "Those confine containers, not your shell. If a tool does misbehave: aa-status"
+    else
+        bad "AppArmor: $com complaining, but $enf still enforcing for no clear reason."
+        bad "Those can still block a tool. See which: aa-status"
     fi
 }
 

@@ -168,7 +168,7 @@ sudosoc-mode lab        working a target
 | | `locked` | `lab` |
 |---|---|---|
 | Firewall | all inbound rejected | inbound allowed from private ranges only |
-| AppArmor | enforcing | complain — logs, never blocks |
+| AppArmor | enforcing | complain — logs, never blocks (see below) |
 | Tool services | stopped | started (`postgresql` by default) |
 | auditd | base rules | base rules plus `ptrace` and `mount` |
 | `ptrace_scope` | 1 | 0 |
@@ -183,6 +183,14 @@ address still hits the rejecting one. Lab mode is not an open host.
 
 `sudosoc-mode.service` re-applies the stored mode at boot, so a reboot never
 quietly leaves you in the wrong posture.
+
+A handful of profiles stay enforcing in lab mode, and that is fine. The files
+under `/etc/apparmor.d/lxc/` are fragments meant to be pulled into another
+profile rather than standalone ones, so `aa-complain` will not rewrite them.
+What they confine is LXC containers — Waydroid — not anything started from a
+shell, so leaving them alone costs nothing and forcing them into complain mode
+would only weaken the Android container's isolation. The switch names them and
+says so rather than reporting a clean sweep it did not make.
 
 What the switch is allowed to touch lives in `/etc/sudosoc/mode.conf`.
 
