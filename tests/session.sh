@@ -13,7 +13,7 @@ bad=0; say() { if (( $1 )); then echo "  [x]  $2"; bad=1; else echo "  [ok] $2";
 
 p=/usr/share/plasma-wayland-protocols/fake-input.xml
 wayland-scanner client-header $p /tmp/fake-input.h && wayland-scanner private-code $p /tmp/fake-input.c \
-    && cc -I/tmp "$here/pointer.c" /tmp/fake-input.c -lwayland-client -o /tmp/pointer || { echo "  [x]  The pointer did not build"; exit 1; }
+    && cc -I/tmp "$here/pointer.c" /tmp/fake-input.c -lwayland-client -lm -o /tmp/pointer || { echo "  [x]  The pointer did not build"; exit 1; }
 
 env -u WAYLAND_DISPLAY kwin_wayland --virtual --width 1906 --height 1053 --socket wayland-test --no-lockscreen >"$out/kwin.log" 2>&1 &
 for _ in $(seq 40); do [[ -S "$XDG_RUNTIME_DIR/wayland-test" ]] && break; sleep .5; done

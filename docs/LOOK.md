@@ -55,10 +55,14 @@ supplied pictures, cropped and enlarged to 2560 x 1440.
 ## Settings, and the right click menu
 
 There is one Settings window. Its sections are on the left and each has tabs
-along the top; Plasma's own panels open inside it as tabs next to ours, and
+along the top. Where there are many, as in Hardware and Advanced, the tabs are
+groups and a second row under them has the pages. Plasma's own panels open inside it as tabs next to ours, and
 anything that asks for System Settings lands there. A panel that ever takes the
 window down is remembered and opened on its own from then on. To get Plasma's
 window by itself: `/usr/bin/systemsettings`.
+
+Date and time is ours, because Plasma's panel tries to set the clock before the
+automatic one has let go of it, and fails with "Unable to set current time".
 
 The desktop menu holds Change Wallpaper, Change Theme, Settings and Arsenal next
 to the usual entries. In the file manager, *Create New* offers a script, a

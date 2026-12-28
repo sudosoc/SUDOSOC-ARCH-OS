@@ -10,13 +10,13 @@ bin/                    commands: sudosoc, sudosoc-theme, sudosoc-doctor,
                         sudosoc-update, sudosoc-snapshot, sudosoc-share,
                         build-splash, build-grub
 apps/
-  arsenal/              the tool manager and its catalogue
-  settings/             Settings: system.py asks and tells the machine,
-                        parts.py is cards and rows, pages/ is one file per page,
-                        panels.py and bridge/ bring Plasma's panels in
+  arsenal/              the store: store.py knows what there is and where from,
+                        cards.py draws the grid, words.py has both languages
+  settings/             Settings: pages/ is one file per page, panels.py and bridge/ bring Plasma's panels in
   welcome/              the first minutes
-  common/               what our windows share: the skin, the password prompt,
-                        Open with, Inspect
+  common/               what our windows share: the skin; system.py, which asks
+                        and tells the machine; parts.py, cards and rows; the
+                        password prompt, the dock, Open with, Inspect
 branding/
   identity/             core.py holds the colours, the corner and the mark;
                         art.py draws the icons; gen_*.py turn a palette into files
@@ -53,7 +53,8 @@ Put `installer/stages/NN-name.sh` in place with a `step_name` function, add a
 Add a class to `apps/settings/pages` with `title`, `icon`, `about` and `words`
 (what the search should find it by), fill it in `build()`, ask the machine in
 `shown()` with `system.probe`, and put it in a section in `pages/__init__.py`,
-where a Plasma panel is one `K("kcm_name", "Title")`. Never call
+where a Plasma panel is one `K("kcm_name", "Title")`. A section with more tabs
+than a row can show takes groups instead. Never call
 `subprocess` from a page: the window would stop while it waits.
 
 ## Tests
@@ -64,8 +65,9 @@ name and link leads somewhere, every theme draws, every window of ours opens.
 `tests/full.sh <group>` installs on a clean Arch in a container, restarts it and
 looks again: every tab of Settings, every theme, a real Windows program writing
 to the shared folder, both protection modes. GitHub runs it on changes and every
-Monday, because Arch moves even when this project does not. A container has no
-boot menu, no display and no Android, so those are still checked by hand.
+Monday, because Arch moves even when this project does not. It also starts a real Wayland session on a
+pretend graphics card, moves the pointer, and keeps the pictures. A container has
+no boot menu and no Android, so those are still checked by hand.
 
 ## Where things end up
 

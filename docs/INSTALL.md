@@ -135,7 +135,7 @@ is about to do before doing it, and can be opened again with `sudosoc welcome`.
 
 ```bash
 sudosoc-android start          # bring the Android layer up
-sudosoc-arsenal                # the security tool manager
+sudosoc-arsenal                # programs and security tools
 sudosoc-run-exe program.exe    # or just double-click the .exe
 ```
 

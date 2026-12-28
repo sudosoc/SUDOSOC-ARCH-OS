@@ -1,5 +1,33 @@
 # Changes
 
+## 0.6.0 - 2026-12-29
+
+**Added**
+- Arsenal is now the one store: programs and security tools from Arch,
+  BlackArch, Flathub and the AUR, with pictures, descriptions and a choice of
+  source. It takes over from Discover, which could not find most of the tools.
+- The menu can be changed: pin, hide, icon size, which entries it has. It has a
+  Settings entry, and right-clicking a program adds it to the dock or the
+  desktop, or opens its page in Arsenal.
+- The dock can be changed: a + at its end, a page in Settings and `sudosoc dock`
+  add programs, folders, links and actions, and choose how it hides. A strip at
+  the bottom edge, in the middle, brings it up.
+- Hardware in Settings, with everything Info Center had.
+- One notice a day when updates are waiting, Flathub and the AUR included.
+- Health says when nothing accelerates the drawing, and why animations are off.
+
+**Changed**
+- Advanced is sorted into groups with a second row of tabs.
+- The prompt shows who you are and the system, on plates in the theme's colours,
+  and says when a command failed or took long.
+- Scroll bars are wider, with a track, and light up under the pointer.
+- Entries that did the same job as another left the menu: 15 of them.
+
+**Fixed**
+- Drop-down lists had no arrow and were too tall.
+- Rows ran out of their card in some of Plasma's panels.
+- "Unable to set current time" when choosing a time zone.
+
 ## 0.5.0 - 2026-12-28
 
 **Added**

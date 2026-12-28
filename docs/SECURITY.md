@@ -1,18 +1,11 @@
 # Protection
 
-## SUDOSOC Arsenal
+## Arsenal
 
-A single window for every security tool on the system.
-
-- A curated catalogue of ~97 tools across 10 categories, described in both
-  English and Arabic — the window opens in English and the header button
-  switches it, with the choice remembered
-- Type three characters and the search reaches past the catalogue into **every
-  enabled repository**, BlackArch included
-- Install, update and remove without a terminal — a graphical password prompt
-  feeds `sudo` directly and nothing is stored
-- Package sources are resolved live from `pacman`, so an entry never breaks when
-  a tool moves between the official repos, the AUR and BlackArch
+97 security tools chosen by us, in ten groups and described in English and
+Arabic, next to everything else that can be installed here. The search reaches
+every repository, BlackArch included. How it works is in
+[Programs, the menu and the dock](PROGRAMS.md).
 
 BlackArch is wired up as a repository but none of its thousands of packages are
 installed up front. The installer downloads `strap.sh`, computes its SHA-256,

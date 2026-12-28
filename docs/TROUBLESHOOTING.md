@@ -20,6 +20,12 @@ sudo reboot
 
 It needs snapshots to have been on: [Updates and the way back](RECOVERY.md).
 
+## If windows do not animate
+
+Settings > Look > Motion offering only *None* means nothing accelerates the
+drawing: usual in a virtual machine without 3D. Settings > System > Health says
+so under *Graphics*, and can turn the animations on anyway.
+
 ## If something does not draw
 
 | Where | Way out |
