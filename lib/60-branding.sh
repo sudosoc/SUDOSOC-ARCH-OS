@@ -224,13 +224,16 @@ _branding_sddm() {
 
     # A drop-in rather than /etc/sddm.conf: the package owns that file and
     # an update can replace it, taking the theme choice with it.
+    # Nothing but the theme. An earlier version of this also set
+    # GreeterEnvironment here, which was a guess with no reason behind it:
+    # that key replaces SDDM's own default environment rather than adding
+    # to it, and the distribution puts things there that decide which
+    # greeter binary runs. Setting it sent SDDM to the X11 greeter instead
+    # of the Wayland one and the screen stayed black. A theme file has no
+    # business touching that.
     write_root_file /etc/sddm.conf.d/10-sudosoc.conf <<'EOF'
 [Theme]
 Current=sudosoc
-
-[General]
-# Wayland greeter where the session supports it; SDDM falls back on its own.
-GreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell
 EOF
     ok "Login screen set to the SUDOSOC theme."
     # A greeter that will not draw leaves you with no way in from the
