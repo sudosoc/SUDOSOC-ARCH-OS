@@ -9,8 +9,9 @@
 - A kernel with binder. The stock `linux` and `linux-zen` kernels ship
   `rust_binder`; anything else gets `binder_linux-dkms` installed automatically.
 
-Not supported: WSL (no real kernel access, so Waydroid cannot run), and VMs
-without nested virtualisation.
+Under WSL the Android layer is skipped: there is no real kernel to run it on.
+Under VMware it installs but does not draw; see
+[Known limits](TROUBLESHOOTING.md#known-limits).
 
 ## Install
 
@@ -55,7 +56,8 @@ Non-interactive:
 |---|---|
 | `--desktop=` | `kde` (default) · `gnome` · `hyprland` · `none` |
 | `--android=` | `gapps` · `vanilla` · `none` |
-| `--skip=` | comma list of `base,desktop,windows,android,security,hardening,branding,settings,cursors` |
+| `--browser=` | `firefox` (default) · `chromium` · `none` |
+| `--skip=` | comma list of `base,desktop,windows,android,security,hardening,branding,settings,cursors,recovery` |
 | `--only=` | run only these stages, e.g. `--only=security` to redo one part |
 | `--restart` | ignore what an earlier run finished and do every stage again |
 | `--yes` | accept the default for every prompt |
@@ -84,6 +86,15 @@ country: Egypt has very few Arch mirrors of its own, and the nearest mirror is
 often not the fastest.
 
 ## Updating
+
+Packages, with the news read and a snapshot taken first
+([how](RECOVERY.md)):
+
+```
+sudosoc update
+```
+
+SUDOSOC itself:
 
 ```
 sudosoc upgrade                 # the desktop, the settings and the boot screens
@@ -118,6 +129,10 @@ turn off — you may well have wanted them anyway.
 
 Reboot. The binder module and the new user groups both need it.
 
+The first time you log in, Welcome asks for the time zone, the keyboard, a look,
+the protection mode, a browser and whether you want snapshots. It shows what it
+is about to do before doing it, and can be opened again with `sudosoc welcome`.
+
 ```bash
 sudosoc-android start          # bring the Android layer up
 sudosoc-arsenal                # the security tool manager
@@ -126,6 +141,13 @@ sudosoc-run-exe program.exe    # or just double-click the .exe
 
 Double-clicking an `.apk` installs it into the Android layer; double-clicking an
 `.exe` or `.msi` runs it under Wine.
+
+### One folder for all three
+
+`sudosoc share setup` makes `~/Shared`. Windows programs see it as drive `S:`,
+Android as Internal storage > Shared, connected each time Android starts.
+`sudosoc open <file>`, or *Open with Linux, Windows or Android* in the right
+click menu, picks a side for a file.
 
 ### Play Store
 

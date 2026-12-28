@@ -7,19 +7,24 @@ installer/
   common.sh             logging, prompts, package helpers, backups
   stages/NN-name.sh     one file per stage, sourced in order
 bin/                    commands: sudosoc, sudosoc-theme, sudosoc-doctor,
+                        sudosoc-update, sudosoc-snapshot, sudosoc-share,
                         build-splash, build-grub
 apps/
   arsenal/              the tool manager and its catalogue
-  settings/             SUDOSOC Settings: system.py asks and tells the machine,
-                        parts.py is cards and rows, pages/ is one file per page
-  common/               what our windows share: the skin, the password prompt
+  settings/             Settings: system.py asks and tells the machine,
+                        parts.py is cards and rows, pages/ is one file per page,
+                        panels.py and bridge/ bring Plasma's panels in
+  welcome/              the first minutes
+  common/               what our windows share: the skin, the password prompt,
+                        Open with, Inspect
 branding/
   identity/             core.py holds the colours, the corner and the mark;
                         art.py draws the icons; gen_*.py turn a palette into files
   shell/                login, lock, power, startup, launcher, panel layout
+  menus/                right click entries and the Create New templates
   boot/ cursors/ fonts/ sounds/ terminal/ wallpapers/
 themes/                 one JSON palette per theme
-tests/                  what has to pass before a push
+tests/                  check.sh before a push; full.sh installs it all in a container
 docs/
 ```
 
@@ -47,8 +52,20 @@ Put `installer/stages/NN-name.sh` in place with a `step_name` function, add a
 
 Add a class to `apps/settings/pages` with `title`, `icon`, `about` and `words`
 (what the search should find it by), fill it in `build()`, ask the machine in
-`shown()` with `system.probe`, and list it in `pages/__init__.py`. Never call
+`shown()` with `system.probe`, and put it in a section in `pages/__init__.py`,
+where a Plasma panel is one `K("kcm_name", "Title")`. Never call
 `subprocess` from a page: the window would stop while it waits.
+
+## Tests
+
+`tests/check.sh` takes a minute and changes nothing: scripts parse, every icon
+name and link leads somewhere, every theme draws, every window of ours opens.
+
+`tests/full.sh <group>` installs on a clean Arch in a container, restarts it and
+looks again: every tab of Settings, every theme, a real Windows program writing
+to the shared folder, both protection modes. GitHub runs it on changes and every
+Monday, because Arch moves even when this project does not. A container has no
+boot menu, no display and no Android, so those are still checked by hand.
 
 ## Where things end up
 

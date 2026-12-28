@@ -28,11 +28,15 @@ removing are in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```
 sudosoc                    how things stand
-sudosoc settings [page]    look, protection, updates, system health
+sudosoc settings [page]    everything there is to set, in one window
+sudosoc update             read the Arch news, take a snapshot, update
+sudosoc snapshot           a way back when an update breaks something
 sudosoc arsenal            security tools
 sudosoc theme set <id>     change everything on screen at once
 sudosoc mode lab|locked    open for testing, or closed for daily use
 sudosoc run <file.exe>     a Windows program
+sudosoc open <file>        open anything with Linux, Windows or Android
+sudosoc share              one folder all three can see
 sudosoc upgrade            fetch and install the latest SUDOSOC
 ```
 
@@ -58,6 +62,7 @@ are good enough that most software just works.
 | | |
 |---|---|
 | [Installing, updating, removing](docs/INSTALL.md) | Requirements, options, logs, after the first restart |
+| [Updates and the way back](docs/RECOVERY.md) | News first, snapshots, undoing an update |
 | [Protection](docs/SECURITY.md) | Arsenal, the two modes, what is hardened and what is not |
 | [The look](docs/LOOK.md) | Themes, icons, wallpapers, boot splash, making your own |
 | [When something is wrong](docs/TROUBLESHOOTING.md) | Ways out, and the known limits |
@@ -80,8 +85,7 @@ tool descriptions to Arabic. The choice is remembered in
 
 1. `archiso` profile so this ships as a bootable ISO rather than a script
 2. Arsenal: tool groups, saved sets, export and import
-3. A first-run setup wizard
-4. ARM64 support
+3. ARM64 support
 
 ## Licence
 

@@ -51,7 +51,8 @@ step_android() {
 
     [[ "$ANDROID" == "none" ]] && { log "Skipping the Android layer."; return 0; }
 
-    _android_binder || warn "Continuing, but Android will not start until binder works."
+    local ready=1
+    _android_binder || { ready=0; warn "Continuing, but Android will not start until binder works."; }
     _android_install_waydroid || return 0
     _android_init "$ANDROID"
     _android_integration
@@ -60,6 +61,12 @@ step_android() {
     _android_helper_script
     _android_apk_association
 
+    if [[ "${DRY_RUN:-0}" != "1" && ! -f /var/lib/waydroid/waydroid.cfg ]]; then ready=0; fi
+    if (( ! ready )); then
+        warn "The Android layer is not ready. The lines above say why; once that is fixed:"
+        warn "    ./install.sh --only=android --android=$ANDROID"
+        return 0
+    fi
     ok "Android layer ready"
     if [[ "$ANDROID" == "gapps" ]]; then
         cat <<'EN'

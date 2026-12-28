@@ -1,5 +1,23 @@
 # Changes
 
+## 0.5.0 - 2026-12-28
+
+**Added**
+- One Settings window. SUDOSOC Settings and Plasma's System Settings are now the
+  same thing: sections, each with tabs, and one search over all of it.
+- Snapshots before every package operation, and a way back. See docs/RECOVERY.md.
+- `sudosoc update`: the Arch news first, then a snapshot, then everything.
+- Arsenal shows the script of an AUR package before running it.
+- Welcome, for the first time you log in.
+- The installer asks for a browser.
+- One folder for Linux, Windows and Android, and one *Open with* for the three.
+- Inspect: what a file really is, before opening it.
+- `tests/full.sh`: a full install on a clean Arch, run on GitHub every week.
+
+**Changed**
+- The right click menus: our entries on the desktop, Create New templates, a
+  Security group, denser rows, and red for what deletes.
+
 ## 0.4.0 - 2026-12-28
 
 **Added**

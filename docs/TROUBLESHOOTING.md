@@ -1,12 +1,24 @@
 # When something is wrong
 
-Start with **SUDOSOC Settings > System health**. It names the problem and, where
+Start with **Settings > System > Health**. It names the problem and, where
 there is one, has the button that fixes it. Without a desktop:
 
 ```
 sudosoc            # how things stand
 sudosoc doctor     # the full report, saved to a file you can share
 ```
+
+## If an update broke something
+
+Ctrl+Alt+F3 if there is no desktop, log in, then:
+
+```
+sudosoc snapshot list
+sudosoc snapshot restore <name>
+sudo reboot
+```
+
+It needs snapshots to have been on: [Updates and the way back](RECOVERY.md).
 
 ## If something does not draw
 

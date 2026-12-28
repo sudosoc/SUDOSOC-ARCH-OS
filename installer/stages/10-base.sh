@@ -7,7 +7,10 @@ step_base() {
     if [[ "$MULTILIB_ON" == "0" ]]; then
         log "Enabling multilib..."
         run_sh "sudo sed -i '/^#\\[multilib\\]/,/^#Include = .*mirrorlist/ s/^#//' /etc/pacman.conf"
+        # Some images ship a pacman.conf without the commented-out lines.
         grep -qE '^\s*\[multilib\]' /etc/pacman.conf 2>/dev/null \
+            || run_sh "printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' | sudo tee -a /etc/pacman.conf >/dev/null"
+        [[ "${DRY_RUN:-0}" == "1" ]] || grep -qE '^\s*\[multilib\]' /etc/pacman.conf 2>/dev/null \
             || warn "Could not enable multilib automatically - do it by hand in /etc/pacman.conf"
     fi
 

@@ -50,6 +50,7 @@ class Welcome(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
+        self.heads, self.fine = [], True
         self.stack = QStackedWidget()
         root.addWidget(self.stack, 1)
         foot = QWidget()
@@ -94,6 +95,7 @@ class Welcome(QWidget):
         n.setFont(skin.head_font(21))
         t.addWidget(n)
         a = skin.muted(about)
+        self.heads.append((n, a))
         a.setWordWrap(True)
         t.addWidget(a)
         h.addLayout(t, 1)
@@ -268,7 +270,7 @@ class Welcome(QWidget):
             self.later.hide()
             self.back.setEnabled(False)
             self.next.setEnabled(False)
-            self.at = -1
+            self.at, self.fine = -1, True
             self.step()
         else:
             self.end()
@@ -322,6 +324,8 @@ class Welcome(QWidget):
         if self.at >= len(self.jobs):
             self.next.setEnabled(True)
             self.next.setText("Finish")
+            self.heads[-1][0].setText("Done" if self.fine else "Almost all of it")
+            self.heads[-1][1].setText("All of this can be changed in Settings")
             self.jobs = []
             return
         _, args, root = self.jobs[self.at]
@@ -329,8 +333,16 @@ class Welcome(QWidget):
         self.runner.run(args, "", "Done.", root=root)
 
     def did(self, code, says):
-        self.rows[self.at].set("ok" if code == 0 else "bad", says.replace("Details has the reason.", "Try it again from Settings."))
+        self.fine = self.fine and code == 0
+        self.rows[self.at].set("ok" if code == 0 else "bad", says if code == 0 else self.why(says))
         self.step()                     # one that failed does not stop the rest
+
+    def why(self, says):
+        """The last thing the command itself said, when we have no better words."""
+        if "Details" not in says:
+            return says
+        last = [x.strip() for x in re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", self.runner.text).splitlines() if x.strip()]
+        return (last[-1][:140] if last else "It did not finish.") + "  Settings can try again."
 
     def end(self):
         DONE.parent.mkdir(parents=True, exist_ok=True)

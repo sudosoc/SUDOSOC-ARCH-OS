@@ -19,6 +19,16 @@ installed up front. The installer downloads `strap.sh`, computes its SHA-256,
 scrapes the sum BlackArch publishes for that same file, and refuses to run the
 script unless the two match.
 
+An AUR package is a script written by anyone. Before one runs, Arsenal shows it
+and marks the lines worth reading: downloads, `sudo`, a pipe into a shell, a
+checksum that is skipped. Install stays off until you say you have read it.
+
+## Looking at a file before opening it
+
+Right click > Security > Inspect, or `sudosoc inspect <file>`. It says what the
+file really is, whatever its name claims, gives its hashes, and pulls out the
+addresses and commands written in it. It runs nothing and sends nothing.
+
 ## Hardening — two modes
 
 A security workstation pulls in two directions. Day to day you want it shut:

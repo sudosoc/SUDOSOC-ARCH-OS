@@ -77,6 +77,7 @@ _settings_wallpapers() {
         return 0
     fi
     # An earlier version left packages that point at pictures no longer shipped.
+    sudo install -d -m 755 /usr/share/wallpapers
     sudo find /usr/share/wallpapers -maxdepth 1 -name 'SUDOSOC-*' -exec rm -r -- {} +
     local f id name dir tmp size
     tmp="$(mktemp -d)"

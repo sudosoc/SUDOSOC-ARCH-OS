@@ -12,6 +12,8 @@ set -euo pipefail
 
 SUDOSOC_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export SUDOSOC_ROOT
+# Not set in every kind of session, and more than one stage uses it.
+USER="${USER:-$(id -un)}"; export USER
 SUDOSOC_VERSION="$(cat "$SUDOSOC_ROOT/VERSION")"
 
 # shellcheck source=installer/common.sh

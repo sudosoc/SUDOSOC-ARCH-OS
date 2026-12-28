@@ -52,6 +52,21 @@ The first two sets are drawn at 3840 x 2160 by the code in
 `branding/wallpapers/src`; `make-set.py` remakes the first. The two under Artwork are
 supplied pictures, cropped and enlarged to 2560 x 1440.
 
+## Settings, and the right click menu
+
+There is one Settings window. Its sections are on the left and each has tabs
+along the top; Plasma's own panels open inside it as tabs next to ours, and
+anything that asks for System Settings lands there. A panel that ever takes the
+window down is remembered and opened on its own from then on. To get Plasma's
+window by itself: `/usr/bin/systemsettings`.
+
+The desktop menu holds Change Wallpaper, Change Theme, Settings and Arsenal next
+to the usual entries. In the file manager, *Create New* offers a script, a
+Python file, a Markdown note and a finding report, and *Security* checks a file:
+what it really is, its hashes, and what is written inside it. Deleting is red.
+Which entries appear is yours to change in the file manager's settings; the
+theme sets them once and does not touch them again.
+
 ## Boot splash
 
 Three styles - `eclipse`, `slash`, `console` - with a password prompt for an
