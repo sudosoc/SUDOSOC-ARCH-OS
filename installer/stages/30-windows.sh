@@ -9,7 +9,7 @@ step_windows() {
     pac_install wine wine-mono wine-gecko winetricks \
                 lib32-mesa lib32-vulkan-icd-loader vulkan-icd-loader \
                 lib32-libpulse lib32-alsa-plugins \
-                lib32-gnutls lib32-gst-plugins-base-libs \
+                lib32-gnutls \
                 gnu-free-fonts ttf-liberation
 
     log "Bottles (isolated Windows prefixes)..."

@@ -31,6 +31,7 @@ windows-installed)
     t "A Windows program runs" bash -c 'has "$@"' _ "Microsoft Windows" timeout 300 wine cmd /c ver
     t "The shared folder is made" sudosoc-share setup
     t "A file goes in" sudosoc-share add /tmp/note.txt
+    t "A second one does not replace it" bash -c 'sudosoc-share add /tmp/note.txt; test -f "$HOME/Shared/note (2).txt"'
     t "Windows reads it on drive S:" bash -c 'has "$@"' _ "from the other side" timeout 120 wine cmd /c type 'S:\note.txt'
     t "Windows writes there" bash -c "timeout 120 wine cmd /c 'echo hello>S:\\back.txt'; grep -q hello ~/Shared/back.txt"
     t "An .exe has its opener" bash -c 'has "$@"' _ sudosoc-wine-exe xdg-mime query default application/vnd.microsoft.portable-executable ;;

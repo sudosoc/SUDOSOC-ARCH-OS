@@ -55,6 +55,16 @@ case "${1:-status}" in
         command -v bindfs >/dev/null && echo bindfs=yes || echo bindfs=no ;;
     add)
         shift; mkdir -p "$DIR"
-        for f in "$@"; do cp -rn --backup=none -- "$f" "$DIR/" && echo "$DIR/$(basename "$f")"; done ;;
+        bad=0
+        for f in "$@"; do
+            n="$(basename -- "$f")" to="$DIR/$(basename -- "$f")" i=2
+            # Nothing already there is written over: "report (2).pdf" instead.
+            while [[ -e $to ]]; do
+                if [[ $n == ?*.* && ! -d $f ]]; then to="$DIR/${n%.*} ($i).${n##*.}"; else to="$DIR/$n ($i)"; fi
+                i=$((i + 1))
+            done
+            if cp -r -- "$f" "$to"; then echo "$to"; else bad=1; fi
+        done
+        exit $bad ;;
     *) sed -n '3,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

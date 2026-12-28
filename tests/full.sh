@@ -20,7 +20,7 @@ case "$group" in
 esac
 box="sudosoc-test-$group"
 # These cannot pass in a container. Anything else that fails is a fault.
-allowed='AppArmor on the kernel line|auditd|Android image|AppArmor package'
+allowed='AppArmor is not in this kernel|AppArmor on the kernel line|auditd|Android image|AppArmor package'
 
 docker build -q -t sudosoc-test - <<'D' >/dev/null
 FROM archlinux:latest
