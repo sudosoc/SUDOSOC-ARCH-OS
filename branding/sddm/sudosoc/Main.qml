@@ -4,9 +4,13 @@
 // typing into. The user is picked from a list only when there is more than
 // one account, because on a single-user machine that row is noise.
 
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
+// Unversioned, which is the Qt6 form. Versioned imports here name Qt5
+// module versions that Qt6 does not provide, and an import that does not
+// resolve means the file never loads at all - a black screen, with the
+// greeter reporting that it started.
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
 Rectangle {
     id: root
@@ -84,18 +88,21 @@ Rectangle {
                 font.pixelSize: 11
             }
 
-            // One account: show the name. Several: let them be chosen.
+            // One account: just name it. Several: let them be picked.
             Text {
                 Layout.fillWidth: true
                 visible: userModel.count <= 1
                 horizontalAlignment: Text.AlignHCenter
-                text: userModel.count === 1
-                      ? userModel.data(userModel.index(0, 0), Qt.UserRole + 1) || ""
-                      : ""
+                text: userBox.currentText
                 color: root.cMuted
                 font.pixelSize: 12
             }
 
+            // Always present so currentText is always the chosen account;
+            // only shown when there is in fact a choice to make. Reading the
+            // name this way keeps Qt.UserRole out of it - that is a C++
+            // constant, and whether QML can see it is not something to bet
+            // a login screen on.
             ComboBox {
                 id: userBox
                 Layout.fillWidth: true
@@ -188,9 +195,7 @@ Rectangle {
         if (root.busy) return
         root.busy = true
         message.text = ""
-        var index = userModel.count > 1 ? userBox.currentIndex : 0
-        var name = userModel.data(userModel.index(index, 0), Qt.UserRole + 1)
-        sddm.login(name, passwordField.text, sessionBox.currentIndex)
+        sddm.login(userBox.currentText, passwordField.text, sessionBox.currentIndex)
     }
 
     Connections {

@@ -203,6 +203,25 @@ _branding_sddm() {
         run sudo install -m 644 "$f" /usr/share/sddm/themes/sudosoc/
     done
 
+    # A theme whose QML will not load leaves a black screen and a greeter
+    # that reports it started, which is a miserable thing to debug from a
+    # TTY. If the toolkit's own linter is here, ask it first, and leave the
+    # stock greeter in place rather than enable something that cannot draw.
+    local linter=""
+    for linter in /usr/lib/qt6/bin/qmllint qmllint qmllint-qt6; do
+        have_cmd "$linter" || [[ -x "$linter" ]] || continue
+        log "Checking the theme loads..."
+        if "$linter" "$src/Main.qml" >/dev/null 2>&1; then
+            ok "The theme's QML is valid."
+        else
+            warn "The login theme did not pass $linter - leaving SDDM on its"
+            warn "current theme rather than handing you a black screen."
+            "$linter" "$src/Main.qml" 2>&1 | grep -i error | head -5
+            return 0
+        fi
+        break
+    done
+
     # A drop-in rather than /etc/sddm.conf: the package owns that file and
     # an update can replace it, taking the theme choice with it.
     write_root_file /etc/sddm.conf.d/10-sudosoc.conf <<'EOF'
