@@ -13,6 +13,9 @@ Window {
     width: wanted; height: 5
     color: "transparent"
     visible: true
+    // Said outright: a window declared inside a panel otherwise belongs to it,
+    // and a panel with a visible window of its own never hides.
+    transientParent: null
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
     LayerShell.Window.scope: "sudosoc-dock-edge"
     LayerShell.Window.layer: LayerShell.Window.LayerTop

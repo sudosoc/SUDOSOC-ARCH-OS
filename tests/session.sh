@@ -29,7 +29,7 @@ differs() { python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat
 
 /tmp/pointer 953 400; shot 1-desktop
 sudosoc-dock >"$out/dock.txt"; say $? "The dock answers"
-sudosoc-dock hide auto; sleep 3; shot 2-hidden; differs 1-desktop 2-hidden; say $? "The dock hides"
+sudosoc-dock hide auto; say $? "It takes a new way of hiding"; sleep 5; shot 2-hidden; differs 1-desktop 2-hidden; say $? "The dock hides"
 # Down to the edge and no further than a virtual machine would let it: three
 # pixels short of the last row.
 /tmp/pointer 953 900 953 1000 953 1049; sleep 1.5; shot 3-called; differs 2-hidden 3-called; say $? "Near the bottom edge, in the middle, it comes up"

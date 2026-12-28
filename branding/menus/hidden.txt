@@ -14,6 +14,12 @@ org.kde.kwrite
 org.kde.kjournaldbrowser
 # for when a program crashed; it opens by itself then
 org.kde.drkonqi.coredump.gui
+# our Welcome asks the first questions
+org.kde.plasma-welcome
+org.kde.plasma.welcome
+# a spinning cube, to test a driver
+vkcube
+vkcubepp
 # Qt's own developer tools
 assistant
 designer
