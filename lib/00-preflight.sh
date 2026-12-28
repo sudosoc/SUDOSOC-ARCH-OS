@@ -92,13 +92,23 @@ EN
     # The single most common reason Waydroid fails on Arch.
     KERNEL_RELEASE="$(uname -r)"
     log "$(t "Kernel: $KERNEL_RELEASE" "النواة: $KERNEL_RELEASE")"
-    if modinfo rust_binder >/dev/null 2>&1; then
-        BINDER_STATE="builtin"
-        ok "$(t 'Kernel ships rust_binder - Waydroid works without DKMS' \
-               'النواة فيها rust_binder — Waydroid هيشتغل من غير DKMS')"
-    elif modinfo binder_linux >/dev/null 2>&1; then
-        BINDER_STATE="builtin"
-        ok "$(t 'Kernel ships binder_linux' 'النواة فيها binder_linux')"
+    # Three different states, and they are not the same thing. A module file
+    # on disk is not a loaded driver, and a loaded driver is not a mounted
+    # binderfs -- reporting "ready" off modinfo alone was simply wrong.
+    if grep -qw binder /proc/filesystems 2>/dev/null; then
+        if mountpoint -q /dev/binderfs 2>/dev/null; then
+            BINDER_STATE="ready"
+            ok "$(t 'binder registered and binderfs mounted' \
+                   'binder مسجّل و binderfs متركّب')"
+        else
+            BINDER_STATE="needs-mount"
+            log "$(t 'binder is in the kernel; binderfs will be mounted during install' \
+                   'binder موجود في النواة؛ هنركّب binderfs أثناء التثبيت')"
+        fi
+    elif modinfo rust_binder >/dev/null 2>&1 || modinfo binder_linux >/dev/null 2>&1; then
+        BINDER_STATE="needs-modprobe"
+        log "$(t 'binder module present but not loaded; the installer will load it' \
+               'موديول binder موجود بس مش محمّل؛ المثبّت هيحمّله')"
     else
         BINDER_STATE="needs-dkms"
         warn "$(t 'This kernel has no binder. binder_linux-dkms will be built from the AUR.' \

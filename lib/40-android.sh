@@ -72,7 +72,8 @@ step_android() {
 
     [[ "$ANDROID" == "none" ]] && { log "$(t 'Skipping the Android layer.' 'اتخطّينا طبقة أندرويد.')"; return 0; }
 
-    _android_binder
+    _android_binder || warn "$(t 'Continuing, but Android will not start until binder works.' \
+                                'هكمّل، بس أندرويد مش هيشتغل لحد ما binder يظبط.')"
     _android_install_waydroid || return 0
     _android_init "$ANDROID"
     _android_integration
@@ -111,25 +112,91 @@ EN
     fi
 }
 
+# Waydroid needs three things, and a module file sitting on disk is none of
+# them: the binder filesystem registered in the kernel, binderfs mounted at
+# /dev/binderfs, and both still true after a reboot.
+#
+# The Rust binder driver that current Arch kernels ship registers binderfs
+# but creates no /dev/binder, /dev/hwbinder or /dev/vndbinder nodes at all --
+# Waydroid allocates its own through binder-control. So the old check for
+# those nodes was looking for something that is never supposed to be there,
+# and `modinfo` only ever proved the module existed, not that it was loaded.
 _android_binder() {
-    log "$(t 'Checking binder...' 'بتأكد من binder…')"
-    if [[ "${BINDER_STATE:-}" == "needs-dkms" ]]; then
-        log "$(t 'Kernel needs binder from DKMS...' 'النواة محتاجة binder من الـ DKMS…')"
-        aur_install binder_linux-dkms || true
+    log "$(t 'Setting up binder...' 'بظبط binder…')"
 
-        write_root_file /etc/modules-load.d/binder_linux.conf <<'EOF'
-# SUDOSOC OS - Waydroid needs binder at boot
-binder_linux
-EOF
-        write_root_file /etc/modprobe.d/binder_linux.conf <<'EOF'
-# SUDOSOC OS - Waydroid expects these three binder devices
+    local loaded_module=""
+
+    if ! _binder_fs_registered; then
+        local m
+        for m in rust_binder binder_linux binder; do
+            if sudo modprobe "$m" 2>/dev/null; then
+                loaded_module="$m"
+                log "$(t "Loaded kernel module: $m" "حمّلت موديول النواة: $m")"
+                break
+            fi
+        done
+    fi
+
+    if ! _binder_fs_registered; then
+        log "$(t 'No binder in this kernel - building binder_linux-dkms...' \
+               'مفيش binder في النواة دي — هبني binder_linux-dkms…')"
+        aur_install binder_linux-dkms || true
+        write_root_file /etc/modprobe.d/sudosoc-binder.conf <<'EOF'
+# SUDOSOC OS - the DKMS binder needs its devices named explicitly
 options binder_linux devices=binder,hwbinder,vndbinder
 EOF
-        run sudo modprobe binder_linux devices=binder,hwbinder,vndbinder \
-            || warn "$(t 'Could not load binder_linux now - try after a reboot.' \
-                        'ماقدرتش أحمّل binder_linux دلوقتي — جرّب بعد إعادة التشغيل.')"
+        sudo modprobe binder_linux devices=binder,hwbinder,vndbinder 2>/dev/null \
+            && loaded_module="binder_linux"
+    fi
+
+    if ! _binder_fs_registered; then
+        warn "$(t 'The binder filesystem is still not available. Android cannot start.' \
+                 'نظام ملفات binder لسه مش متاح. أندرويد مش هيشتغل.')"
+        return 1
+    fi
+    ok "$(t 'binder filesystem registered' 'نظام ملفات binder مسجّل')"
+
+    if ! mountpoint -q /dev/binderfs 2>/dev/null; then
+        run sudo mkdir -p /dev/binderfs
+        run sudo mount -t binder none /dev/binderfs \
+            || warn "$(t 'Could not mount binderfs.' 'ماقدرتش أركّب binderfs.')"
+    fi
+
+    if [[ -e /dev/binderfs/binder-control ]]; then
+        ok "$(t 'binderfs mounted at /dev/binderfs' 'binderfs متركّب على /dev/binderfs')"
     else
-        ok "$(t 'Kernel already has binder' 'النواة فيها binder جاهز')"
+        warn "$(t 'binderfs has no binder-control - Android will not start.' \
+                 'binderfs مفيهوش binder-control — أندرويد مش هيشتغل.')"
+    fi
+
+    _binder_persist "$loaded_module"
+}
+
+_binder_fs_registered() { grep -qw binder /proc/filesystems 2>/dev/null; }
+
+# Make it survive a reboot: load the module, recreate the mount point, mount.
+_binder_persist() {
+    local mod="${1:-}"
+
+    if [[ -n "$mod" ]]; then
+        write_root_file /etc/modules-load.d/sudosoc-waydroid.conf <<EOF
+# SUDOSOC OS - Waydroid needs binder at boot
+$mod
+EOF
+    fi
+
+    # systemd clears /dev on every boot, so the mount point is recreated here.
+    write_root_file /etc/tmpfiles.d/sudosoc-waydroid.conf <<'EOF'
+# SUDOSOC OS - mount point for binderfs
+d! /dev/binderfs 0755 root root
+EOF
+
+    # nofail keeps a kernel without binder from dropping the boot to a shell.
+    if grep -q '/dev/binderfs' /etc/fstab 2>/dev/null; then
+        log "$(t 'fstab already mounts binderfs' 'fstab بيركّب binderfs بالفعل')"
+    else
+        log "$(t 'Adding binderfs to fstab...' 'بضيف binderfs لـ fstab…')"
+        run_sh "printf 'none /dev/binderfs binder nofail 0 0\n' | sudo tee -a /etc/fstab >/dev/null"
     fi
 }
 

@@ -47,16 +47,31 @@ fi
 # ------------------------------------------------------------------ binder --
 hdr "Binder"
 { echo; echo "=== binder ==="; } >>"$OUT"
-for d in /dev/binder /dev/hwbinder /dev/vndbinder; do
-    if [[ -e "$d" ]]; then yes_ "$d"; else no_ "$d missing"; fi
-done
-if [[ -d /dev/binderfs ]]; then
+# What actually matters, in order. The Rust binder driver creates no
+# /dev/binder* nodes by design, so their absence is not a fault.
+if grep -qw binder /proc/filesystems 2>/dev/null; then
+    yes_ "binder filesystem registered in the kernel"
+else
+    no_ "binder NOT registered - load rust_binder or binder_linux"
+fi
+if mountpoint -q /dev/binderfs 2>/dev/null; then
     yes_ "/dev/binderfs mounted"
     inf "  $(ls /dev/binderfs 2>/dev/null | tr '\n' ' ')"
+    [[ -e /dev/binderfs/binder-control ]] \
+        && yes_ "binder-control present" || no_ "binder-control MISSING"
 else
-    no_ "/dev/binderfs not mounted"
+    no_ "/dev/binderfs not mounted - mount -t binder none /dev/binderfs"
 fi
-{ ls -l /dev/binder* 2>&1; ls -l /dev/binderfs 2>&1; lsmod | grep -i binder; } >>"$OUT" 2>&1
+for d in /dev/binder /dev/hwbinder /dev/vndbinder; do
+    [[ -e "$d" ]] && inf "$d present (legacy node)"
+done
+if grep -q '/dev/binderfs' /etc/fstab 2>/dev/null; then
+    yes_ "fstab mounts binderfs at boot"
+else
+    no_ "fstab has no binderfs entry - it will not survive a reboot"
+fi
+{ grep -w binder /proc/filesystems; ls -l /dev/binder* 2>&1; ls -l /dev/binderfs 2>&1
+  mount | grep -i binder; lsmod | grep -i binder; grep binderfs /etc/fstab; } >>"$OUT" 2>&1
 mod="$(lsmod 2>/dev/null | grep -iE '^(binder_linux|rust_binder)' | awk '{print $1}' | head -1)"
 [[ -n "$mod" ]] && yes_ "module loaded: $mod" || inf "no binder module listed (may be built in)"
 
