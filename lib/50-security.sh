@@ -52,9 +52,18 @@ _security_blackarch_repo() {
     # value straight off the page and compare it here, so the user is not
     # asked to eyeball a hash this script cannot even match.
     sum="$(sha256sum "$strap" | cut -d' ' -f1)"
+
+    # The page carries several SHA-256 sums -- the ISO images come first --
+    # so take the one that is actually followed by "strap.sh" rather than
+    # the first on the page. Tags are stripped and newlines folded away so
+    # the pair is found even when the markup splits it across lines.
     local published=""
     published="$(curl -fsSL --max-time 20 https://blackarch.org/downloads.html 2>/dev/null \
-        | grep -oE '\b[0-9a-f]{64}\b' | head -1 || true)"
+        | sed 's/<[^>]*>/ /g' \
+        | tr '\n' ' ' \
+        | grep -oE '[0-9a-f]{64}[[:space:]]+strap\.sh' \
+        | grep -oE '^[0-9a-f]{64}' \
+        | head -1 || true)"
 
     if [[ -n "$published" ]]; then
         if [[ "$sum" == "$published" ]]; then
