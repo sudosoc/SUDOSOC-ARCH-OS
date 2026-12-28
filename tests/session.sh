@@ -33,12 +33,14 @@ sudosoc-dock hide auto; say $? "It takes a new way of hiding"; sleep 5; shot 2-h
 # Down to the edge and no further than a virtual machine would let it: three
 # pixels short of the last row.
 /tmp/pointer 953 900 953 1000 953 1049; sleep 1.5; shot 3-called; differs 2-hidden 3-called; say $? "Near the bottom edge, in the middle, it comes up"
-/tmp/pointer 953 700 953 400; sleep 3; shot 4-left; differs 3-called 4-left; say $? "It goes again when the pointer leaves"
+sleep 2; shot 3b-stays; ! differs 3-called 3b-stays; say $? "It stays while the pointer is on it"
+/tmp/pointer 953 1040 953 700 953 400; sleep 5; shot 4-left; differs 3-called 4-left; say $? "It goes again when the pointer leaves"
 /tmp/pointer 200 1000 200 1052; sleep 1.5; shot 5-corner; ! differs 4-left 5-corner; say $? "The corner does not call it"
 sudosoc-dock hide behind; /tmp/pointer 953 400; sleep 1
 /tmp/pointer 28 16 click; sleep 4; shot 6-menu; /tmp/pointer 110 372 click; sleep 2; shot 7-menu-settings; /tmp/pointer 953 1000 click; sleep 1
 sudosoc-settings "Window behaviour"; sleep 8; shot 8-settings; pkill -f sudosoc_settings.py
 sudosoc-arsenal wireshark; sleep 9; shot 9-arsenal; pkill -f arsenal.py
+grep -E "hide|status" "$out/plasmashell.log" | head -5
 grep -E "com\.sudosoc.*(Error|not (defined|a )|Unable|Cannot)" "$out/plasmashell.log" | grep -v "Binding loop" | sort -u | head; say $(( ${PIPESTATUS[0]} == 0 )) "Our widgets report no errors"
 pkill plasmashell; pkill kwin_wayland
 exit $bad

@@ -8,7 +8,6 @@ import org.kde.layershell as LayerShell
 Window {
     id: edge
     signal touched()
-    signal left()
     property real wanted: 600
     width: wanted; height: 5
     color: "transparent"
@@ -27,6 +26,5 @@ Window {
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
         onEntered: edge.touched()
-        onExited: edge.left()
     }
 }

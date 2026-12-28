@@ -26,8 +26,10 @@ PlasmoidItem {
 
     // A widget that asks for attention brings a hidden panel out; one that
     // stops asking lets it go again, unless the pointer is on it by then.
-    function call() { rest.stop(); Plasmoid.status = PlasmaCore.Types.NeedsAttentionStatus }
-    Timer { id: rest; interval: 900; onTriggered: Plasmoid.status = PlasmaCore.Types.ActiveStatus }
+    // The call ends by itself: once the panel covers the strip, the strip may
+    // never hear that the pointer has gone.
+    function call() { Plasmoid.status = PlasmaCore.Types.NeedsAttentionStatus; rest.restart() }
+    Timer { id: rest; interval: 1200; onTriggered: Plasmoid.status = PlasmaCore.Types.PassiveStatus }
     Loader {
         active: Qt.platform.pluginName.startsWith("wayland") && Plasmoid.location === PlasmaCore.Types.BottomEdge
         source: "Edge.qml"
@@ -36,7 +38,6 @@ PlasmoidItem {
             if (mine) item.screen = mine;
             item.wanted = Qt.binding(() => Math.max(480, root.Window.window ? root.Window.window.width : 0));
             item.touched.connect(root.call);
-            item.left.connect(rest.restart);
         }
     }
 
