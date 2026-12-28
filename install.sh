@@ -95,12 +95,14 @@ main() {
             "none:$(t 'No desktop' 'من غير واجهة')"
     fi
 
+    skipped android || ask_android
+
     printf '\n%s%s%s\n' "$C_OFFWHITE$C_BOLD" "$(t 'What will happen:' 'هيتعمل إيه:')" "$C_RESET"
     printf '  %s-%s %s\n' "$C_LIGHTGRAY" "$C_RESET" \
         "$(t 'System update, multilib, AUR helper' 'تحديث النظام، multilib، ومساعد AUR')"
     _plan_line desktop  "Desktop: ${DESKTOP:-you will choose}" "الواجهة: ${DESKTOP:-هتختارها}"
     _plan_line windows  "Windows layer: Wine + Bottles + Proton-GE" "طبقة ويندوز: Wine + Bottles + Proton-GE"
-    _plan_line android  "Android layer: Waydroid (${ANDROID:-you will choose})" "طبقة أندرويد: Waydroid (${ANDROID:-هتختارها})"
+    _plan_line android  "Android layer: Waydroid (${ANDROID:-none})" "طبقة أندرويد: Waydroid (${ANDROID:-none})"
     _plan_line security "Security tools + the Arsenal manager" "أدوات الأمن + واجهة Arsenal"
     _plan_line branding "SUDOSOC branding" "هوية SUDOSOC"
 

@@ -3,16 +3,17 @@
 # This is the part that breaks most often, so every prerequisite is checked
 # rather than assumed.
 
-step_android() {
-    step "$(t 'Android layer' 'طبقة أندرويد')"
+# Asked by install.sh before anything is downloaded. An install that stops
+# to ask a question thirty minutes in is an install nobody can walk away
+# from, so every choice is made up front.
+ask_android() {
+    [[ -n "${ANDROID:-}" ]] && return 0
 
     if [[ "${WSL_DETECTED:-0}" == "1" ]]; then
-        warn "$(t 'Under WSL - Waydroid cannot run. Skipping this layer.' \
-                 'إحنا جوه WSL — Waydroid مش هيشتغل. اتخطّينا الطبقة دي.')"
+        ANDROID=none
         return 0
     fi
 
-    if [[ -z "${ANDROID:-}" ]]; then
         if is_ar; then
             cat <<'AR'
 
@@ -49,12 +50,25 @@ AR
                   Play Services will refuse to run or hang.
 
 EN
-        fi
-        ask_choice ANDROID "$(t 'Choose an Android image:' 'اختار نسخة أندرويد:')" \
-            "gapps:$(t 'GAPPS - with Play Store' 'GAPPS — بمتجر Play')" \
-            "vanilla:$(t 'Vanilla - no Google' 'Vanilla — من غير جوجل')" \
-            "none:$(t 'No Android' 'من غير أندرويد')"
     fi
+    ask_choice ANDROID "$(t 'Choose an Android image:' 'اختار نسخة أندرويد:')" \
+        "gapps:$(t 'GAPPS - with Play Store' 'GAPPS — بمتجر Play')" \
+        "vanilla:$(t 'Vanilla - no Google' 'Vanilla — من غير جوجل')" \
+        "none:$(t 'No Android' 'من غير أندرويد')"
+    export ANDROID
+}
+
+step_android() {
+    step "$(t 'Android layer' 'طبقة أندرويد')"
+
+    if [[ "${WSL_DETECTED:-0}" == "1" ]]; then
+        warn "$(t 'Under WSL - Waydroid cannot run. Skipping this layer.' \
+                 'إحنا جوه WSL — Waydroid مش هيشتغل. اتخطّينا الطبقة دي.')"
+        return 0
+    fi
+
+    # Normally already answered up front; this covers a direct call.
+    ask_android
 
     [[ "$ANDROID" == "none" ]] && { log "$(t 'Skipping the Android layer.' 'اتخطّينا طبقة أندرويد.')"; return 0; }
 
