@@ -295,19 +295,48 @@ USAGE
 
 case "${1:-}" in
     start)
+        # binderfs lives in /dev, which systemd clears on every boot. The
+        # fstab entry normally remounts it; this covers the case where it
+        # did not, so starting never fails for a reason nobody can see.
+        if ! mountpoint -q /dev/binderfs 2>/dev/null; then
+            echo "binderfs is not mounted, mounting it..."
+            sudo mkdir -p /dev/binderfs
+            sudo mount -t binder none /dev/binderfs \
+                || { echo "Could not mount binderfs. Android cannot start." >&2; exit 1; }
+        fi
+        [[ -e /dev/binderfs/binder-control ]] \
+            || { echo "binderfs has no binder-control. Android cannot start." >&2; exit 1; }
+
         sudo systemctl start waydroid-container.service
         waydroid session start >/dev/null 2>&1 &
-        sleep 3; echo "Android started."
+
+        # Saying "started" after a fixed sleep is a guess, not a result.
+        # Wait for the session to actually report RUNNING.
+        printf 'Starting Android'
+        for i in $(seq 1 60); do
+            if waydroid status 2>/dev/null | grep -qi 'Session:.*RUNNING'; then
+                echo; echo "Android is running."
+                exit 0
+            fi
+            printf '.'; sleep 2
+        done
+        echo
+        echo "Android did not come up within 120s." >&2
+        waydroid status 2>&1 | sed 's/^/  /' >&2
+        echo "Look at why with:  sudo waydroid log | tail -40" >&2
+        exit 1
         ;;
     stop)
         waydroid session stop 2>/dev/null
         sudo systemctl stop waydroid-container.service
         echo "Android stopped."
         ;;
-    restart) "$0" stop; sleep 2; "$0" start ;;
+    restart) "$0" stop >/dev/null 2>&1; sleep 2; exec "$0" start ;;
     status)
         systemctl is-active --quiet waydroid-container.service \
             && echo "container: running" || echo "container: stopped"
+        mountpoint -q /dev/binderfs 2>/dev/null \
+            && echo "binderfs:  mounted" || echo "binderfs:  NOT mounted"
         waydroid status 2>/dev/null || true
         ;;
     ui)      waydroid show-full-ui ;;
