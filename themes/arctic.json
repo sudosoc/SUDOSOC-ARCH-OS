@@ -1,0 +1,20 @@
+{
+  "id": "arctic",
+  "name": "Arctic",
+  "description": "Steel and cyan on blue-black. Cold and clinical.",
+  "dark": true,
+  "colors": {
+    "bg": "#070A0D",
+    "surface": "#101619",
+    "surface2": "#182025",
+    "border": "#243138",
+    "text": "#E2EDF2",
+    "muted": "#7E929C",
+    "accent": "#3DB8D6",
+    "accent2": "#1E7A94",
+    "success": "#4ECDA0",
+    "warning": "#D6B03D",
+    "error": "#D65C5C",
+    "link": "#5FD0EA"
+  }
+}

@@ -1,0 +1,140 @@
+Window.SetBackgroundTopColor(theme_bg_r, theme_bg_g, theme_bg_b);
+Window.SetBackgroundBottomColor(theme_bg_r, theme_bg_g, theme_bg_b);
+
+screen_width  = Window.GetWidth();
+screen_height = Window.GetHeight();
+tick = 0;
+
+# The mark holds, breaks up, and a ring opens outward through it: the way
+# in. Three copies of the same shape in different colours give the channel
+# split, and tear bars slide across on the frames where it "breaks".
+
+mark   = Image("mark.png");
+mark_r = Image("mark-r.png");
+mark_c = Image("mark-c.png");
+
+mark_x = screen_width  / 2 - mark.GetWidth()  / 2;
+mark_y = screen_height / 2 - mark.GetHeight() / 2;
+
+s_c = Sprite(mark_c); s_c.SetPosition(mark_x, mark_y, 2);
+s_r = Sprite(mark_r); s_r.SetPosition(mark_x, mark_y, 3);
+s_m = Sprite(mark);   s_m.SetPosition(mark_x, mark_y, 4);
+s_c.SetOpacity(0); s_r.SetOpacity(0);
+
+for (i = 0; i < 4; i++) {
+    tears[i].image  = Image("tear" + i + ".png");
+    tears[i].sprite = Sprite(tears[i].image);
+    tears[i].sprite.SetOpacity(0);
+    tears[i].sprite.SetZ(6);
+}
+
+for (i = 0; i < 6; i++) {
+    rings[i].image  = Image("ring" + i + ".png");
+    rings[i].sprite = Sprite(rings[i].image);
+    rings[i].sprite.SetPosition(
+        screen_width / 2 - rings[i].image.GetWidth() / 2,
+        screen_height / 2 - rings[i].image.GetHeight() / 2, 1);
+    rings[i].sprite.SetOpacity(0);
+}
+
+prompt_y = screen_height / 2 + mark.GetHeight();
+
+fun pseudo_random(n) {
+    # No random() to rely on, so a cheap hash of the frame counter gives a
+    # sequence that does not repeat on an obvious beat.
+    return ((n * 1103515245 + 12345) / 65536) % 100;
+}
+
+fun refresh_callback() {
+    tick++;
+    phase = tick % 120;
+
+    # the break-up, three short bursts in each cycle
+    glitching = 0;
+    if (phase > 40 && phase < 46)  glitching = 1;
+    if (phase > 70 && phase < 74)  glitching = 1;
+    if (phase > 95 && phase < 104) glitching = 1;
+
+    if (glitching) {
+        off = (pseudo_random(tick) % 14) - 7;
+        s_r.SetPosition(mark_x + off,     mark_y, 3);
+        s_c.SetPosition(mark_x - off,     mark_y, 2);
+        s_r.SetOpacity(0.75); s_c.SetOpacity(0.75);
+        s_m.SetPosition(mark_x + off / 3, mark_y, 4);
+
+        for (i = 0; i < 4; i++) {
+            ty = (pseudo_random(tick + i * 37) * screen_height) / 100;
+            tx = ((pseudo_random(tick + i * 11) % 40) - 20);
+            tears[i].sprite.SetPosition(tx, ty, 6);
+            tears[i].sprite.SetOpacity(0.9);
+        }
+    } else {
+        s_r.SetOpacity(0); s_c.SetOpacity(0);
+        s_m.SetPosition(mark_x, mark_y, 4);
+        for (i = 0; i < 4; i++) {
+            tears[i].sprite.SetOpacity(0);
+        }
+    }
+
+    # the portal: rings fade up in turn and fall away again
+    for (i = 0; i < 6; i++) {
+        local_phase = (tick - i * 9) % 120;
+        if (local_phase < 60) {
+            rings[i].sprite.SetOpacity(local_phase / 90);
+        } else {
+            rings[i].sprite.SetOpacity((120 - local_phase) / 90);
+        }
+    }
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+fun quit_everything() {
+    s_m.SetOpacity(0); s_r.SetOpacity(0); s_c.SetOpacity(0);
+    for (i = 0; i < 6; i++) { rings[i].sprite.SetOpacity(0); }
+    for (i = 0; i < 4; i++) { tears[i].sprite.SetOpacity(0); }
+}
+
+# ---------------------------------------------------- messages and password
+
+message_sprite = Sprite();
+
+fun message_callback(text) {
+    message_image = Image.Text(text, theme_muted_r, theme_muted_g, theme_muted_b);
+    message_sprite.SetImage(message_image);
+    message_sprite.SetPosition(
+        screen_width / 2 - message_image.GetWidth() / 2, prompt_y, 20);
+}
+Plymouth.SetMessageFunction(message_callback);
+
+prompt_sprite  = Sprite();
+bullets_sprite = Sprite();
+
+fun display_password_callback(prompt, bullets) {
+    prompt_image = Image.Text(prompt, theme_text_r, theme_text_g, theme_text_b);
+    prompt_sprite.SetImage(prompt_image);
+    prompt_sprite.SetPosition(
+        screen_width / 2 - prompt_image.GetWidth() / 2, prompt_y, 20);
+
+    bullet_text = "";
+    for (i = 0; i < bullets; i++) {
+        bullet_text += "*";
+    }
+    bullets_image = Image.Text(bullet_text,
+                               theme_accent_r, theme_accent_g, theme_accent_b);
+    bullets_sprite.SetImage(bullets_image);
+    bullets_sprite.SetPosition(
+        screen_width / 2 - bullets_image.GetWidth() / 2, prompt_y + 30, 20);
+}
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+
+fun display_normal_callback() {
+    prompt_sprite.SetImage(Image.Text("", 0, 0, 0));
+    bullets_sprite.SetImage(Image.Text("", 0, 0, 0));
+}
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+
+fun quit_callback() {
+    quit_everything();
+}
+Plymouth.SetQuitFunction(quit_callback);
+

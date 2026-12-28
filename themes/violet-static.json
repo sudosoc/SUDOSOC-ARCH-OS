@@ -1,0 +1,20 @@
+{
+  "id": "violet-static",
+  "name": "Violet Static",
+  "description": "Magenta and violet. Closest to the neon-city references.",
+  "dark": true,
+  "colors": {
+    "bg": "#0A0710",
+    "surface": "#140E1C",
+    "surface2": "#1C1428",
+    "border": "#2C2140",
+    "text": "#EDE4F5",
+    "muted": "#8E7FA6",
+    "accent": "#B14AED",
+    "accent2": "#7A2BB0",
+    "success": "#5ED6A0",
+    "warning": "#E0B33D",
+    "error": "#ED4A7B",
+    "link": "#C77AF2"
+  }
+}

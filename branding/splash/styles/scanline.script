@@ -1,0 +1,81 @@
+Window.SetBackgroundTopColor(theme_bg_r, theme_bg_g, theme_bg_b);
+Window.SetBackgroundBottomColor(theme_bg_r, theme_bg_g, theme_bg_b);
+
+screen_width  = Window.GetWidth();
+screen_height = Window.GetHeight();
+tick = 0;
+
+# The mark behind a CRT grille, with a bar of light that sweeps down it.
+
+mark = Image("mark.png");
+s_m  = Sprite(mark);
+mark_x = screen_width  / 2 - mark.GetWidth()  / 2;
+mark_y = screen_height / 2 - mark.GetHeight() / 2;
+s_m.SetPosition(mark_x, mark_y, 2);
+
+line = Image("tear2.png");
+s_l  = Sprite(line);
+s_l.SetOpacity(0.5);
+
+tile = Image("scanline.png").Scale(screen_width, screen_height);
+s_t  = Sprite(tile);
+s_t.SetPosition(0, 0, 8);
+s_t.SetOpacity(0.35);
+
+prompt_y = screen_height / 2 + mark.GetHeight();
+
+fun refresh_callback() {
+    tick++;
+    y = (tick * 6) % screen_height;
+    s_l.SetPosition(0, y, 5);
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+fun quit_everything() {
+    s_m.SetOpacity(0); s_l.SetOpacity(0); s_t.SetOpacity(0);
+}
+
+# ---------------------------------------------------- messages and password
+
+message_sprite = Sprite();
+
+fun message_callback(text) {
+    message_image = Image.Text(text, theme_muted_r, theme_muted_g, theme_muted_b);
+    message_sprite.SetImage(message_image);
+    message_sprite.SetPosition(
+        screen_width / 2 - message_image.GetWidth() / 2, prompt_y, 20);
+}
+Plymouth.SetMessageFunction(message_callback);
+
+prompt_sprite  = Sprite();
+bullets_sprite = Sprite();
+
+fun display_password_callback(prompt, bullets) {
+    prompt_image = Image.Text(prompt, theme_text_r, theme_text_g, theme_text_b);
+    prompt_sprite.SetImage(prompt_image);
+    prompt_sprite.SetPosition(
+        screen_width / 2 - prompt_image.GetWidth() / 2, prompt_y, 20);
+
+    bullet_text = "";
+    for (i = 0; i < bullets; i++) {
+        bullet_text += "*";
+    }
+    bullets_image = Image.Text(bullet_text,
+                               theme_accent_r, theme_accent_g, theme_accent_b);
+    bullets_sprite.SetImage(bullets_image);
+    bullets_sprite.SetPosition(
+        screen_width / 2 - bullets_image.GetWidth() / 2, prompt_y + 30, 20);
+}
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+
+fun display_normal_callback() {
+    prompt_sprite.SetImage(Image.Text("", 0, 0, 0));
+    bullets_sprite.SetImage(Image.Text("", 0, 0, 0));
+}
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+
+fun quit_callback() {
+    quit_everything();
+}
+Plymouth.SetQuitFunction(quit_callback);
+

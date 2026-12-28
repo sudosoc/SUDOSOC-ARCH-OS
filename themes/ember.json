@@ -1,0 +1,20 @@
+{
+  "id": "ember",
+  "name": "Ember",
+  "description": "Warm amber on a brown-black. Softer at night than red.",
+  "dark": true,
+  "colors": {
+    "bg": "#0C0907",
+    "surface": "#161110",
+    "surface2": "#1F1816",
+    "border": "#2E2421",
+    "text": "#F0E6DC",
+    "muted": "#9C8A7C",
+    "accent": "#E8822A",
+    "accent2": "#A8521A",
+    "success": "#8FA85A",
+    "warning": "#E8B82A",
+    "error": "#D4452A",
+    "link": "#F0A050"
+  }
+}

@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""
+sudosoc-theme - one palette, every surface.
+
+A theme here is a single JSON file holding a palette. Everything the
+system shows is generated from it: the Plasma colour scheme, the Konsole
+scheme, the login screen, the boot splash, the GTK accent. Hand-writing
+those five would let a theme drift out of step with itself, and a red
+desktop with a blue terminal is worse than no theming at all.
+
+  sudosoc-theme list
+  sudosoc-theme show <id>
+  sudosoc-theme apply <id>
+  sudosoc-theme current
+  sudosoc-theme export <id> <dir>     write the generated files somewhere
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+THEME_DIRS = [
+    Path("/usr/share/sudosoc/themes"),
+    Path.home() / ".local/share/sudosoc/themes",
+]
+STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "sudosoc"
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+CURRENT = STATE / "theme"
+
+# ---------------------------------------------------------------- loading
+
+
+def hex_to_rgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def rgb_str(h):
+    return ",".join(str(c) for c in hex_to_rgb(h))
+
+
+def mix(a, b, t):
+    """Blend two hex colours. t=0 gives a, t=1 gives b."""
+    ra, rb = hex_to_rgb(a), hex_to_rgb(b)
+    return "#%02X%02X%02X" % tuple(round(x + (y - x) * t) for x, y in zip(ra, rb))
+
+
+def load_themes():
+    found = {}
+    for d in THEME_DIRS:
+        if not d.is_dir():
+            continue
+        for f in sorted(d.glob("*.json")):
+            try:
+                t = json.loads(f.read_text())
+            except (json.JSONDecodeError, OSError) as e:
+                print(f"  skipping {f.name}: {e}", file=sys.stderr)
+                continue
+            if "id" in t and "colors" in t:
+                # Later directories win, so a user copy overrides a system one.
+                t["_path"] = str(f)
+                found[t["id"]] = t
+    return found
+
+
+def need(themes, tid):
+    if tid not in themes:
+        print(f"No such theme: {tid}", file=sys.stderr)
+        print("Try: sudosoc-theme list", file=sys.stderr)
+        sys.exit(2)
+    return themes[tid]
+
+
+# ------------------------------------------------------------- generators
+
+
+def gen_plasma_colors(t):
+    c = t["colors"]
+    # Text on a selection has to be legible against the accent, and which
+    # of black or white that is depends on the accent, not on whether the
+    # theme calls itself dark.
+    r, g, b = hex_to_rgb(c["accent"])
+    if (0.299 * r + 0.587 * g + 0.114 * b) > 150:
+        sel_text = "#0A0A0A"
+    else:
+        sel_text = "#FFFFFF"
+
+    def block(name, bg, fg, extra=""):
+        # The alternate is derived from the block's own background rather
+        # than fixed, or a block whose background already is surface2 gets
+        # two identical colours and banded lists stop banding.
+        alt = mix(bg, c["text"] if t["dark"] else c["bg"], 0.06)
+        return f"""[Colors:{name}]
+BackgroundNormal={rgb_str(bg)}
+BackgroundAlternate={rgb_str(alt)}
+ForegroundNormal={rgb_str(fg)}
+ForegroundInactive={rgb_str(c['muted'])}
+ForegroundActive={rgb_str(c['accent'])}
+ForegroundLink={rgb_str(c['link'])}
+ForegroundVisited={rgb_str(c['accent2'])}
+ForegroundNegative={rgb_str(c['error'])}
+ForegroundNeutral={rgb_str(c['warning'])}
+ForegroundPositive={rgb_str(c['success'])}
+DecorationFocus={rgb_str(c['accent'])}
+DecorationHover={rgb_str(c['accent'])}
+{extra}"""
+
+    return f"""[General]
+Name=SUDOSOC {t['name']}
+ColorScheme=SUDOSOC {t['name']}
+shadeSortColumn=true
+
+[ColorEffects:Disabled]
+Color={rgb_str(c['muted'])}
+ColorAmount=0
+ColorEffect=0
+ContrastAmount=0.65
+ContrastEffect=1
+IntensityAmount=0.1
+IntensityEffect=2
+
+[ColorEffects:Inactive]
+ChangeSelectionColor=true
+Color={rgb_str(c['muted'])}
+ColorAmount=0.025
+ColorEffect=2
+ContrastAmount=0.1
+ContrastEffect=2
+Enable=false
+IntensityAmount=0
+IntensityEffect=0
+
+{block('Button', c['surface2'], c['text'])}
+{block('Complementary', c['bg'], c['text'])}
+{block('Header', c['surface'], c['text'])}
+{block('Header][Inactive', c['surface'], c['muted'])}
+{block('Selection', c['accent'], sel_text)}
+{block('Tooltip', c['surface2'], c['text'])}
+{block('View', c['bg'], c['text'])}
+{block('Window', c['surface'], c['text'])}
+
+[WM]
+activeBackground={rgb_str(c['surface'])}
+activeBlend={rgb_str(c['accent'])}
+activeForeground={rgb_str(c['text'])}
+inactiveBackground={rgb_str(c['bg'])}
+inactiveBlend={rgb_str(c['border'])}
+inactiveForeground={rgb_str(c['muted'])}
+"""
+
+
+def gen_konsole(t):
+    c = t["colors"]
+    # A terminal needs sixteen colours whatever the palette holds, so the
+    # eight that are not in the theme are derived from the ones that are.
+    base = {
+        "Background": c["bg"], "BackgroundIntense": c["surface"],
+        "Foreground": c["text"], "ForegroundIntense": "#FFFFFF",
+        "Color0": c["bg"], "Color0Intense": c["border"],
+        "Color1": c["error"], "Color1Intense": mix(c["error"], "#FFFFFF", .3),
+        "Color2": c["success"], "Color2Intense": mix(c["success"], "#FFFFFF", .3),
+        "Color3": c["warning"], "Color3Intense": mix(c["warning"], "#FFFFFF", .3),
+        "Color4": c["link"], "Color4Intense": mix(c["link"], "#FFFFFF", .3),
+        "Color5": c["accent"], "Color5Intense": mix(c["accent"], "#FFFFFF", .3),
+        "Color6": mix(c["link"], c["success"], .5),
+        "Color6Intense": mix(mix(c["link"], c["success"], .5), "#FFFFFF", .3),
+        "Color7": c["text"], "Color7Intense": "#FFFFFF",
+    }
+    out = [f"[General]\nDescription=SUDOSOC {t['name']}\nOpacity=1\nWallpaper=\n"]
+    for k, v in base.items():
+        out.append(f"[{k}]\nColor={rgb_str(v)}\n")
+    return "\n".join(out)
+
+
+def gen_sddm_conf(t):
+    c = t["colors"]
+    return f"""[General]
+background=background.png
+accent={c['accent']}
+panel={c['surface']}
+border={c['border']}
+text={c['text']}
+muted={c['muted']}
+alert={c['error']}
+backgroundFill={c['bg']}
+"""
+
+
+def gen_plymouth_colors(t):
+    """Plymouth's script language has no include, so the palette is written
+    as assignments that the installer prepends to the chosen splash."""
+    c = t["colors"]
+
+    def scalars(prefix, h):
+        r, g, b = hex_to_rgb(h)
+        return (f"{prefix}_r = {r / 255:.3f};\n"
+                f"{prefix}_g = {g / 255:.3f};\n"
+                f"{prefix}_b = {b / 255:.3f};")
+
+    # Plain scalars rather than array literals: Plymouth's script language
+    # is small, and a splash that will not parse is a black screen at boot
+    # with nothing to read.
+    return (f'# Generated by sudosoc-theme from "{t["name"]}" - do not edit.\n'
+            + scalars("theme_bg", c["bg"]) + "\n"
+            + scalars("theme_accent", c["accent"]) + "\n"
+            + scalars("theme_text", c["text"]) + "\n"
+            + scalars("theme_muted", c["muted"]) + "\n"
+            + scalars("theme_dim", c["border"]) + "\n")
+
+
+def gen_gtk_css(t):
+    c = t["colors"]
+    return f"""/* Generated by sudosoc-theme from "{t['name']}" - do not edit. */
+@define-color accent_color {c['accent']};
+@define-color accent_bg_color {c['accent']};
+@define-color accent_fg_color #FFFFFF;
+@define-color theme_bg_color {c['surface']};
+@define-color theme_base_color {c['bg']};
+@define-color theme_fg_color {c['text']};
+@define-color theme_selected_bg_color {c['accent']};
+@define-color borders {c['border']};
+"""
+
+
+def gen_fastfetch_colors(t):
+    return json.dumps({"display": {"color": {
+        "keys": t["colors"]["accent"], "title": t["colors"]["text"]}}}, indent=2)
+
+
+GENERATORS = {
+    "plasma.colors": gen_plasma_colors,
+    "konsole.colorscheme": gen_konsole,
+    "sddm-theme.conf": gen_sddm_conf,
+    "plymouth-palette.script": gen_plymouth_colors,
+    "gtk.css": gen_gtk_css,
+    "fastfetch-colors.json": gen_fastfetch_colors,
+}
+
+
+# ---------------------------------------------------------------- applying
+
+
+def write(path, content, quiet=False):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    if not quiet:
+        print(f"  wrote {path}")
+
+
+def run(cmd, quiet=True):
+    try:
+        subprocess.run(cmd, check=False,
+                       stdout=subprocess.DEVNULL if quiet else None,
+                       stderr=subprocess.DEVNULL)
+        return True
+    except (FileNotFoundError, OSError):
+        return False
+
+
+def apply_theme(t, quiet=False):
+    c = t["colors"]
+    slug = f"SUDOSOC-{t['id']}"
+
+    write(DATA / "color-schemes" / f"{slug}.colors", gen_plasma_colors(t), quiet)
+    write(DATA / "konsole" / f"{slug}.colorscheme", gen_konsole(t), quiet)
+    write(CONFIG / "gtk-3.0" / "sudosoc-accent.css", gen_gtk_css(t), quiet)
+    write(CONFIG / "gtk-4.0" / "sudosoc-accent.css", gen_gtk_css(t), quiet)
+
+    # Pull the accent into GTK's own config without clobbering anything the
+    # user put there: the import line is added once if it is missing.
+    for ver in ("gtk-3.0", "gtk-4.0"):
+        main = CONFIG / ver / "gtk.css"
+        line = '@import url("sudosoc-accent.css");'
+        existing = main.read_text() if main.exists() else ""
+        if line not in existing:
+            main.parent.mkdir(parents=True, exist_ok=True)
+            main.write_text(line + "\n" + existing)
+
+    # Live-apply to a running Plasma session where there is one.
+    if shutil.which("plasma-apply-colorscheme"):
+        run(["plasma-apply-colorscheme", slug])
+    if shutil.which("plasma-apply-desktoptheme"):
+        run(["plasma-apply-desktoptheme", "breeze-dark" if t["dark"] else "breeze"])
+
+    STATE.mkdir(parents=True, exist_ok=True)
+    CURRENT.write_text(t["id"] + "\n")
+
+    if not quiet:
+        print(f"\n  {t['name']} applied.")
+        print(f"  accent {c['accent']}   background {c['bg']}")
+        print("  Konsole: Settings -> Manage Profiles -> Appearance to pick it up.")
+        print("  The login and boot screens need: sudo sudosoc-theme system "
+              + t["id"])
+
+
+def apply_system(t):
+    """The parts that live outside the home directory and need root."""
+    if os.geteuid() != 0:
+        os.execvp("sudo", ["sudo", "-E", sys.argv[0], "system", t["id"]])
+
+    sddm = Path("/usr/share/sddm/themes/sudosoc/theme.conf")
+    if sddm.parent.is_dir():
+        write(sddm, gen_sddm_conf(t))
+
+    pal = Path("/usr/share/sudosoc/plymouth-palette.script")
+    write(pal, gen_plymouth_colors(t))
+
+    # Rebuild whichever splash is selected so it picks the palette up.
+    sel = Path("/usr/share/sudosoc/splash-style")
+    style = sel.read_text().strip() if sel.exists() else "glitch-portal"
+    builder = Path("/usr/lib/sudosoc/build-splash")
+    if builder.exists():
+        run([str(builder), style], quiet=False)
+
+    print(f"\n  System surfaces updated for {t['name']}.")
+    print("  The boot splash changes at the next reboot.")
+
+
+# -------------------------------------------------------------------- cli
+
+
+def cmd_list(themes):
+    cur = CURRENT.read_text().strip() if CURRENT.exists() else ""
+    print()
+    for tid in sorted(themes):
+        t = themes[tid]
+        mark = " *" if tid == cur else "  "
+        kind = "dark " if t["dark"] else "light"
+        print(f"{mark} {tid:<18} {kind}  {t['name']}")
+        print(f"     {' ' * 18}       {t['description']}")
+    print("\n  * = in use\n")
+
+
+def cmd_show(t):
+    print(f"\n  {t['name']}  ({t['id']})")
+    print(f"  {t['description']}")
+    print(f"  {'dark' if t['dark'] else 'light'}   from {t['_path']}\n")
+    for k, v in t["colors"].items():
+        r, g, b = hex_to_rgb(v)
+        print(f"    \033[48;2;{r};{g};{b}m    \033[0m  {k:<10} {v}")
+    print()
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+
+    themes = load_themes()
+    if not themes:
+        print("No themes found in: " + ", ".join(str(d) for d in THEME_DIRS),
+              file=sys.stderr)
+        return 1
+
+    cmd = args[0]
+    if cmd == "list":
+        cmd_list(themes)
+    elif cmd == "current":
+        print(CURRENT.read_text().strip() if CURRENT.exists() else "(none)")
+    elif cmd == "show" and len(args) > 1:
+        cmd_show(need(themes, args[1]))
+    elif cmd == "apply" and len(args) > 1:
+        apply_theme(need(themes, args[1]))
+    elif cmd == "system" and len(args) > 1:
+        apply_system(need(themes, args[1]))
+    elif cmd == "export" and len(args) > 2:
+        t, out = need(themes, args[1]), Path(args[2])
+        for name, fn in GENERATORS.items():
+            write(out / name, fn(t))
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

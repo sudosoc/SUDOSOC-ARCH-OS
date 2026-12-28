@@ -1,0 +1,20 @@
+{
+  "id": "toxic",
+  "name": "Toxic",
+  "description": "Green on black. The terminal look, taken seriously.",
+  "dark": true,
+  "colors": {
+    "bg": "#050806",
+    "surface": "#0C120E",
+    "surface2": "#121B15",
+    "border": "#1D2A21",
+    "text": "#D6F5DE",
+    "muted": "#6A8A75",
+    "accent": "#3DD68C",
+    "accent2": "#1E8A56",
+    "success": "#3DD68C",
+    "warning": "#D6C23D",
+    "error": "#D6473D",
+    "link": "#5DE8A4"
+  }
+}

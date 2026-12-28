@@ -1,0 +1,20 @@
+{
+  "id": "crimson-circuit",
+  "name": "Crimson Circuit",
+  "description": "High contrast red on graphite. Loud and very readable.",
+  "dark": true,
+  "colors": {
+    "bg": "#0D0D10",
+    "surface": "#17171C",
+    "surface2": "#202028",
+    "border": "#32323C",
+    "text": "#F2F2F4",
+    "muted": "#9A9AA6",
+    "accent": "#FF2D46",
+    "accent2": "#B3001B",
+    "success": "#4ADE80",
+    "warning": "#FACC15",
+    "error": "#FF2D46",
+    "link": "#FF6B7D"
+  }
+}

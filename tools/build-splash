@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+#
+# build-splash <style> [theme-id]
+#
+# Assembles a Plymouth theme from a style script and a theme's palette,
+# and installs it as /usr/share/plymouth/themes/sudosoc.
+#
+# The palette is prepended to the style rather than read at run time:
+# Plymouth's script language has no include, and the boot screen is the
+# one place where a missing file means a black screen with nothing to
+# read, so everything it needs is in the file before boot starts.
+
+set -uo pipefail
+
+SRC="${SUDOSOC_ROOT:-/usr/share/sudosoc}"
+STYLES="$SRC/splash/styles"
+ASSETS="$SRC/splash/assets"
+DEST=/usr/share/plymouth/themes/sudosoc
+STATE=/usr/share/sudosoc
+
+style="${1:-}"
+theme="${2:-}"
+
+# usage <exit-code>: asking for help is a success, getting the arguments
+# wrong is not, and the caller says which this is rather than the function
+# guessing from whether an argument happened to be set.
+usage() {
+    local code="${1:-0}"
+    {
+        echo "build-splash <style> [theme-id]"
+        echo
+        echo "styles:"
+        if [[ -d "$STYLES" ]]; then
+            for f in "$STYLES"/*.script; do
+                [[ -e "$f" ]] || continue
+                printf '  %s\n' "$(basename "$f" .script)"
+            done
+        else
+            echo "  (none found in $STYLES)"
+        fi
+    } >&"$([[ "$code" -eq 0 ]] && echo 1 || echo 2)"
+    exit "$code"
+}
+
+[[ "$style" == "-h" || "$style" == "--help" ]] && usage 0
+[[ -z "$style" ]] && usage 2
+
+[[ $EUID -eq 0 ]] || exec sudo -E "$0" "$@"
+
+script="$STYLES/$style.script"
+if [[ ! -f "$script" ]]; then
+    echo "No such splash style: $style" >&2
+    usage 2
+fi
+
+# Fall back to whatever theme is selected, then to the house style.
+if [[ -z "$theme" ]]; then
+    theme="$(cat "$STATE/theme" 2>/dev/null || true)"
+    theme="${theme:-blood-moon}"
+fi
+
+assets="$ASSETS/$theme"
+if [[ ! -d "$assets" ]]; then
+    echo "No splash assets for theme '$theme' - falling back to blood-moon." >&2
+    theme="blood-moon"
+    assets="$ASSETS/$theme"
+fi
+[[ -d "$assets" ]] || { echo "Missing $assets" >&2; exit 1; }
+
+palette="$STATE/plymouth-palette.script"
+if [[ ! -f "$palette" ]]; then
+    echo "No palette at $palette - run: sudosoc-theme system $theme" >&2
+    exit 1
+fi
+
+install -d -m 755 "$DEST"
+
+# Build into a temporary file so a half-written theme never becomes the
+# live one if something fails midway.
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+{
+    cat "$palette"
+    echo
+    echo "# style: $style   theme: $theme"
+    echo
+    cat "$script"
+} >"$tmp"
+
+install -m 644 "$tmp" "$DEST/sudosoc.script"
+install -m 644 "$assets"/*.png "$DEST/"
+
+cat >"$DEST/sudosoc.plymouth" <<EOF
+[Plymouth Theme]
+Name=SUDOSOC
+Description=SUDOSOC ARCH OS boot screen ($style)
+ModuleName=script
+
+[script]
+ImageDir=$DEST
+ScriptFile=$DEST/sudosoc.script
+EOF
+
+echo "$style" >"$STATE/splash-style"
+
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme sudosoc >/dev/null 2>&1 \
+        || echo "Could not select the theme - check plymouth-set-default-theme" >&2
+fi
+
+# Rebuilding the initramfs is what actually makes the change take, and it
+# is the slow part, so say what is happening rather than appearing to hang.
+if command -v mkinitcpio >/dev/null 2>&1; then
+    echo "Rebuilding the initramfs so the splash is in it..."
+    if mkinitcpio -P >/dev/null 2>&1; then
+        echo "Splash set to '$style' in the '$theme' palette. Visible next boot."
+    else
+        echo "mkinitcpio failed. The splash files are in place but the" >&2
+        echo "initramfs still holds the old one. Run: sudo mkinitcpio -P" >&2
+        exit 1
+    fi
+else
+    echo "Splash files written. Rebuild the initramfs to see it."
+fi

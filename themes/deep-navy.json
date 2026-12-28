@@ -1,0 +1,20 @@
+{
+  "id": "deep-navy",
+  "name": "Deep Navy",
+  "description": "The original identity - navy accent, easy on long sessions.",
+  "dark": true,
+  "colors": {
+    "bg": "#0A0A0A",
+    "surface": "#141414",
+    "surface2": "#1C1C1C",
+    "border": "#242424",
+    "text": "#E8E6E3",
+    "muted": "#8A8A8A",
+    "accent": "#2A5894",
+    "accent2": "#8B1A26",
+    "success": "#6A9955",
+    "warning": "#BF922A",
+    "error": "#8B1A26",
+    "link": "#4A7FC1"
+  }
+}
