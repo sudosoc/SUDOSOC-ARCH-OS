@@ -73,21 +73,36 @@ _harden_firewall() {
         return 0
     }
 
-    local z
+    # Nothing below is allowed to abort the stage. A firewalld quirk must
+    # not cost you AppArmor, auditd and sudosoc-mode; it warns and moves on.
+    local z existing
+    existing="$(sudo firewall-cmd --permanent --get-zones 2>/dev/null \
+                || sudo firewall-cmd --get-zones 2>/dev/null || true)"
+
     for z in sudosoc-locked sudosoc-lab; do
-        if ! sudo firewall-cmd --permanent --get-zones 2>/dev/null \
-                | tr ' ' '\n' | grep -qx "$z"; then
-            run sudo firewall-cmd --permanent --new-zone="$z"
+        if printf '%s' "$existing" | tr ' ' '\n' | grep -qx "$z"; then
+            log "Zone $z is already there."
+        else
+            run sudo firewall-cmd --permanent --new-zone="$z" \
+                || warn "Could not create zone $z."
         fi
     done
 
     # REJECT rather than DROP: a refused connection is honest and makes
     # your own troubleshooting far quicker than a silent black hole.
-    run sudo firewall-cmd --permanent --zone=sudosoc-locked --set-target=%%REJECT%%
-    run sudo firewall-cmd --permanent --zone=sudosoc-lab    --set-target=ACCEPT
-    run sudo firewall-cmd --permanent --set-default-zone=sudosoc-locked
+    run sudo firewall-cmd --permanent --zone=sudosoc-locked --set-target=%%REJECT%% \
+        || warn "Could not set the target on sudosoc-locked."
+    run sudo firewall-cmd --permanent --zone=sudosoc-lab --set-target=ACCEPT \
+        || warn "Could not set the target on sudosoc-lab."
 
-    run sudo firewall-cmd --reload || true
+    run sudo firewall-cmd --reload || warn "firewalld would not reload."
+
+    # --set-default-zone is a stand-alone option: firewalld refuses it
+    # alongside --permanent, and it is already persistent on its own.
+    # It also needs the zone to exist, so it comes after the reload.
+    run sudo firewall-cmd --set-default-zone=sudosoc-locked \
+        || warn "Could not make sudosoc-locked the default zone."
+
     ok "Zones sudosoc-locked and sudosoc-lab are in place."
 }
 
