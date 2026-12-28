@@ -106,7 +106,7 @@ def main():
     tid, name = t["id"], t["name"]
 
     # ------------------------------------------------------------- theme
-    dt = root / "desktoptheme" / "sudosoc"
+    dt = root / "plasma" / "desktoptheme" / "sudosoc"
     write(dt / "metadata.json", json.dumps({
         "KPlugin": {
             "Authors": [{"Name": "SUDOSOC"}],
@@ -271,7 +271,7 @@ DecorationHover={rgbs(c['accent'])}
 # ---------------------------------------------------------------------------
 
 def gen_splash(root, t, c):
-    d = root / "look-and-feel/com.sudosoc.arch/contents/splash"
+    d = root / "plasma/look-and-feel/com.sudosoc.arch/contents/splash"
     write(d / "Splash.qml", f'''import QtQuick
 
 Rectangle {{
@@ -469,7 +469,7 @@ PaddingLeft=0
 # ---------------------------------------------------------------------------
 
 def gen_lookandfeel(root, t, c):
-    d = root / "look-and-feel/com.sudosoc.arch"
+    d = root / "plasma/look-and-feel/com.sudosoc.arch"
     write(d / "metadata.json", json.dumps({
         "KPlugin": {
             "Authors": [{"Name": "SUDOSOC"}],

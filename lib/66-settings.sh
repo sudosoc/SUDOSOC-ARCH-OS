@@ -152,8 +152,33 @@ _settings_first_theme() {
     log "Applying the $theme theme..."
     /usr/local/bin/sudosoc-theme apply "$theme" >/dev/null 2>&1 \
         || warn "Could not apply the theme - try: sudosoc-theme apply $theme"
-    sudo /usr/local/bin/sudosoc-theme system "$theme" >/dev/null 2>&1 \
-        || warn "Could not update the login and boot screens."
+
+    # Output is kept, not discarded. The previous version sent both
+    # streams to /dev/null, so when the generator wrote the desktop
+    # theme to a directory Plasma does not read, the stage reported
+    # success and the panel silently stayed Breeze.
+    local sysout
+    if ! sysout="$(sudo /usr/local/bin/sudosoc-theme system "$theme" 2>&1)"; then
+        warn "Could not update the system surfaces:"
+        printf '%s\n' "$sysout" | sed 's/^/      /'
+    fi
+
+    # Verify rather than assume. A theme that is not on disk where
+    # Plasma looks for it will never appear in the theme list, and the
+    # desktop will look untouched with nothing in the log to say why.
+    local missing=()
+    [[ -d /usr/share/plasma/desktoptheme/sudosoc ]] \
+        || missing+=("plasma/desktoptheme/sudosoc")
+    [[ -d /usr/share/plasma/look-and-feel/com.sudosoc.arch ]] \
+        || missing+=("plasma/look-and-feel/com.sudosoc.arch")
+    [[ -d /usr/share/icons/SUDOSOC ]] || missing+=("icons/SUDOSOC")
+    if (( ${#missing[@]} )); then
+        warn "These did not reach /usr/share - the desktop will look unchanged:"
+        local m
+        for m in "${missing[@]}"; do warn "    $m"; done
+    else
+        ok "Plasma style, look-and-feel and icons are installed."
+    fi
     return 0
 }
 
