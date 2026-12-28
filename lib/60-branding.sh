@@ -207,6 +207,21 @@ _branding_sddm() {
     # that reports it started, which is a miserable thing to debug from a
     # TTY. If the toolkit's own linter is here, ask it first, and leave the
     # stock greeter in place rather than enable something that cannot draw.
+    # The Qt version in the theme's metadata decides which greeter binary
+    # SDDM runs. Enabling a theme whose greeter is not installed is how you
+    # end up staring at a black screen, so check for it first.
+    local qtver greeter
+    qtver="$(sed -n 's/^QtVersion=//p' "$src/metadata.desktop" | head -1)"
+    qtver="${qtver:-5}"
+    greeter="/usr/bin/sddm-greeter-qt${qtver}"
+    [[ "$qtver" == "5" ]] && greeter="/usr/bin/sddm-greeter"
+    if [[ ! -x "$greeter" ]]; then
+        warn "The theme asks for $greeter, which is not installed."
+        warn "Leaving SDDM on its current theme."
+        return 0
+    fi
+    log "Greeter for this theme: $greeter"
+
     local linter=""
     for linter in /usr/lib/qt6/bin/qmllint qmllint qmllint-qt6; do
         have_cmd "$linter" || [[ -x "$linter" ]] || continue
