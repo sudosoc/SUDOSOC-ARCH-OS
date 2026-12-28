@@ -392,15 +392,33 @@ apply_apparmor() {
         -not -path '*/disable/*' \
         -not -path '*/force-complain/*' \
         -not -path '*/cache*' \
+        -not -path '*/abi/*' \
         -not -name 'README*' \
         -not -name '*.md' \
         2>/dev/null)
     [[ ${#profiles[@]} -eq 0 ]] && { note "No AppArmor profiles to switch."; return 0; }
 
-    if [[ "$1" == "lab" ]]; then
-        aa-complain "${profiles[@]}" >/dev/null 2>&1
-    else
-        aa-enforce "${profiles[@]}" >/dev/null 2>&1
+    local tool=aa-enforce
+    [[ "$1" == "lab" ]] && tool=aa-complain
+
+    # aa-complain and aa-enforce give up on the whole invocation as soon as
+    # one argument is not a profile they can parse, so handing them the
+    # entire tree means a single odd file silently leaves every profile
+    # where it was. Chunks limit the blast radius, and a chunk that fails
+    # is retried one file at a time so only the genuinely bad file is lost.
+    local -i i chunk=25
+    local -a batch=() rejects=()
+    for (( i = 0; i < ${#profiles[@]}; i += chunk )); do
+        batch=("${profiles[@]:i:chunk}")
+        "$tool" "${batch[@]}" >/dev/null 2>&1 && continue
+        local p
+        for p in "${batch[@]}"; do
+            "$tool" "$p" >/dev/null 2>&1 || rejects+=("$p")
+        done
+    done
+
+    if (( ${#rejects[@]} )); then
+        note "${#rejects[@]} files were not profiles AppArmor would take, e.g. ${rejects[0]}"
     fi
 
     # Report what the kernel actually holds, not how many files were
