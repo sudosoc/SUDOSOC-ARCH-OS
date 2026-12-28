@@ -95,6 +95,24 @@ else
     ok "user $USERNAME created"
 fi
 
+# An account that already existed may not be in wheel, and -G is only applied
+# at creation time. Without this, sudo fails on the account we just told the
+# user to switch to.
+if id -nG "$USERNAME" | tr ' ' '\n' | grep -qx wheel; then
+    ok "$USERNAME is in the wheel group"
+else
+    usermod -aG wheel "$USERNAME" || die "Could not add $USERNAME to wheel."
+    ok "$USERNAME added to the wheel group"
+fi
+
+# A passwordless account cannot use sudo at all, so say so now rather than
+# letting install.sh fail on its first command.
+if passwd -S "$USERNAME" 2>/dev/null | awk '{print $2}' | grep -qE '^(NP|L)$'; then
+    NEEDS_PASSWORD=1
+else
+    NEEDS_PASSWORD=0
+fi
+
 # wheel must be able to use sudo, or install.sh stops at the first command.
 if grep -qE '^\s*%wheel\s+ALL=\(ALL:ALL\)\s+ALL' /etc/sudoers; then
     ok "wheel already has sudo"
@@ -133,6 +151,7 @@ ${C_NAVY}${C_BOLD}------------------------------------------${C_RESET}
 ${C_NAVY}${C_BOLD}------------------------------------------${C_RESET}
 
   ${C_AMBER}One thing left for you:${C_RESET} set a password for the user.
+  sudo cannot work on an account with no password.
 
       ${C_GRAY}passwd $USERNAME${C_RESET}
 
