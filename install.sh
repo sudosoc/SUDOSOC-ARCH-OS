@@ -26,6 +26,7 @@ ANDROID=""
 ASSUME_YES=0
 DRY_RUN=0
 SKIP=""
+ONLY=""
 export DESKTOP ANDROID ASSUME_YES DRY_RUN
 
 usage() {
@@ -37,8 +38,10 @@ SUDOSOC ARCH OS installer v$SUDOSOC_VERSION
 Options:
   --desktop=kde|gnome|hyprland|none   pick the desktop without being asked
   --android=gapps|vanilla|none        pick the Android image without being asked
-  --skip=a,b,c                        skip stages: desktop windows android
-                                      security branding
+  --skip=a,b,c                        skip stages: base desktop windows
+                                      android security branding
+  --only=a,b,c                        run ONLY these stages (plus preflight),
+                                      e.g. --only=security to redo one part
   --lang=en|ar                        force the output language
                                       (defaults to English on a bare TTY,
                                       which cannot render Arabic)
@@ -57,6 +60,7 @@ for arg in "$@"; do
         --desktop=*) DESKTOP="${arg#*=}" ;;
         --android=*) ANDROID="${arg#*=}" ;;
         --skip=*)    SKIP="${arg#*=}" ;;
+        --only=*)    ONLY="${arg#*=}" ;;
         --lang=*)    SUDOSOC_LANG="${arg#*=}"; export SUDOSOC_LANG ;;
         --yes|-y)    ASSUME_YES=1 ;;
         --dry-run)   DRY_RUN=1 ;;
@@ -67,7 +71,14 @@ done
 
 case "$SUDOSOC_LANG" in ar|en) ;; *) SUDOSOC_LANG=en ;; esac
 
-skipped() { [[ ",$SKIP," == *",$1,"* ]]; }
+# --only wins over --skip: naming the stages you want is clearer than
+# listing every one you do not.
+skipped() {
+    if [[ -n "$ONLY" ]]; then
+        [[ ",$ONLY," == *",$1,"* ]] && return 1 || return 0
+    fi
+    [[ ",$SKIP," == *",$1,"* ]]
+}
 
 _plan_line() {
     # _plan_line <stage> <english> <arabic>
@@ -98,9 +109,8 @@ main() {
     skipped android || ask_android
 
     printf '\n%s%s%s\n' "$C_OFFWHITE$C_BOLD" "$(t 'What will happen:' 'هيتعمل إيه:')" "$C_RESET"
-    printf '  %s-%s %s\n' "$C_LIGHTGRAY" "$C_RESET" \
-        "$(t 'System update, multilib, AUR helper' 'تحديث النظام، multilib، ومساعد AUR')"
-    _plan_line desktop  "Desktop: ${DESKTOP:-you will choose}" "الواجهة: ${DESKTOP:-هتختارها}"
+    _plan_line base "System update, multilib, AUR helper" "تحديث النظام، multilib، ومساعد AUR"
+    _plan_line desktop  "Desktop: ${DESKTOP:--}" "الواجهة: ${DESKTOP:--}"
     _plan_line windows  "Windows layer: Wine + Bottles + Proton-GE" "طبقة ويندوز: Wine + Bottles + Proton-GE"
     _plan_line android  "Android layer: Waydroid (${ANDROID:-none})" "طبقة أندرويد: Waydroid (${ANDROID:-none})"
     _plan_line security "Security tools + the Arsenal manager" "أدوات الأمن + واجهة Arsenal"
@@ -117,7 +127,13 @@ main() {
     local started
     started="$(date +%s)"
 
-    step_base
+    if skipped base; then
+        for _h in yay paru; do
+            have_cmd "$_h" && { AUR_HELPER="$_h"; export AUR_HELPER; break; }
+        done
+    else
+        step_base
+    fi
     skipped desktop  || step_desktop
     skipped windows  || step_windows
     skipped android  || step_android

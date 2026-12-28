@@ -51,32 +51,54 @@ _security_blackarch_repo() {
         return 0
     fi
 
-    sum="$(sha1sum "$strap" | cut -d' ' -f1)"
-    if is_ar; then
-        cat <<EOF
+    # BlackArch publishes a SHA-256 on the downloads page (it used to be
+    # SHA1, which is also broken for integrity anyway). Pull the published
+    # value straight off the page and compare it here, so the user is not
+    # asked to eyeball a hash this script cannot even match.
+    sum="$(sha256sum "$strap" | cut -d' ' -f1)"
+    local published=""
+    published="$(curl -fsSL --max-time 20 https://blackarch.org/downloads.html 2>/dev/null \
+        | grep -oE '\b[0-9a-f]{64}\b' | head -1 || true)"
 
-  بصمة الملف اللي نزل (SHA1):
+    if [[ -n "$published" ]]; then
+        if [[ "$sum" == "$published" ]]; then
+            ok "$(t 'strap.sh matches the SHA-256 published by BlackArch' \
+                   'بصمة strap.sh مطابقة للـ SHA-256 المنشور من BlackArch')"
+        else
+            err "$(t 'strap.sh does NOT match the published checksum. Not running it.' \
+                   'بصمة strap.sh مش مطابقة للمنشور. مش هشغّله.')"
+            printf '    downloaded: %s\n    published:  %s\n' "$sum" "$published"
+            rm -rf "$tmp"
+            return 0
+        fi
+    else
+        # Could not read the page; fall back to showing the hash.
+        if is_ar; then
+            cat <<EOF
+
+  ماقدرتش أقرأ البصمة المنشورة من الموقع. بصمة الملف اللي نزل (SHA-256):
       $sum
 
-  افتح https://blackarch.org/downloads.html وقارن البصمة دي بالمكتوب هناك.
+  افتح https://blackarch.org/downloads.html وقارنها بنفسك.
   لو مختلفة، متكملش.
 
 EOF
-    else
-        cat <<EOF
+        else
+            cat <<EOF
 
-  SHA1 of the file just downloaded:
+  Could not read the published checksum. SHA-256 of the downloaded file:
       $sum
 
-  Open https://blackarch.org/downloads.html and compare it with the one
-  published there. If they differ, do not continue.
+  Open https://blackarch.org/downloads.html and compare it yourself.
+  If they differ, do not continue.
 
 EOF
-    fi
-    if ! ask_yn "$(t 'Does the checksum match? Continue?' 'البصمة مطابقة؟ أكمّل التثبيت؟')" n; then
-        rm -rf "$tmp"
-        warn "$(t 'Skipped BlackArch at your request.' 'اتخطّينا BlackArch بناءً على طلبك.')"
-        return 0
+        fi
+        if ! ask_yn "$(t 'Does the checksum match? Continue?' 'البصمة مطابقة؟ أكمّل التثبيت؟')" n; then
+            rm -rf "$tmp"
+            warn "$(t 'Skipped BlackArch at your request.' 'اتخطّينا BlackArch بناءً على طلبك.')"
+            return 0
+        fi
     fi
 
     chmod +x "$strap"
