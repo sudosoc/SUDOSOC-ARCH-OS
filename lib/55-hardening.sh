@@ -32,8 +32,23 @@ step_hardening() {
     _harden_ssh
     _harden_mode_tool
     _harden_kernel_cmdline
+    _harden_apply_mode
 
     ok "Hardening installed - switch with: sudosoc-mode lab | locked"
+}
+
+# Configuring a posture is not the same as being in one. Without this the
+# machine sits in no mode at all until the next reboot lets the boot unit
+# run - the firewall set up but the kernel knobs untouched, which reads
+# as "it did not work" and is fair enough.
+_harden_apply_mode() {
+    log "Putting the system into locked mode..."
+    if [[ "${DRY_RUN:-0}" == "1" ]]; then
+        printf '    %s$ sudo sudosoc-mode locked%s\n' "$C_DIM" "$C_RESET"
+        return 0
+    fi
+    sudo /usr/local/bin/sudosoc-mode locked \
+        || warn "Could not apply locked mode - run it by hand: sudosoc-mode locked"
 }
 
 # --------------------------------------------------------------------------
@@ -113,6 +128,10 @@ _harden_firewall() {
 _harden_apparmor() {
     log "AppArmor..."
     enable_service apparmor.service
+    # Starting it now is harmless either way: with the kernel parameter
+    # missing the unit's ConditionSecurity fails and systemd records it as
+    # skipped rather than broken.
+    run sudo systemctl start apparmor.service >/dev/null 2>&1 || true
 }
 
 _apparmor_profiles() {
@@ -186,6 +205,11 @@ _harden_audit() {
 EOF
 
     enable_service auditd.service
+    # auditd does not need the audit=1 kernel parameter to run - that only
+    # buys auditing before the daemon is up - so start it now rather than
+    # leaving the system unaudited until the next reboot.
+    run sudo systemctl start auditd.service \
+        || warn "auditd would not start - check: systemctl status auditd"
     ok "Audit rules written (login, privilege, modules, every command)."
 }
 
