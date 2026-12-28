@@ -26,11 +26,17 @@ PlasmoidItem {
 
     // A widget that asks for attention brings a hidden panel out; one that
     // stops asking lets it go again, unless the pointer is on it by then.
-    // The call ends by itself: once the panel covers the strip, the strip may
-    // never hear that the pointer has gone.
-    function call() { Plasmoid.status = PlasmaCore.Types.NeedsAttentionStatus; rest.restart() }
-    Timer { id: rest; interval: 1200; onTriggered: Plasmoid.status = PlasmaCore.Types.PassiveStatus }
+    // The strip lies over the last pixels of the dock, so it steps aside while
+    // the dock is up: otherwise the pointer rests on it, the dock thinks nobody
+    // is there, and leaves.
+    function call() { strip.item.visible = false; Plasmoid.status = PlasmaCore.Types.NeedsAttentionStatus; rest.restart() }
+    Timer {
+        id: rest; interval: 1200
+        onTriggered: { Plasmoid.status = PlasmaCore.Types.PassiveStatus; again.restart() }
+    }
+    Timer { id: again; interval: 1500; onTriggered: strip.item.visible = true }
     Loader {
+        id: strip
         active: Qt.platform.pluginName.startsWith("wayland") && Plasmoid.location === PlasmaCore.Types.BottomEdge
         source: "Edge.qml"
         onLoaded: {
