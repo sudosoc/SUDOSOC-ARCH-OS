@@ -14,101 +14,64 @@ ask_android() {
         return 0
     fi
 
-        if is_ar; then
-            cat <<'AR'
-
-  نسخة أندرويد:
-
-  GAPPS     فيها Google Play Store وخدمات جوجل.
-            المميزات: تنزّل أي تطبيق من المتجر عادي، والتطبيقات اللي
-                      بتطلب Play Services (بنوك، خرايط، إشعارات) تشتغل.
-            العيوب:  محتاجة تسجّل Android ID مرة واحدة عند جوجل يدوياً
-                      وإلا Play Store هيقول "device not certified".
-                      أتقل في الرام، وفيها تتبّع من جوجل.
-
-  Vanilla   أندرويد نضيف من غير أي حاجة من جوجل.
-            المميزات: أخف وأسرع، مفيش تتبّع، بتقلع فوراً من غير تسجيل.
-            العيوب:  مفيش متجر — بتنزّل APK بنفسك، وأي تطبيق محتاج
-                      Play Services هيرفض يشتغل أو هيعلّق.
-
-AR
-        else
-            cat <<'EN'
+        cat <<'EN'
 
   Android image:
 
   GAPPS     Includes the Google Play Store and Google services.
-            Pros: install anything from the Store; apps that need Play
-                  Services (banking, maps, push notifications) work.
-            Cons: you must register the Android ID with Google once, by
-                  hand, or the Store says "device not certified".
-                  Heavier on RAM, and it carries Google's tracking.
+        Pros: install anything from the Store; apps that need Play
+              Services (banking, maps, push notifications) work.
+        Cons: you must register the Android ID with Google once, by
+              hand, or the Store says "device not certified".
+              Heavier on RAM, and it carries Google's tracking.
 
   Vanilla   Clean Android with nothing from Google.
-            Pros: lighter and faster, no tracking, boots with no signup.
-            Cons: no Store - you sideload APKs, and anything that needs
-                  Play Services will refuse to run or hang.
+        Pros: lighter and faster, no tracking, boots with no signup.
+        Cons: no Store - you sideload APKs, and anything that needs
+              Play Services will refuse to run or hang.
 
 EN
-    fi
-    ask_choice ANDROID "$(t 'Choose an Android image:' 'اختار نسخة أندرويد:')" \
-        "gapps:$(t 'GAPPS - with Play Store' 'GAPPS — بمتجر Play')" \
-        "vanilla:$(t 'Vanilla - no Google' 'Vanilla — من غير جوجل')" \
-        "none:$(t 'No Android' 'من غير أندرويد')"
+    ask_choice ANDROID "Choose an Android image:" \
+        "gapps:GAPPS - with Play Store" \
+        "vanilla:Vanilla - no Google" \
+        "none:No Android"
     export ANDROID
 }
 
 step_android() {
-    step "$(t 'Android layer' 'طبقة أندرويد')"
+    step "Android layer"
 
     if [[ "${WSL_DETECTED:-0}" == "1" ]]; then
-        warn "$(t 'Under WSL - Waydroid cannot run. Skipping this layer.' \
-                 'إحنا جوه WSL — Waydroid مش هيشتغل. اتخطّينا الطبقة دي.')"
+        warn "Under WSL - Waydroid cannot run. Skipping this layer."
         return 0
     fi
 
     # Normally already answered up front; this covers a direct call.
     ask_android
 
-    [[ "$ANDROID" == "none" ]] && { log "$(t 'Skipping the Android layer.' 'اتخطّينا طبقة أندرويد.')"; return 0; }
+    [[ "$ANDROID" == "none" ]] && { log "Skipping the Android layer."; return 0; }
 
-    _android_binder || warn "$(t 'Continuing, but Android will not start until binder works.' \
-                                'هكمّل، بس أندرويد مش هيشتغل لحد ما binder يظبط.')"
+    _android_binder || warn "Continuing, but Android will not start until binder works."
     _android_install_waydroid || return 0
     _android_init "$ANDROID"
     _android_integration
     _android_helper_script
     _android_apk_association
 
-    ok "$(t 'Android layer ready' 'طبقة أندرويد جاهزة')"
+    ok "Android layer ready"
     if [[ "$ANDROID" == "gapps" ]]; then
-        if is_ar; then
-            cat <<'AR'
-
-  -- خطوة مطلوبة منك بعد أول تشغيل --
-  Play Store هيقول "Device is not Certified" لحد ما تسجّل الجهاز:
-
-    1.  sudosoc-android register
-    2.  انسخ الرقم اللي هيطلع
-    3.  افتح google.com/android/uncertified وسجّل دخول بحسابك
-    4.  الصق الرقم واضغط Register
-    5.  استنى 10-20 دقيقة، بعدين:  sudosoc-android restart
-
-AR
-        else
-            cat <<'EN'
+        cat <<'EN'
 
   -- One step you have to do after first boot --
   Play Store will say "Device is not Certified" until you register it:
 
-    1.  sudosoc-android register
-    2.  Copy the number it prints
-    3.  Open google.com/android/uncertified and sign in
-    4.  Paste the number and press Register
-    5.  Wait 10-20 minutes, then:  sudosoc-android restart
+1.  sudosoc-android register
+2.  Copy the number it prints
+3.  Open google.com/android/uncertified and sign in
+4.  Paste the number and press Register
+5.  Wait 10-20 minutes, then:  sudosoc-android restart
 
 EN
-        fi
     fi
 }
 
@@ -122,7 +85,7 @@ EN
 # those nodes was looking for something that is never supposed to be there,
 # and `modinfo` only ever proved the module existed, not that it was loaded.
 _android_binder() {
-    log "$(t 'Setting up binder...' 'بظبط binder…')"
+    log "Setting up binder..."
 
     local loaded_module=""
 
@@ -131,15 +94,14 @@ _android_binder() {
         for m in rust_binder binder_linux binder; do
             if sudo modprobe "$m" 2>/dev/null; then
                 loaded_module="$m"
-                log "$(t "Loaded kernel module: $m" "حمّلت موديول النواة: $m")"
+                log "Loaded kernel module: $m"
                 break
             fi
         done
     fi
 
     if ! _binder_fs_registered; then
-        log "$(t 'No binder in this kernel - building binder_linux-dkms...' \
-               'مفيش binder في النواة دي — هبني binder_linux-dkms…')"
+        log "No binder in this kernel - building binder_linux-dkms..."
         aur_install binder_linux-dkms || true
         write_root_file /etc/modprobe.d/sudosoc-binder.conf <<'EOF'
 # SUDOSOC OS - the DKMS binder needs its devices named explicitly
@@ -150,23 +112,21 @@ EOF
     fi
 
     if ! _binder_fs_registered; then
-        warn "$(t 'The binder filesystem is still not available. Android cannot start.' \
-                 'نظام ملفات binder لسه مش متاح. أندرويد مش هيشتغل.')"
+        warn "The binder filesystem is still not available. Android cannot start."
         return 1
     fi
-    ok "$(t 'binder filesystem registered' 'نظام ملفات binder مسجّل')"
+    ok "binder filesystem registered"
 
     if ! mountpoint -q /dev/binderfs 2>/dev/null; then
         run sudo mkdir -p /dev/binderfs
         run sudo mount -t binder none /dev/binderfs \
-            || warn "$(t 'Could not mount binderfs.' 'ماقدرتش أركّب binderfs.')"
+            || warn "Could not mount binderfs."
     fi
 
     if [[ -e /dev/binderfs/binder-control ]]; then
-        ok "$(t 'binderfs mounted at /dev/binderfs' 'binderfs متركّب على /dev/binderfs')"
+        ok "binderfs mounted at /dev/binderfs"
     else
-        warn "$(t 'binderfs has no binder-control - Android will not start.' \
-                 'binderfs مفيهوش binder-control — أندرويد مش هيشتغل.')"
+        warn "binderfs has no binder-control - Android will not start."
     fi
 
     _binder_persist "$loaded_module"
@@ -193,9 +153,9 @@ EOF
 
     # nofail keeps a kernel without binder from dropping the boot to a shell.
     if grep -q '/dev/binderfs' /etc/fstab 2>/dev/null; then
-        log "$(t 'fstab already mounts binderfs' 'fstab بيركّب binderfs بالفعل')"
+        log "fstab already mounts binderfs"
     else
-        log "$(t 'Adding binderfs to fstab...' 'بضيف binderfs لـ fstab…')"
+        log "Adding binderfs to fstab..."
         run_sh "printf 'none /dev/binderfs binder nofail 0 0\n' | sudo tee -a /etc/fstab >/dev/null"
     fi
 }
@@ -204,8 +164,7 @@ _android_install_waydroid() {
     log "Waydroid..."
     smart_install waydroid
     if ! pkg_installed waydroid; then
-        warn "$(t 'Waydroid did not install - skipping the Android layer.' \
-                 'Waydroid مااتنصّبش — اتخطّينا طبقة أندرويد.')"
+        warn "Waydroid did not install - skipping the Android layer."
         return 1
     fi
 
@@ -217,21 +176,19 @@ _android_install_waydroid() {
 
 _android_init() {
     local variant="$1"
-    log "$(t "Downloading the Android image ($variant) - this takes a while..." \
-           "بنزّل صورة أندرويد ($variant) — ده بياخد وقت…")"
+    log "Downloading the Android image ($variant) - this takes a while..."
 
     if [[ -f /var/lib/waydroid/waydroid.cfg ]]; then
-        warn "$(t 'Waydroid is already initialised. To change image: sudo waydroid init -f' \
-                 'Waydroid متهيّأ بالفعل. لو عايز تغيّر النسخة: sudo waydroid init -f')"
+        warn "Waydroid is already initialised. To change image: sudo waydroid init -f"
         return 0
     fi
 
     if [[ "$variant" == "gapps" ]]; then
         run sudo waydroid init -s GAPPS \
-            || warn "$(t 'waydroid init with GAPPS failed.' 'فشل تهيئة Waydroid بنسخة GAPPS.')"
+            || warn "waydroid init with GAPPS failed."
     else
         run sudo waydroid init \
-            || warn "$(t 'waydroid init failed.' 'فشل تهيئة Waydroid.')"
+            || warn "waydroid init failed."
     fi
 }
 
@@ -252,7 +209,7 @@ _waydroid_set_prop() {
 }
 
 _android_integration() {
-    log "$(t 'Configuring desktop integration...' 'بظبط التكامل مع سطح المكتب…')"
+    log "Configuring desktop integration..."
 
     # One Android screen rather than a window per app. multi_windows=true
     # gives each app its own host window, but then `waydroid show-full-ui`
@@ -266,34 +223,26 @@ _android_integration() {
     # Verified on a VMware guest -- the file said swiftshader, the container
     # reported mesa. Do not add them back; fix the host side instead.
     if [[ "${VIRT_TYPE:-}" == "vmware" ]]; then
-        warn "$(t 'VMware guest: Android will install and run, but will not render.' \
-                 'ضيف VMware: أندرويد هيتنصّب ويشتغل، بس مش هيرسم.')"
-        warn "$(t "Waydroid's Mesa has no vmwgfx driver, so EGL gets no device and the" \
-                 'Mesa في صورة Waydroid مفيهاش سائق vmwgfx، فـ EGL مابياخدش جهاز')"
-        warn "$(t 'window stays black. This is a limitation of the image, not of this setup.' \
-                 'والشاشة تفضل سودا. ده حد في الصورة نفسها مش في الإعداد ده.')"
-        warn "$(t 'Android works on real hardware with Intel or AMD graphics, or in QEMU/KVM with virgl.' \
-                 'أندرويد بيشتغل على جهاز حقيقي بكارت Intel أو AMD، أو في QEMU/KVM مع virgl.')"
+        warn "VMware guest: Android will install and run, but will not render."
+        warn "Waydroid's Mesa has no vmwgfx driver, so EGL gets no device and the"
+        warn "window stays black. This is a limitation of the image, not of this setup."
+        warn "Android works on real hardware with Intel or AMD graphics, or in QEMU/KVM with virgl."
     fi
 
     # Properties in the base file only take effect once they are applied.
-    log "$(t 'Applying properties...' 'بطبّق الخصائص…')"
+    log "Applying properties..."
     run sudo waydroid upgrade -o \
-        || warn "$(t 'waydroid upgrade -o failed; properties may not be active.' \
-                    'waydroid upgrade -o فشل؛ الخصائص ممكن ماتكونش اتفعّلت.')"
+        || warn "waydroid upgrade -o failed; properties may not be active."
 
     # Most Play Store apps ship ARM-only native libraries. On an x86_64
     # machine they need a translation layer or they crash on launch.
     if [[ "$(uname -m)" == "x86_64" ]]; then
-        log "$(t 'Adding ARM translation for apps with no x86 build...' \
-               'بضيف ترجمة ARM للتطبيقات اللي مش فيها نسخة x86…')"
+        log "Adding ARM translation for apps with no x86 build..."
         if aur_install waydroid-script-git; then
             run_sh "sudo waydroid-extras install libndk" \
-                || warn "$(t 'libndk failed - ARM-only apps will not run. Try: sudo waydroid-extras install libhoudini' \
-                            'فشل تركيب libndk — التطبيقات اللي ARM بس مش هتشتغل. جرّب: sudo waydroid-extras install libhoudini')"
+                || warn "libndk failed - ARM-only apps will not run. Try: sudo waydroid-extras install libhoudini"
         else
-            warn "$(t 'waydroid-script-git did not install - ARM-only apps may crash.' \
-                     'ماقدرتش أنصّب waydroid-script-git — التطبيقات اللي ARM بس ممكن تقع.')"
+            warn "waydroid-script-git did not install - ARM-only apps may crash."
         fi
     fi
 }
@@ -396,7 +345,7 @@ EOF
 
 # Double-clicking an APK installs it into the Android layer.
 _android_apk_association() {
-    log "$(t 'Associating APK files...' 'بربط ملفات APK…')"
+    log "Associating APK files..."
     [[ "${DRY_RUN:-0}" == "1" ]] && return 0
 
     local app_dir="$HOME/.local/share/applications"

@@ -26,12 +26,15 @@ are good enough that most software just works.
 
 ## Language
 
-The Linux virtual console has no bidirectional text and no glyph joining, so
-Arabic renders there as disconnected garbage. The installer detects this and
-speaks English on a bare TTY, Arabic in a graphical terminal. Force either
-with `--lang=en` / `--lang=ar`, or `SUDOSOC_LANG`.
+Everything in the terminal -- bootstrap, installer, `sudosoc-android`,
+`doctor.sh` -- is English. The Linux virtual console has no bidirectional
+text and no glyph joining, so Arabic renders there as disconnected garbage,
+and that console is where most of this runs.
 
-`bootstrap.sh` is English only, because it always runs on that console.
+Arsenal is the exception, because it is a real GUI: English by default, with
+a language button in the header that switches the whole interface and the
+tool descriptions to Arabic. The choice is remembered in
+`~/.config/sudosoc/arsenal.conf`.
 
 ## Requirements
 

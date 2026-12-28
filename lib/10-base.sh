@@ -2,14 +2,13 @@
 # Base system: repos, build tools, an AUR helper, and the everyday userland.
 
 step_base() {
-    step "$(t 'Base system and repositories' 'الأساس والمستودعات')"
+    step "Base system and repositories"
 
     if [[ "$MULTILIB_ON" == "0" ]]; then
-        log "$(t 'Enabling multilib...' 'بفعّل multilib…')"
+        log "Enabling multilib..."
         run_sh "sudo sed -i '/^#\\[multilib\\]/,/^#Include = .*mirrorlist/ s/^#//' /etc/pacman.conf"
         grep -qE '^\s*\[multilib\]' /etc/pacman.conf 2>/dev/null \
-            || warn "$(t 'Could not enable multilib automatically - do it by hand in /etc/pacman.conf' \
-                        'ماقدرتش أفعّل multilib تلقائياً — فعّله يدوياً في /etc/pacman.conf')"
+            || warn "Could not enable multilib automatically - do it by hand in /etc/pacman.conf"
     fi
 
     # Parallel downloads and colour make a long install far less painful.
@@ -18,10 +17,10 @@ step_base() {
     grep -qE '^\s*Color' /etc/pacman.conf 2>/dev/null \
         || run_sh "sudo sed -i 's/^#Color/Color/' /etc/pacman.conf"
 
-    log "$(t 'Refreshing package databases...' 'بحدّث قواعد الحزم…')"
+    log "Refreshing package databases..."
     run sudo pacman -Syu --noconfirm
 
-    log "$(t 'Build tools and essentials...' 'أدوات البناء والأساسيات…')"
+    log "Build tools and essentials..."
     pac_install base-devel git curl wget rsync unzip p7zip \
                 python python-pip python-requests \
                 pipewire pipewire-pulse pipewire-alsa wireplumber \
@@ -43,7 +42,7 @@ _base_guest_tools() {
 
     case "${VIRT_TYPE:-}" in
         vmware)
-            log "$(t 'VMware guest tools...' 'أدوات ضيف VMware…')"
+            log "VMware guest tools..."
             # gtkmm3 is what open-vm-tools needs for clipboard and drag-drop.
             # xf86-video-vmware is gone from the repos; modesetting handles it.
             pac_install open-vm-tools gtkmm3 mesa
@@ -51,35 +50,34 @@ _base_guest_tools() {
             enable_service vmware-vmblock-fuse.service
             ;;
         oracle)
-            log "$(t 'VirtualBox guest tools...' 'أدوات ضيف VirtualBox…')"
+            log "VirtualBox guest tools..."
             pac_install virtualbox-guest-utils
             enable_service vboxservice.service
             ;;
         kvm|qemu)
-            log "$(t 'QEMU/KVM guest tools...' 'أدوات ضيف QEMU/KVM…')"
+            log "QEMU/KVM guest tools..."
             pac_install spice-vdagent qemu-guest-agent mesa
             enable_service spice-vdagentd.service
             ;;
         *)
-            log "$(t "Unknown hypervisor (${VIRT_TYPE:-?}) - skipping guest tools." \
-                   "بيئة وهمية غير معروفة (${VIRT_TYPE:-?}) — اتخطّينا أدوات الضيف.")"
+            log "Unknown hypervisor (${VIRT_TYPE:-?}) - skipping guest tools."
             ;;
     esac
 }
 
 detect_or_install_aur_helper() {
-    step "$(t 'AUR helper' 'مساعد الـ AUR')"
+    step "AUR helper"
 
     local h
     for h in yay paru; do
         if have_cmd "$h"; then
             AUR_HELPER="$h"; export AUR_HELPER
-            ok "$(t "Already present: $h" "موجود بالفعل: $h")"
+            ok "Already present: $h"
             return 0
         fi
     done
 
-    log "$(t 'No AUR helper found - building yay from source.' 'مفيش مساعد AUR — هبني yay من المصدر.')"
+    log "No AUR helper found - building yay from source."
     if [[ "${DRY_RUN:-0}" == "1" ]]; then
         AUR_HELPER=yay; export AUR_HELPER; return 0
     fi
@@ -91,10 +89,10 @@ detect_or_install_aur_helper() {
         git clone --depth 1 https://aur.archlinux.org/yay-bin.git
         cd yay-bin
         makepkg -si --noconfirm
-    ) || { rm -rf "$tmp"; die "$(t 'Building yay failed.' 'فشل بناء yay.')"; }
+    ) || { rm -rf "$tmp"; die "Building yay failed."; }
     rm -rf "$tmp"
 
-    have_cmd yay || die "$(t 'yay was built but is not on PATH.' 'yay اتبنى بس مش موجود في الـ PATH.')"
+    have_cmd yay || die "yay was built but is not on PATH."
     AUR_HELPER=yay; export AUR_HELPER
-    ok "$(t 'yay is ready' 'yay جاهز')"
+    ok "yay is ready"
 }

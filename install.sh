@@ -42,9 +42,6 @@ Options:
                                       android security branding
   --only=a,b,c                        run ONLY these stages (plus preflight),
                                       e.g. --only=security to redo one part
-  --lang=en|ar                        force the output language
-                                      (defaults to English on a bare TTY,
-                                      which cannot render Arabic)
   --yes                               accept the default for every prompt
   --dry-run                           print every command, change nothing
   --help                              show this
@@ -61,15 +58,12 @@ for arg in "$@"; do
         --android=*) ANDROID="${arg#*=}" ;;
         --skip=*)    SKIP="${arg#*=}" ;;
         --only=*)    ONLY="${arg#*=}" ;;
-        --lang=*)    SUDOSOC_LANG="${arg#*=}"; export SUDOSOC_LANG ;;
         --yes|-y)    ASSUME_YES=1 ;;
         --dry-run)   DRY_RUN=1 ;;
         --help|-h)   usage; exit 0 ;;
         *)           echo "Unknown option: $arg" >&2; usage; exit 2 ;;
     esac
 done
-
-case "$SUDOSOC_LANG" in ar|en) ;; *) SUDOSOC_LANG=en ;; esac
 
 # --only wins over --skip: naming the stages you want is clearer than
 # listing every one you do not.
@@ -81,47 +75,45 @@ skipped() {
 }
 
 _plan_line() {
-    # _plan_line <stage> <english> <arabic>
+    # _plan_line <stage> <label>
     if skipped "$1"; then
-        printf '  %s-%s (%s) %s\n' "$C_LIGHTGRAY" "$C_RESET" "$(t skipped 'اتخطّت')" "$(t "$2" "$3")"
+        printf '  %s-%s (%s) %s\n' "$C_LIGHTGRAY" "$C_RESET" "skipped" "$2"
     else
-        printf '  %s-%s %s\n' "$C_LIGHTGRAY" "$C_RESET" "$(t "$2" "$3")"
+        printf '  %s-%s %s\n' "$C_LIGHTGRAY" "$C_RESET" "$2"
     fi
 }
 
 main() {
     banner
-    printf '  %s%s%s %s\n' "$C_LIGHTGRAY" "$(t version الإصدار)" "$C_RESET" "$SUDOSOC_VERSION"
-    [[ "$DRY_RUN" == "1" ]] && warn "$(t 'Dry run - nothing will actually change.' \
-                                        'وضع التجربة — مفيش حاجة هتتغيّر فعلياً.')"
+    printf '  %s%s%s %s\n' "$C_LIGHTGRAY" "version" "$C_RESET" "$SUDOSOC_VERSION"
+    [[ "$DRY_RUN" == "1" ]] && warn "Dry run - nothing will actually change."
 
     step_preflight
 
     # Ask everything up front, then run without stopping again.
     if ! skipped desktop && [[ -z "$DESKTOP" ]]; then
-        ask_choice DESKTOP "$(t 'Choose a desktop:' 'اختار الواجهة:')" \
-            "kde:$(t 'KDE Plasma - default, deepest theming' 'KDE Plasma — الافتراضية، أعمق تخصيص')" \
-            "gnome:$(t 'GNOME - simpler and cleaner' 'GNOME — أبسط وأنضف')" \
-            "hyprland:$(t 'Hyprland - light and distinctive, more setup' 'Hyprland — خفيف ومميز، تظبيط أطول')" \
-            "none:$(t 'No desktop' 'من غير واجهة')"
+        ask_choice DESKTOP "Choose a desktop:" \
+            "kde:KDE Plasma - default, deepest theming" \
+            "gnome:GNOME - simpler and cleaner" \
+            "hyprland:Hyprland - light and distinctive, more setup" \
+            "none:No desktop"
     fi
 
     skipped android || ask_android
 
-    printf '\n%s%s%s\n' "$C_OFFWHITE$C_BOLD" "$(t 'What will happen:' 'هيتعمل إيه:')" "$C_RESET"
-    _plan_line base "System update, multilib, AUR helper" "تحديث النظام، multilib، ومساعد AUR"
-    _plan_line desktop  "Desktop: ${DESKTOP:--}" "الواجهة: ${DESKTOP:--}"
-    _plan_line windows  "Windows layer: Wine + Bottles + Proton-GE" "طبقة ويندوز: Wine + Bottles + Proton-GE"
-    _plan_line android  "Android layer: Waydroid (${ANDROID:-none})" "طبقة أندرويد: Waydroid (${ANDROID:-none})"
-    _plan_line security "Security tools + the Arsenal manager" "أدوات الأمن + واجهة Arsenal"
-    _plan_line branding "SUDOSOC branding" "هوية SUDOSOC"
+    printf '\n%s%s%s\n' "$C_OFFWHITE$C_BOLD" "What will happen:" "$C_RESET"
+    _plan_line base "System update, multilib, AUR helper"
+    _plan_line desktop  "Desktop: ${DESKTOP:--}"
+    _plan_line windows  "Windows layer: Wine + Bottles + Proton-GE"
+    _plan_line android  "Android layer: Waydroid (${ANDROID:-none})"
+    _plan_line security "Security tools + the Arsenal manager"
+    _plan_line branding "SUDOSOC branding"
 
     printf '\n%s%s%s\n\n' "$C_AMBER" \
-        "$(t 'This downloads several gigabytes and takes 30-90 minutes.' \
-             'ده هيحمّل عدة جيجابايت وممكن ياخد من ٣٠ لـ ٩٠ دقيقة.')" "$C_RESET"
+        "This downloads several gigabytes and takes 30-90 minutes." "$C_RESET"
 
     if [[ "$DRY_RUN" != "1" ]]; then
-        ask_yn "$(t 'Start?' 'أبدأ؟')" y || die "$(t 'Stopped at your request.' 'اتوقف بناءً على طلبك.')"
+        ask_yn "Start?" y || die "Stopped at your request."
     fi
 
     local started
@@ -142,7 +134,7 @@ main() {
     step_finalize
 
     local mins=$(( ($(date +%s) - started) / 60 ))
-    ok "$(t "Finished in ${mins} minutes." "خلص في ${mins} دقيقة.")"
+    ok "Finished in ${mins} minutes."
 }
 
 main "$@"

@@ -4,53 +4,36 @@
 # genuinely the user's.
 
 step_desktop() {
-    step "$(t 'Desktop environment' 'واجهة المستخدم')"
+    step "Desktop environment"
 
     if [[ -z "${DESKTOP:-}" ]]; then
-        if is_ar; then
-            cat <<'AR'
-
-  الفرق بين التلاتة:
-
-  KDE Plasma  أعمق واحدة في التخصيص، فشكل SUDOSOC بيتطبّق عليها بالكامل.
-              التنقّل فيها قريب من ويندوز. أتقل شوية في الرام (~800MB).
-
-  GNOME       أبسط وأنضف، وتكامل Waydroid متجرّب عليها كتير.
-              تخصيص أقل من غير إضافات.
-
-  Hyprland    tiling compositor، خفيف جداً وشكله مميز.
-              محتاج وقت تظبيط أطول ومش مريح لو إنت جاي من ويندوز.
-
-AR
-        else
-            cat <<'EN'
+        cat <<'EN'
 
   How the three differ:
 
   KDE Plasma  Deepest theming, so the SUDOSOC look applies fully.
-              Navigation close to Windows. Heavier on RAM (~800MB).
+          Navigation close to Windows. Heavier on RAM (~800MB).
 
   GNOME       Simpler and cleaner; Waydroid integration is well tested here.
-              Less customisable without extensions.
+          Less customisable without extensions.
 
   Hyprland    Tiling compositor, very light and distinctive.
-              Needs more setup time and is jarring coming from Windows.
+          Needs more setup time and is jarring coming from Windows.
 
 EN
-        fi
-        ask_choice DESKTOP "$(t 'Choose a desktop:' 'اختار الواجهة:')" \
+        ask_choice DESKTOP "Choose a desktop:" \
             "kde:KDE Plasma" \
             "gnome:GNOME" \
             "hyprland:Hyprland" \
-            "none:$(t 'No desktop (command line only)' 'من غير واجهة (سطر أوامر بس)')"
+            "none:No desktop (command line only)"
     fi
 
     case "$DESKTOP" in
         kde)      _desktop_kde ;;
         gnome)    _desktop_gnome ;;
         hyprland) _desktop_hyprland ;;
-        none)     log "$(t 'Skipping the desktop.' 'اتخطّينا تثبيت الواجهة.')"; return 0 ;;
-        *)        die "$(t "Unknown desktop: $DESKTOP" "اختيار واجهة غير معروف: $DESKTOP")" ;;
+        none)     log "Skipping the desktop."; return 0 ;;
+        *)        die "Unknown desktop: $DESKTOP" ;;
     esac
 
     # A polkit agent is what lets Arsenal and Waydroid ask for a password
@@ -70,14 +53,14 @@ _desktop_kde() {
     pac_install plasma-meta kde-system-meta konsole dolphin kate ark \
                 spectacle okular gwenview sddm
     enable_service sddm.service
-    ok "$(t 'KDE Plasma installed' 'KDE Plasma جاهزة')"
+    ok "KDE Plasma installed"
 }
 
 _desktop_gnome() {
     log "GNOME..."
     pac_install gnome gnome-tweaks nautilus gnome-terminal gdm
     enable_service gdm.service
-    ok "$(t 'GNOME installed' 'GNOME جاهزة')"
+    ok "GNOME installed"
 }
 
 _desktop_hyprland() {
@@ -86,7 +69,6 @@ _desktop_hyprland() {
                 xdg-desktop-portal-hyprland qt5-wayland qt6-wayland \
                 grim slurp swaybg mako sddm
     enable_service sddm.service
-    warn "$(t 'Hyprland needs manual keybind and monitor setup in ~/.config/hypr/.' \
-             'Hyprland محتاج تظبيط يدوي للـ keybinds والـ monitors في ~/.config/hypr/.')"
-    ok "$(t 'Hyprland installed' 'Hyprland جاهزة')"
+    warn "Hyprland needs manual keybind and monitor setup in ~/.config/hypr/."
+    ok "Hyprland installed"
 }

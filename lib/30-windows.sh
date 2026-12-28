@@ -3,16 +3,16 @@
 # desktop plumbing that makes double-clicking a .exe behave like Windows.
 
 step_windows() {
-    step "$(t 'Windows layer' 'طبقة ويندوز')"
+    step "Windows layer"
 
-    log "$(t 'Wine and its libraries...' 'Wine ومكتباته…')"
+    log "Wine and its libraries..."
     pac_install wine wine-mono wine-gecko winetricks \
                 lib32-mesa lib32-vulkan-icd-loader vulkan-icd-loader \
                 lib32-libpulse lib32-alsa-plugins \
                 lib32-gnutls lib32-gst-plugins-base-libs \
                 gnu-free-fonts ttf-liberation
 
-    log "$(t 'Bottles (isolated Windows prefixes)...' 'Bottles (إدارة بيئات ويندوز معزولة)…')"
+    log "Bottles (isolated Windows prefixes)..."
     if [[ "$(pkg_source bottles)" == "repo" ]]; then
         pac_install bottles
     elif have_cmd flatpak || [[ "$(pkg_source flatpak)" == "repo" ]]; then
@@ -21,24 +21,22 @@ step_windows() {
             https://dl.flathub.org/repo/flathub.flatpakrepo || true
         run flatpak install -y --noninteractive flathub com.usebottles.bottles || true
     else
-        warn "$(t 'Could not install Bottles. Later: flatpak install flathub com.usebottles.bottles' \
-                 'ماقدرتش أنصّب Bottles. نصّبه بعدين بـ: flatpak install flathub com.usebottles.bottles')"
+        warn "Could not install Bottles. Later: flatpak install flathub com.usebottles.bottles"
     fi
 
-    log "$(t 'Steam and Proton-GE...' 'Steam و Proton-GE…')"
+    log "Steam and Proton-GE..."
     smart_install steam protonup-qt
 
     _windows_exe_association
     _windows_helper_script
 
-    ok "$(t 'Windows layer ready' 'طبقة ويندوز جاهزة')"
-    log "$(t 'For a game that needs Proton-GE: open ProtonUp-Qt and fetch the latest build.' \
-           'لو لعبة محتاجة Proton-GE: افتح ProtonUp-Qt ونزّل أحدث إصدار.')"
+    ok "Windows layer ready"
+    log "For a game that needs Proton-GE: open ProtonUp-Qt and fetch the latest build."
 }
 
 # Associate .exe / .msi with Wine so a double-click just runs them.
 _windows_exe_association() {
-    log "$(t 'Associating exe and msi with Wine...' 'بربط ملفات exe و msi بـ Wine…')"
+    log "Associating exe and msi with Wine..."
 
     local app_dir="$HOME/.local/share/applications"
     local mime_dir="$HOME/.local/share/mime/packages"

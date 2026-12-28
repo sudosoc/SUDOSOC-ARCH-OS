@@ -17,7 +17,7 @@ SUDOSOC_CORE_TOOLS=(
 )
 
 step_security() {
-    step "$(t 'Security tooling' 'أدوات الأمن')"
+    step "Security tooling"
 
     _security_blackarch_repo
     _security_core_tools
@@ -26,16 +26,13 @@ step_security() {
 
 _security_blackarch_repo() {
     if grep -qE '^\s*\[blackarch\]' /etc/pacman.conf 2>/dev/null; then
-        ok "$(t 'BlackArch repository already added' 'مستودع BlackArch مضاف بالفعل')"
+        ok "BlackArch repository already added"
         return 0
     fi
 
-    log "$(t 'Adding the BlackArch repository (installing none of its tools)...' \
-           'بضيف مستودع BlackArch (من غير ما ننصّب أي أداة منه)…')"
-    if ! ask_yn "$(t 'Add the BlackArch repository? It gives Arsenal thousands of tools.' \
-                    'أضيف مستودع BlackArch؟ ده بيفتحلك آلاف الأدوات جوه Arsenal.')" y; then
-        warn "$(t 'Skipped BlackArch - Arsenal will show official repos and the AUR only.' \
-                 'اتخطّينا BlackArch — Arsenal هيعرض أدوات المستودعات الرسمية والـ AUR بس.')"
+    log "Adding the BlackArch repository (installing none of its tools)..."
+    if ! ask_yn "Add the BlackArch repository? It gives Arsenal thousands of tools." y; then
+        warn "Skipped BlackArch - Arsenal will show official repos and the AUR only."
         return 0
     fi
 
@@ -46,8 +43,7 @@ _security_blackarch_repo() {
 
     if ! curl -fsSL -o "$strap" https://blackarch.org/strap.sh; then
         rm -rf "$tmp"
-        warn "$(t 'Could not download strap.sh - skipped BlackArch.' \
-                 'ماقدرتش أنزّل strap.sh — اتخطّينا BlackArch.')"
+        warn "Could not download strap.sh - skipped BlackArch."
         return 0
     fi
 
@@ -62,78 +58,62 @@ _security_blackarch_repo() {
 
     if [[ -n "$published" ]]; then
         if [[ "$sum" == "$published" ]]; then
-            ok "$(t 'strap.sh matches the SHA-256 published by BlackArch' \
-                   'بصمة strap.sh مطابقة للـ SHA-256 المنشور من BlackArch')"
+            ok "strap.sh matches the SHA-256 published by BlackArch"
         else
-            err "$(t 'strap.sh does NOT match the published checksum. Not running it.' \
-                   'بصمة strap.sh مش مطابقة للمنشور. مش هشغّله.')"
+            err "strap.sh does NOT match the published checksum. Not running it."
             printf '    downloaded: %s\n    published:  %s\n' "$sum" "$published"
             rm -rf "$tmp"
             return 0
         fi
     else
         # Could not read the page; fall back to showing the hash.
-        if is_ar; then
-            cat <<EOF
-
-  ماقدرتش أقرأ البصمة المنشورة من الموقع. بصمة الملف اللي نزل (SHA-256):
-      $sum
-
-  افتح https://blackarch.org/downloads.html وقارنها بنفسك.
-  لو مختلفة، متكملش.
-
-EOF
-        else
-            cat <<EOF
+        cat <<EOF
 
   Could not read the published checksum. SHA-256 of the downloaded file:
-      $sum
+  $sum
 
   Open https://blackarch.org/downloads.html and compare it yourself.
   If they differ, do not continue.
 
 EOF
-        fi
-        if ! ask_yn "$(t 'Does the checksum match? Continue?' 'البصمة مطابقة؟ أكمّل التثبيت؟')" n; then
+        if ! ask_yn "Does the checksum match? Continue?" n; then
             rm -rf "$tmp"
-            warn "$(t 'Skipped BlackArch at your request.' 'اتخطّينا BlackArch بناءً على طلبك.')"
+            warn "Skipped BlackArch at your request."
             return 0
         fi
     fi
 
     chmod +x "$strap"
     if sudo "$strap"; then
-        ok "$(t 'BlackArch repository added' 'مستودع BlackArch اتضاف')"
+        ok "BlackArch repository added"
         run sudo pacman -Syu --noconfirm || true
     else
-        warn "$(t 'strap.sh failed - skipped BlackArch.' 'strap.sh فشل — اتخطّينا BlackArch.')"
+        warn "strap.sh failed - skipped BlackArch."
     fi
     rm -rf "$tmp"
 }
 
 _security_core_tools() {
-    log "$(t "Installing the core set (${#SUDOSOC_CORE_TOOLS[@]} tools)..." \
-           "بنصّب المجموعة الأساسية (${#SUDOSOC_CORE_TOOLS[@]} أداة)…")"
+    log "Installing the core set (${#SUDOSOC_CORE_TOOLS[@]} tools)..."
     smart_install "${SUDOSOC_CORE_TOOLS[@]}"
 
     # Let the user run captures without sudo.
     if pkg_installed wireshark-qt; then
         run sudo usermod -aG wireshark "$USER" || true
-        log "$(t 'Added to the wireshark group - log out and back in for it to apply.' \
-               'اتضفت لمجموعة wireshark — محتاج تسجّل خروج ودخول عشان تشتغل.')"
+        log "Added to the wireshark group - log out and back in for it to apply."
     fi
 }
 
 _security_install_arsenal() {
     step "SUDOSOC Arsenal"
 
-    log "$(t 'GUI dependencies...' 'متطلبات الواجهة…')"
+    log "GUI dependencies..."
     pac_install python-pyqt6 python-pyqt6-sip
 
     local src="$SUDOSOC_ROOT/arsenal"
-    [[ -d "$src" ]] || { warn "$(t 'No arsenal directory - skipped.' 'مش لاقي مجلد arsenal — اتخطّينا.')"; return 0; }
+    [[ -d "$src" ]] || { warn "No arsenal directory - skipped."; return 0; }
 
-    log "$(t 'Copying Arsenal...' 'بنسخ Arsenal…')"
+    log "Copying Arsenal..."
     run sudo install -d -m 755 /usr/lib/sudosoc
     run sudo install -m 644 "$src/arsenal.py"   /usr/lib/sudosoc/arsenal.py
     run sudo install -m 644 "$src/catalog.json" /usr/lib/sudosoc/catalog.json
@@ -142,7 +122,36 @@ _security_install_arsenal() {
 
     write_root_file /usr/local/bin/sudosoc-arsenal <<'EOF'
 #!/usr/bin/env bash
-exec python3 /usr/lib/sudosoc/arsenal.py "$@"
+# SUDOSOC OS - launch Arsenal.
+#
+# Detached by default: a desktop application should not hold the terminal
+# you started it from, and closing that terminal should not take the window
+# with it. Output goes to a log instead of the screen. Pass --debug to keep
+# it in the foreground when you need to see a traceback.
+set -uo pipefail
+
+APP=/usr/lib/sudosoc/arsenal.py
+
+if [[ "${1:-}" == "--debug" ]]; then
+    shift
+    exec python3 "$APP" "$@"
+fi
+
+log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/sudosoc"
+mkdir -p "$log_dir"
+log="$log_dir/arsenal.log"
+
+setsid python3 "$APP" "$@" >>"$log" 2>&1 </dev/null &
+pid=$!
+disown "$pid" 2>/dev/null || true
+
+# If it dies immediately, say so rather than exiting silently on a failure.
+sleep 0.6
+if ! kill -0 "$pid" 2>/dev/null; then
+    echo "Arsenal exited at once. Last lines of $log:" >&2
+    tail -n 15 "$log" >&2
+    exit 1
+fi
 EOF
     run sudo chmod 755 /usr/local/bin/sudosoc-arsenal
 
@@ -160,6 +169,5 @@ Categories=System;Security;PackageManager;
 Keywords=security;pentest;tools;blackarch;أدوات;أمن;
 EOF
 
-    ok "$(t 'Arsenal installed - run it from the menu or with: sudosoc-arsenal' \
-           'Arsenal متنصّب — شغّله من القائمة أو بـ: sudosoc-arsenal')"
+    ok "Arsenal installed - run it from the menu or with: sudosoc-arsenal"
 }

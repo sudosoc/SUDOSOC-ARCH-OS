@@ -3,18 +3,18 @@
 # Everything here is cosmetic - nothing in this file can break a boot.
 
 step_branding() {
-    step "$(t 'Branding' 'الهوية البصرية')"
+    step "Branding"
 
     _branding_os_release
     _branding_assets
     _branding_fastfetch
     _branding_kde_colors
 
-    ok "$(t 'Branding applied' 'الهوية اتطبّقت')"
+    ok "Branding applied"
 }
 
 _branding_os_release() {
-    log "$(t 'System identity...' 'اسم النظام…')"
+    log "System identity..."
 
     # /usr/lib/os-release belongs to the arch package and gets overwritten on
     # update. /etc/os-release takes priority and survives, so write there.
@@ -38,9 +38,9 @@ EOF
 }
 
 _branding_assets() {
-    log "$(t 'Logo and wallpapers...' 'الشعار والخلفيات…')"
+    log "Logo and wallpapers..."
     local src="$SUDOSOC_ROOT/branding"
-    [[ -d "$src" ]] || { warn "$(t 'No branding directory - skipped.' 'مفيش مجلد branding — اتخطّينا.')"; return 0; }
+    [[ -d "$src" ]] || { warn "No branding directory - skipped."; return 0; }
 
     run sudo install -d -m 755 /usr/share/sudosoc/wallpapers
     run sudo install -d -m 755 /usr/share/icons/hicolor/scalable/apps
@@ -75,7 +75,7 @@ _branding_assets() {
                     || echo "exec-once = swaybg -i $first -m fill" >>"$HOME/.config/hypr/hyprland.conf"
                 ;;
             kde)
-                log "$(t 'On KDE: pick the wallpaper from /usr/share/sudosoc/wallpapers by hand.' 'في KDE: اختار الخلفية من /usr/share/sudosoc/wallpapers يدوياً.')"
+                log "On KDE: pick the wallpaper from /usr/share/sudosoc/wallpapers by hand."
                 ;;
         esac
     fi
@@ -109,14 +109,14 @@ ASCII
   "display": { "separator": "  " },
   "modules": [
     "break",
-    { "type": "os",     "key": "النظام  " },
-    { "type": "kernel", "key": "النواة  " },
-    { "type": "de",     "key": "الواجهة " },
-    { "type": "cpu",    "key": "المعالج " },
-    { "type": "gpu",    "key": "الرسوميات" },
-    { "type": "memory", "key": "الذاكرة " },
-    { "type": "disk",   "key": "القرص   " },
-    { "type": "uptime", "key": "التشغيل " },
+    { "type": "os",     "key": "os      " },
+    { "type": "kernel", "key": "kernel  " },
+    { "type": "de",     "key": "desktop " },
+    { "type": "cpu",    "key": "cpu     " },
+    { "type": "gpu",    "key": "gpu     " },
+    { "type": "memory", "key": "memory  " },
+    { "type": "disk",   "key": "disk    " },
+    { "type": "uptime", "key": "uptime  " },
     "break",
     "colors"
   ]
@@ -128,7 +128,7 @@ _branding_kde_colors() {
     [[ "${DESKTOP:-}" == "kde" ]] || return 0
     [[ "${DRY_RUN:-0}" == "1" ]] && return 0
 
-    log "$(t 'KDE colours...' 'ألوان KDE…')"
+    log "KDE colours..."
     mkdir -p "$HOME/.local/share/color-schemes"
     cat >"$HOME/.local/share/color-schemes/SUDOSOC.colors" <<'EOF'
 [General]
@@ -180,5 +180,5 @@ activeForeground=232,230,227
 inactiveBackground=10,10,10
 inactiveForeground=138,138,138
 EOF
-    log "$(t 'Enable it in: System Settings > Colors > SUDOSOC' 'فعّل الثيم من: System Settings > Colors > SUDOSOC')"
+    log "Enable it in: System Settings > Colors > SUDOSOC"
 }

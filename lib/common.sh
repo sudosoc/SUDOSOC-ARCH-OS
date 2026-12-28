@@ -2,28 +2,6 @@
 # SUDOSOC ARCH OS - shared helpers for every installer module.
 # Sourced by install.sh; not meant to be executed on its own.
 
-# ------------------------------------------------------------- language ---
-# The Linux virtual console cannot shape Arabic: it has no bidi and no
-# glyph joining, so Arabic text comes out as disconnected garbage. Since
-# the installer runs on a bare TTY long before any desktop exists, detect
-# that and fall back to English. Override with SUDOSOC_LANG=ar|en.
-_detect_lang() {
-    case "${SUDOSOC_LANG:-}" in ar|en) echo "$SUDOSOC_LANG"; return ;; esac
-    case "${TERM:-}" in
-        linux|vt100|vt102|vt220|dumb|"") echo en; return ;;
-    esac
-    # A graphical terminal can render Arabic; a bare console cannot.
-    if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then echo ar; else echo en; fi
-}
-SUDOSOC_LANG="$(_detect_lang)"
-export SUDOSOC_LANG
-
-# t <english> <arabic> - pick the string for the current console.
-t() { if [[ "$SUDOSOC_LANG" == "ar" ]]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
-
-# is_ar - for picking between two heredocs.
-is_ar() { [[ "$SUDOSOC_LANG" == "ar" ]]; }
-
 # ---------------------------------------------------------------- palette ---
 C_RESET=$'\033[0m'
 C_BOLD=$'\033[1m'
@@ -92,9 +70,10 @@ ask_yn() {
         read -r reply </dev/tty || reply=""
         reply="${reply:-$def}"
         case "${reply,,}" in
+            # Arabic answers are accepted as input; all output is English.
             y|yes|ن|نعم|ا|اه) return 0 ;;
             n|no|لا)          return 1 ;;
-            *) warn "$(t 'Type y or n.' 'اكتب y أو n.')" ;;
+            *) warn "Type y or n." ;;
         esac
     done
 }
@@ -116,7 +95,7 @@ ask_choice() {
         key="${opts[$i]%%:*}"; label="${opts[$i]#*:}"
         if (( i == 0 )); then
             printf '  %s%d)%s %s %s(%s)%s\n' "$C_NAVY" "$((i+1))" "$C_RESET" "$label" \
-                "$C_LIGHTGRAY" "$(t default افتراضي)" "$C_RESET"
+                "$C_LIGHTGRAY" "default" "$C_RESET"
         else
             printf '  %s%d)%s %s\n' "$C_NAVY" "$((i+1))" "$C_RESET" "$label"
         fi
@@ -124,14 +103,14 @@ ask_choice() {
 
     while true; do
         printf '%s?%s %s %s[1-%d]%s ' "$C_NAVY" "$C_RESET" \
-            "$(t 'Pick a number' 'اختار رقم')" "$C_LIGHTGRAY" "${#opts[@]}" "$C_RESET"
+            "Pick a number" "$C_LIGHTGRAY" "${#opts[@]}" "$C_RESET"
         read -r reply </dev/tty || reply=""
         [[ -z "$reply" ]] && { printf -v "$__out" '%s' "$default_key"; return 0; }
         if [[ "$reply" =~ ^[0-9]+$ ]] && (( reply >= 1 && reply <= ${#opts[@]} )); then
             printf -v "$__out" '%s' "${opts[$((reply-1))]%%:*}"
             return 0
         fi
-        warn "$(t 'Not a valid number.' 'رقم غير صحيح.')"
+        warn "Not a valid number."
     done
 }
 
@@ -154,7 +133,7 @@ _filter_existing() {
         if pacman -Si "$p" >/dev/null 2>&1; then
             out+=("$p")
         else
-            warn "$(t "Not in the repositories, skipped: $p" "مش موجودة في المستودعات، اتخطّيناها: $p")"
+            warn "Not in the repositories, skipped: $p"
         fi
     done
     printf '%s\n' "${out[@]:-}"
@@ -165,7 +144,7 @@ pac_install() {
     local want=() p
     for p in "$@"; do pkg_installed "$p" || want+=("$p"); done
     if (( ${#want[@]} == 0 )); then
-        log "$(t "Already installed: $*" "كله متنصّب بالفعل: $*")"
+        log "Already installed: $*"
         return 0
     fi
     if [[ "${DRY_RUN:-0}" != "1" ]]; then
@@ -174,7 +153,7 @@ pac_install() {
         [[ -z "${want[0]:-}" ]] && return 0
     fi
     run sudo pacman -S --needed --noconfirm "${want[@]}" \
-        || warn "$(t "pacman failed for: ${want[*]}" "pacman فشل مع: ${want[*]}")"
+        || warn "pacman failed for: ${want[*]}"
     return 0
 }
 
@@ -182,10 +161,10 @@ pac_install() {
 aur_install() {
     local want=() p
     [[ -z "${AUR_HELPER:-}" ]] && {
-        warn "$(t "No AUR helper, skipped: $*" "مفيش AUR helper — اتخطّينا: $*")"; return 1; }
+        warn "No AUR helper, skipped: $*"; return 1; }
     for p in "$@"; do pkg_installed "$p" || want+=("$p"); done
     if (( ${#want[@]} == 0 )); then
-        log "$(t "Already installed: $*" "كله متنصّب بالفعل: $*")"
+        log "Already installed: $*"
         return 0
     fi
     run "$AUR_HELPER" -S --needed --noconfirm "${want[@]}"
@@ -199,12 +178,12 @@ smart_install() {
         case "$(pkg_source "$p")" in
             repo) repo_pkgs+=("$p") ;;
             aur)  aur_pkgs+=("$p") ;;
-            *)    warn "$(t "Package not found: $p" "مش لاقي الحزمة: $p")" ;;
+            *)    warn "Package not found: $p" ;;
         esac
     done
     if (( ${#repo_pkgs[@]} )); then
         run sudo pacman -S --needed --noconfirm "${repo_pkgs[@]}" \
-            || warn "$(t "pacman failed for: ${repo_pkgs[*]}" "pacman فشل مع: ${repo_pkgs[*]}")"
+            || warn "pacman failed for: ${repo_pkgs[*]}"
     fi
     (( ${#aur_pkgs[@]} )) && { aur_install "${aur_pkgs[@]}" || true; }
     return 0
@@ -212,7 +191,7 @@ smart_install() {
 
 enable_service() {
     run sudo systemctl enable "$1" \
-        || warn "$(t "Could not enable service: $1" "ماقدرتش أفعّل الخدمة: $1")"
+        || warn "Could not enable service: $1"
     return 0
 }
 

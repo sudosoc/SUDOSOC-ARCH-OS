@@ -33,6 +33,87 @@ except ImportError:
     )
     sys.exit(1)
 
+# Interface language. English is the default; the user flips it with the
+# button in the header and the choice is remembered per user.
+CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "sudosoc"
+CONFIG_FILE = CONFIG_DIR / "arsenal.conf"
+
+TR = {
+    "subtitle":      ("Security tools", "أدوات الأمن"),
+    "search":        ("Search by name or package... (3 letters searches every repository)",
+                      "ابحث بالاسم أو الحزمة… (اكتب 3 حروف للبحث في كل المستودعات)"),
+    "update_system": ("Update system", "حدّث النظام"),
+    "refresh":       ("Refresh list", "تحديث القائمة"),
+    "all_tools":     ("All tools", "كل الأدوات"),
+    "installed":     ("Installed", "المتنصّب"),
+    "install":       ("Install", "نصّب"),
+    "remove":        ("Remove", "امسح"),
+    "unavailable":   ("Unavailable", "غير متاح"),
+    "is_installed":  ("installed", "متنصّب"),
+    "no_results":    ("No results.", "مفيش نتائج."),
+    "from_repo":     ("from the {} repository", "من مستودع {}"),
+    "ready":         ("SUDOSOC Arsenal ready.", "SUDOSOC Arsenal جاهز."),
+    "no_blackarch":  ("Note: the BlackArch repository is not added - its tools will not appear.",
+                      "ملاحظة: مستودع BlackArch مش مضاف — أدواته مش هتظهر في البحث."),
+    "no_helper":     ("Note: no AUR helper (yay/paru) - AUR packages cannot be installed.",
+                      "ملاحظة: مفيش مساعد AUR (yay/paru) — حزم الـ AUR مش هتتنصّب."),
+    "busy_title":    ("Busy", "مشغول"),
+    "busy_body":     ("Something is running. Wait for it to finish.",
+                      "فيه عملية شغالة دلوقتي. استنى لحد ما تخلص."),
+    "confirm_title": ("Confirm removal", "تأكيد المسح"),
+    "confirm_body":  ("Remove {} ({})?\nDependencies nothing else needs go with it.",
+                      "امسح {} ({})؟\nالاعتماديات اللي مش محتاجها حد هتتمسح معاه."),
+    "no_helper_t":   ("No AUR helper", "مفيش مساعد AUR"),
+    "no_helper_b":   ("Install yay or paru first to install AUR packages.",
+                      "نصّب yay أو paru الأول عشان تقدر تنصّب حزم الـ AUR."),
+    "askpass_t":     ("Password prompt missing", "ناقص askpass"),
+    "askpass_b":     ("Cannot find the password helper.\nRun the command from a terminal instead.",
+                      "مش لاقي أداة طلب كلمة السر.\nشغّل الأمر ده من التيرمنال بدل الواجهة."),
+    "op_install":    ("Installing {}", "تنصيب {}"),
+    "op_remove":     ("Removing {}", "مسح {}"),
+    "op_update":     ("System update", "تحديث النظام"),
+    "done":          ("done", "تمام"),
+    "failed":        ("failed (code {})", "فشل (كود {})"),
+    "aur_hint":      ("If that was an AUR package, try it in a terminal - it may need a PGP key confirmed.",
+                      "لو دي حزمة AUR، جرّبها من التيرمنال — ساعات بتحتاج تأكيد مفتاح PGP."),
+    "status":        ("showing {} | {} packages installed | BlackArch: {} | AUR helper: {}",
+                      "معروض {} · متنصّب {} حزمة · BlackArch: {} · مساعد AUR: {}"),
+    "available":     ("available", "متاح"),
+    "not_added":     ("not added", "غير مضاف"),
+    "none":          ("none", "مفيش"),
+    "repo":          ("official", "رسمي"),
+    "cmd_failed":    ("Could not run the command.", "فشل تشغيل الأمر."),
+    "lang_btn":      ("العربية", "English"),
+}
+
+
+def load_lang() -> str:
+    try:
+        for line in CONFIG_FILE.read_text(encoding="utf-8").splitlines():
+            if line.startswith("lang="):
+                v = line.split("=", 1)[1].strip()
+                if v in ("en", "ar"):
+                    return v
+    except OSError:
+        pass
+    return "en"
+
+
+def save_lang(lang: str) -> None:
+    try:
+        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        CONFIG_FILE.write_text(f"lang={lang}\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+LANG = load_lang()
+
+
+def _(key: str) -> str:
+    return TR[key][1 if LANG == "ar" else 0]
+
+
 APP_DIR = Path(__file__).resolve().parent
 CATALOG_PATHS = [
     APP_DIR / "catalog.json",
@@ -64,12 +145,12 @@ SOURCE_COLOURS = {
     "blackarch": BLOOD,
     "missing": "#3A3A3A",
 }
-SOURCE_LABELS = {
-    "repo": "رسمي",
-    "aur": "AUR",
-    "blackarch": "BlackArch",
-    "missing": "غير متاح",
-}
+def source_label(src: str) -> str:
+    if src == "repo":
+        return _("repo")
+    if src == "missing":
+        return _("unavailable")
+    return {"aur": "AUR", "blackarch": "BlackArch"}.get(src, src)
 
 STYLE = f"""
 QMainWindow, QWidget {{ background: {BLACK}; color: {OFFWHITE};
@@ -106,8 +187,13 @@ class Tool:
     pkg: str
     name: str
     category: str
-    desc: str
+    desc_en: str = ""
+    desc_ar: str = ""
     tags: list[str] = field(default_factory=list)
+
+    @property
+    def desc(self) -> str:
+        return (self.desc_ar if LANG == "ar" else self.desc_en) or self.desc_en or self.desc_ar
 
     source: str = "missing"
     installed: bool = False
@@ -179,7 +265,8 @@ def load_catalog() -> tuple[list[dict], list[Tool]]:
                 Tool(
                     pkg=t["pkg"], name=t.get("name", t["pkg"]),
                     category=t.get("category", "other"),
-                    desc=t.get("desc", ""), tags=t.get("tags", []),
+                    desc_en=t.get("desc_en", ""), desc_ar=t.get("desc_ar", ""),
+                    tags=t.get("tags", []),
                 )
                 for t in data.get("tools", [])
             ]
@@ -220,7 +307,7 @@ class ToolCard(QFrame):
         title.setStyleSheet(f"color: {OFFWHITE}; border: none;")
         header.addWidget(title)
 
-        badge = QLabel(SOURCE_LABELS.get(tool.source, tool.source))
+        badge = QLabel(source_label(tool.source))
         badge.setStyleSheet(
             f"background: {SOURCE_COLOURS.get(tool.source, BORDER)};"
             f" color: {OFFWHITE}; border-radius: 4px; padding: 1px 7px;"
@@ -231,7 +318,7 @@ class ToolCard(QFrame):
         if tool.installed:
             # U+200E keeps the version number from being mirrored by the
             # right-to-left paragraph around it.
-            state = QLabel(f"متنصّب \u200e{tool.version}".strip())
+            state = QLabel(f"{_('is_installed')} \u200e{tool.version}".strip())
             state.setStyleSheet(
                 f"color: {GREEN}; font-size: 10px; border: none;")
             header.addWidget(state)
@@ -257,14 +344,14 @@ class ToolCard(QFrame):
         self.button = QPushButton()
         self.button.setFixedWidth(96)
         if tool.installed:
-            self.button.setText("امسح")
+            self.button.setText(_("remove"))
             self.button.setObjectName("remove")
             self.button.clicked.connect(lambda: self.action.emit(self.tool, "remove"))
         elif tool.source == "missing":
-            self.button.setText("غير متاح")
+            self.button.setText(_("unavailable"))
             self.button.setEnabled(False)
         else:
-            self.button.setText("نصّب")
+            self.button.setText(_("install"))
             self.button.setObjectName("install")
             self.button.clicked.connect(lambda: self.action.emit(self.tool, "install"))
         root.addWidget(self.button, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -353,25 +440,55 @@ class Arsenal(QMainWindow):
         title.setStyleSheet(f"color: {BLOOD};")
         header.addWidget(title)
 
-        sub = QLabel("أدوات الأمن")
+        sub = QLabel(_("subtitle"))
         sub.setStyleSheet(f"color: {LIGHTGRAY};")
         header.addWidget(sub)
         header.addSpacing(16)
 
         self.search = QLineEdit()
-        self.search.setPlaceholderText("ابحث بالاسم أو الحزمة… (اكتب 3 حروف للبحث في كل المستودعات)")
+        self.search.setPlaceholderText(_("search"))
         self.search.textChanged.connect(self._on_search)
         header.addWidget(self.search, 1)
 
-        self.update_btn = QPushButton("حدّث النظام")
+        self.update_btn = QPushButton(_("update_system"))
         self.update_btn.clicked.connect(self._system_update)
         header.addWidget(self.update_btn)
 
-        self.refresh_btn = QPushButton("تحديث القائمة")
+        self.refresh_btn = QPushButton(_("refresh"))
         self.refresh_btn.clicked.connect(self._refresh_index)
         header.addWidget(self.refresh_btn)
 
+        self.lang_btn = QPushButton(_("lang_btn"))
+        self.lang_btn.setToolTip("English / العربية")
+        self.lang_btn.setFixedWidth(84)
+        self.lang_btn.clicked.connect(self._toggle_language)
+        header.addWidget(self.lang_btn)
+
         return header
+
+    def _toggle_language(self) -> None:
+        """Flip the interface language and rebuild the window in place."""
+        global LANG
+        LANG = "ar" if LANG == "en" else "en"
+        save_lang(LANG)
+
+        app = QApplication.instance()
+        if app is not None:
+            app.setLayoutDirection(
+                Qt.LayoutDirection.RightToLeft if LANG == "ar"
+                else Qt.LayoutDirection.LeftToRight)
+
+        # Keep what the user was looking at across the rebuild.
+        row, query = self.category_list.currentRow(), self.search.text()
+        log = self.log.toPlainText()
+
+        self._build_ui()
+        self._populate_categories()
+        if 0 <= row < self.category_list.count():
+            self.category_list.setCurrentRow(row)
+        self.search.setText(query)
+        self.log.setPlainText(log)
+        self._render()
 
     def _populate_categories(self) -> None:
         self.category_list.clear()
@@ -381,13 +498,14 @@ class Arsenal(QMainWindow):
         installed = sum(1 for t in self.tools if t.installed)
 
         entries = [
-            ("__all__", f"كل الأدوات ({len(self.tools)})"),
-            ("__installed__", f"المتنصّب ({installed})"),
+            ("__all__", f"{_('all_tools')} ({len(self.tools)})"),
+            ("__installed__", f"{_('installed')} ({installed})"),
         ]
+        key = "name_ar" if LANG == "ar" else "name_en"
         for cat in self.categories:
             n = counts.get(cat["id"], 0)
             if n:
-                entries.append((cat["id"], f"{cat.get('name_ar', cat['id'])} ({n})"))
+                entries.append((cat["id"], f"{cat.get(key, cat['id'])} ({n})"))
 
         for key, label in entries:
             item = QListWidgetItem(label)
@@ -421,7 +539,8 @@ class Arsenal(QMainWindow):
                     continue
                 extra.append(self.index.decorate(
                     Tool(pkg=pkg, name=pkg, category="__repo__",
-                         desc=f"من مستودع {repo}")))
+                         desc_en=_("from_repo").format(repo),
+                         desc_ar=_("from_repo").format(repo))))
             return results + sorted(extra, key=lambda t: t.pkg)
 
         pool = self.tools
@@ -448,17 +567,15 @@ class Arsenal(QMainWindow):
             self.cards.append(card)
 
         if not tools:
-            empty = QLabel("مفيش نتائج.")
+            empty = QLabel(_("no_results"))
             empty.setStyleSheet(f"color: {LIGHTGRAY}; padding: 30px;")
             empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.card_layout.insertWidget(self.card_layout.count() - 1, empty)
 
-        ba = "متاح" if self.index.has_blackarch() else "غير مضاف"
-        helper = self.index.aur_helper or "مفيش"
-        self.status.setText(
-            f"معروض {len(tools)} · متنصّب {len(self.index.installed)} حزمة · "
-            f"BlackArch: {ba} · مساعد AUR: {helper}"
-        )
+        ba = _("available") if self.index.has_blackarch() else _("not_added")
+        helper = self.index.aur_helper or _("none")
+        self.status.setText(_("status").format(
+            len(tools), len(self.index.installed), ba, helper))
 
     def _on_search(self) -> None:
         if hasattr(self, "_search_timer"):
@@ -470,13 +587,11 @@ class Arsenal(QMainWindow):
 
     # ------------------------------------------------------------ commands --
     def _log_banner(self) -> None:
-        self.log.appendPlainText("SUDOSOC Arsenal جاهز.")
+        self.log.appendPlainText(_("ready"))
         if not self.index.has_blackarch():
-            self.log.appendPlainText(
-                "ملاحظة: مستودع BlackArch مش مضاف — أدواته مش هتظهر في البحث.")
+            self.log.appendPlainText(_("no_blackarch"))
         if not self.index.aur_helper:
-            self.log.appendPlainText(
-                "ملاحظة: مفيش مساعد AUR (yay/paru) — حزم الـ AUR مش هتتنصّب.")
+            self.log.appendPlainText(_("no_helper"))
 
     def _askpass(self) -> str | None:
         for path in ASKPASS_PATHS:
@@ -492,13 +607,13 @@ class Arsenal(QMainWindow):
 
     def _on_action(self, tool: Tool, action: str) -> None:
         if self.process is not None:
-            QMessageBox.information(self, "مشغول", "فيه عملية شغالة دلوقتي. استنى لحد ما تخلص.")
+            QMessageBox.information(self, _("busy_title"), _("busy_body"))
             return
 
         if action == "remove":
             confirm = QMessageBox.question(
-                self, "تأكيد المسح",
-                f"امسح {tool.name} ({tool.pkg})؟\nالاعتماديات اللي مش محتاجها حد هتتمسح معاه.",
+                self, _("confirm_title"),
+                _("confirm_body").format(tool.name, tool.pkg),
             )
             if confirm != QMessageBox.StandardButton.Yes:
                 return
@@ -506,28 +621,25 @@ class Arsenal(QMainWindow):
         elif tool.source == "aur":
             helper = self.index.aur_helper
             if not helper:
-                QMessageBox.warning(self, "مفيش مساعد AUR",
-                                    "نصّب yay أو paru الأول عشان تقدر تنصّب حزم الـ AUR.")
+                QMessageBox.warning(self, _("no_helper_t"), _("no_helper_b"))
                 return
             cmd = [helper, "-S", "--needed", "--noconfirm",
                    "--sudoflags", "-A", tool.pkg]
         else:
             cmd = ["sudo", "-A", "--", "pacman", "-S", "--needed", "--noconfirm", tool.pkg]
 
-        self._run(cmd, f"{'مسح' if action == 'remove' else 'تنصيب'} {tool.pkg}")
+        label = (_("op_remove") if action == "remove" else _("op_install")).format(tool.pkg)
+        self._run(cmd, label)
 
     def _system_update(self) -> None:
         if self.process is not None:
             return
-        self._run(["sudo", "-A", "--", "pacman", "-Syu", "--noconfirm"], "تحديث النظام")
+        self._run(["sudo", "-A", "--", "pacman", "-Syu", "--noconfirm"], _("op_update"))
 
     def _run(self, cmd: list[str], label: str) -> None:
         askpass = self._askpass()
         if not askpass:
-            QMessageBox.critical(
-                self, "ناقص askpass",
-                "مش لاقي أداة طلب كلمة السر.\n"
-                "شغّل الأمر ده من التيرمنال بدل الواجهة.")
+            QMessageBox.critical(self, _("askpass_t"), _("askpass_b"))
             return
 
         self.log.appendPlainText(f"\n── {label} ───────────────")
@@ -543,7 +655,7 @@ class Arsenal(QMainWindow):
         self.process.readyReadStandardOutput.connect(self._drain)
         self.process.finished.connect(lambda code, _s: self._finished(code, label))
         self.process.errorOccurred.connect(
-            lambda _e: self.log.appendPlainText("فشل تشغيل الأمر."))
+            lambda _e: self.log.appendPlainText(_("cmd_failed")))
 
         self._busy(True)
         self.process.start(cmd[0], cmd[1:])
@@ -560,11 +672,10 @@ class Arsenal(QMainWindow):
     def _finished(self, code: int, label: str) -> None:
         self.process = None
         if code == 0:
-            self.log.appendPlainText(f"✔ {label} — تمام")
+            self.log.appendPlainText(f"[ok] {label} - {_('done')}")
         else:
-            self.log.appendPlainText(f"✘ {label} — فشل (كود {code})")
-            self.log.appendPlainText(
-                "لو دي حزمة AUR، جرّبها من التيرمنال — ساعات بتحتاج تأكيد مفتاح PGP.")
+            self.log.appendPlainText(f"[x]  {label} - {_('failed').format(code)}")
+            self.log.appendPlainText(_("aur_hint"))
         self._refresh_index()
 
     def _refresh_index(self) -> None:
@@ -581,11 +692,13 @@ class Arsenal(QMainWindow):
 
 def main() -> int:
     if not shutil.which("pacman"):
-        sys.stderr.write("Arsenal بيشتغل على أنظمة pacman بس.\n")
+        sys.stderr.write("Arsenal only runs on pacman-based systems.\n")
         return 1
     app = QApplication(sys.argv)
     app.setApplicationName("SUDOSOC Arsenal")
-    app.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    app.setLayoutDirection(
+        Qt.LayoutDirection.RightToLeft if LANG == "ar"
+        else Qt.LayoutDirection.LeftToRight)
     window = Arsenal()
     window.show()
     return app.exec()
