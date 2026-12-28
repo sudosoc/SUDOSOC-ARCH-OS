@@ -250,6 +250,11 @@ DecorationHover={rgbs(c['accent'])}
 ''')
 
     gen_splash(root, t, c)
+    # The Aurorae theme is still generated and installed so it can be
+    # picked by hand, but it is not made the default: written without a
+    # Plasma session to test against, it drew the title bar and no
+    # buttons at all. A window you cannot close is worse than a title
+    # bar that is not bespoke.
     gen_aurorae(root, t, c)
     gen_lookandfeel(root, t, c)
     gen_logo(root, t, c)
@@ -496,8 +501,8 @@ name=sudosoc
 cursorTheme=SUDOSOC
 
 [kwinrc][org.kde.kdecoration2]
-library=org.kde.kwin.aurorae
-theme=__aurorae__svg__SUDOSOC
+library=org.kde.breeze
+theme=Breeze
 
 [kwinrc][WindowSwitcher]
 LayoutName=org.kde.breeze.desktop

@@ -16,6 +16,7 @@ step_settings() {
     _settings_tools
     _settings_app
     _settings_first_theme
+    _settings_repair_decoration
 
     ok "Settings installed - open it from the menu or: sudosoc-settings"
 }
@@ -153,5 +154,28 @@ _settings_first_theme() {
         || warn "Could not apply the theme - try: sudosoc-theme apply $theme"
     sudo /usr/local/bin/sudosoc-theme system "$theme" >/dev/null 2>&1 \
         || warn "Could not update the login and boot screens."
+    return 0
+}
+
+# Undo a decoration this installer may have set in an earlier version.
+# A machine that already has the broken Aurorae theme selected will not
+# fix itself by installing a newer package; the setting has to be put
+# back, and the user should not have to find that out from a window they
+# cannot close.
+_settings_repair_decoration() {
+    [[ "${DRY_RUN:-0}" == "1" ]] && return 0
+    have_cmd kwriteconfig6 || return 0
+    local cur
+    cur="$(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 \
+           --key theme 2>/dev/null || true)"
+    if [[ "$cur" == *aurorae*SUDOSOC* || "$cur" == *SUDOSOC* ]]; then
+        log "Putting the window decoration back to Breeze..."
+        run kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 \
+            --key library org.kde.breeze
+        run kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 \
+            --key theme Breeze
+        run qdbus org.kde.KWin /KWin reconfigure || true
+        ok "Window buttons restored."
+    fi
     return 0
 }

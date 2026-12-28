@@ -293,10 +293,13 @@ def apply_theme(t, quiet=False):
         for args in (
             ["--file", "kdeglobals", "--group", "Icons",
              "--key", "Theme", "SUDOSOC"],
+            # Breeze, not the SUDOSOC Aurorae theme: that one is written
+            # blind and currently renders no window buttons. It stays
+            # installed for anyone who wants to select it by hand.
             ["--file", "kwinrc", "--group", "org.kde.kdecoration2",
-             "--key", "library", "org.kde.kwin.aurorae"],
+             "--key", "library", "org.kde.breeze"],
             ["--file", "kwinrc", "--group", "org.kde.kdecoration2",
-             "--key", "theme", "__aurorae__svg__SUDOSOC"],
+             "--key", "theme", "Breeze"],
             ["--file", "ksplashrc", "--group", "KSplash",
              "--key", "Theme", "com.sudosoc.arch"],
             ["--file", "ksplashrc", "--group", "KSplash",
