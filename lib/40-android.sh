@@ -235,23 +235,47 @@ _android_init() {
     fi
 }
 
+WAYDROID_BASE_PROP=/var/lib/waydroid/waydroid_base.prop
+
+# `waydroid prop set` only touches a RUNNING session and is forgotten when
+# it stops, so calling it during install set nothing at all. Properties that
+# must survive belong in waydroid_base.prop, applied with `waydroid upgrade -o`.
+# Written idempotently: re-running the installer must not pile up duplicates.
+_waydroid_set_prop() {
+    local key="$1" value="$2"
+    printf '    %s> %s=%s%s\n' "$C_DIM" "$key" "$value" "$C_RESET"
+    [[ "${DRY_RUN:-0}" == "1" ]] && return 0
+
+    sudo touch "$WAYDROID_BASE_PROP"
+    sudo sed -i "/^${key}=/d" "$WAYDROID_BASE_PROP"
+    printf '%s=%s\n' "$key" "$value" | sudo tee -a "$WAYDROID_BASE_PROP" >/dev/null
+}
+
 _android_integration() {
     log "$(t 'Configuring desktop integration...' 'بظبط التكامل مع سطح المكتب…')"
 
     # Free-floating windows per app instead of one big Android screen -
     # this is what makes Android apps feel like native ones.
-    run_sh "sudo waydroid prop set persist.waydroid.multi_windows true" || true
+    _waydroid_set_prop persist.waydroid.multi_windows true
 
-    # No GPU passthrough means no hardware gralloc; without this fallback
-    # Waydroid starts and shows a black screen.
+    # With no GPU passthrough the graphics allocator cannot get buffers, so
+    # Android has nothing to draw and the window stays black. Waydroid's own
+    # recommendation for virtual machines is software rendering.
     if [[ "${IS_VM:-0}" == "1" ]]; then
-        log "$(t 'Virtual machine - enabling software rendering as a fallback...' \
-               'بيئة وهمية — بفعّل الرسم البرمجي كاحتياطي…')"
-        run_sh "sudo waydroid prop set ro.hardware.gralloc default" || true
-        run_sh "sudo waydroid prop set ro.hardware.egl swiftshader" || true
-        warn "$(t 'If you enable 3D acceleration in the VM, remove those two properties.' \
-                 'لو فعّلت 3D acceleration في الـ VM، شيل الخاصيتين دول عشان يستخدم الكارت.')"
+        log "$(t 'Virtual machine - switching to software rendering...' \
+               'بيئة وهمية — بحوّل للرسم البرمجي…')"
+        _waydroid_set_prop ro.hardware.gralloc default
+        _waydroid_set_prop ro.hardware.egl swiftshader
+        warn "$(t 'Rendering on the CPU: usable, but slow. Remove those two lines from' \
+                 'الرسم على المعالج: شغّال بس بطيء. لو فعّلت 3D acceleration شيل السطرين دول من')"
+        warn "  $WAYDROID_BASE_PROP $(t 'if you enable 3D acceleration.' 'عشان يستخدم الكارت.')"
     fi
+
+    # Properties in the base file only take effect once they are applied.
+    log "$(t 'Applying properties...' 'بطبّق الخصائص…')"
+    run sudo waydroid upgrade -o \
+        || warn "$(t 'waydroid upgrade -o failed; properties may not be active.' \
+                    'waydroid upgrade -o فشل؛ الخصائص ممكن ماتكونش اتفعّلت.')"
 
     # Most Play Store apps ship ARM-only native libraries. On an x86_64
     # machine they need a translation layer or they crash on launch.

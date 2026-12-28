@@ -94,12 +94,19 @@ inf "status:"
 waydroid status 2>/dev/null | sed 's/^/    /' | head -8 || inf "    (waydroid not available)"
 { waydroid status; } >>"$OUT" 2>&1
 
-inf "properties:"
-for p in ro.hardware.gralloc ro.hardware.egl persist.waydroid.multi_windows; do
-    v="$(sudo waydroid prop get "$p" 2>/dev/null)"
-    inf "    $p = ${v:-<unset>}"
-    echo "$p = ${v:-<unset>}" >>"$OUT"
-done
+# Read the persistent file: `waydroid prop get` only reflects a running
+# session, so it reports nothing useful when the session is stopped.
+BASE_PROP=/var/lib/waydroid/waydroid_base.prop
+inf "persistent properties ($BASE_PROP):"
+if [[ -r "$BASE_PROP" ]]; then
+    for p in ro.hardware.gralloc ro.hardware.egl persist.waydroid.multi_windows; do
+        v="$(grep -m1 "^${p}=" "$BASE_PROP" 2>/dev/null | cut -d= -f2-)"
+        inf "    $p = ${v:-<unset>}"
+    done
+    cat "$BASE_PROP" >>"$OUT" 2>&1
+else
+    no_ "no waydroid_base.prop - nothing is set persistently"
+fi
 
 # --------------------------------------------------------------------- logs --
 hdr "Last errors"
