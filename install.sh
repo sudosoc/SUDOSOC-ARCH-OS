@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# SUDOSOC ARCH OS — installer
+# SUDOSOC ARCH OS - installer
 #
 # Turns a clean Arch Linux system into one that runs Linux, Windows and
 # Android software side by side, with a security toolkit on top.
@@ -12,7 +12,7 @@ set -euo pipefail
 
 SUDOSOC_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export SUDOSOC_ROOT
-SUDOSOC_VERSION="0.1.0"
+SUDOSOC_VERSION="0.2.0"
 
 # shellcheck source=lib/common.sh
 source "$SUDOSOC_ROOT/lib/common.sh"
@@ -35,15 +35,18 @@ SUDOSOC ARCH OS installer v$SUDOSOC_VERSION
   ./install.sh [options]
 
 Options:
-  --desktop=kde|gnome|hyprland|none   اختار الواجهة من غير سؤال
-  --android=gapps|vanilla|none        اختار نسخة أندرويد من غير سؤال
-  --skip=a,b,c                        اتخطّى مراحل: desktop windows android
+  --desktop=kde|gnome|hyprland|none   pick the desktop without being asked
+  --android=gapps|vanilla|none        pick the Android image without being asked
+  --skip=a,b,c                        skip stages: desktop windows android
                                       security branding
-  --yes                               وافق على كل سؤال (الافتراضي في كل اختيار)
-  --dry-run                           اعرض كل الأوامر من غير ما تنفّذ حاجة
-  --help                              اعرض الرسالة دي
+  --lang=en|ar                        force the output language
+                                      (defaults to English on a bare TTY,
+                                      which cannot render Arabic)
+  --yes                               accept the default for every prompt
+  --dry-run                           print every command, change nothing
+  --help                              show this
 
-مثال:
+Examples:
   ./install.sh --desktop=kde --android=gapps --yes
   ./install.sh --dry-run
 EOF
@@ -54,51 +57,59 @@ for arg in "$@"; do
         --desktop=*) DESKTOP="${arg#*=}" ;;
         --android=*) ANDROID="${arg#*=}" ;;
         --skip=*)    SKIP="${arg#*=}" ;;
+        --lang=*)    SUDOSOC_LANG="${arg#*=}"; export SUDOSOC_LANG ;;
         --yes|-y)    ASSUME_YES=1 ;;
         --dry-run)   DRY_RUN=1 ;;
         --help|-h)   usage; exit 0 ;;
-        *)           echo "خيار غير معروف: $arg" >&2; usage; exit 2 ;;
+        *)           echo "Unknown option: $arg" >&2; usage; exit 2 ;;
     esac
 done
 
+case "$SUDOSOC_LANG" in ar|en) ;; *) SUDOSOC_LANG=en ;; esac
+
 skipped() { [[ ",$SKIP," == *",$1,"* ]]; }
+
+_plan_line() {
+    # _plan_line <stage> <english> <arabic>
+    if skipped "$1"; then
+        printf '  %s-%s (%s) %s\n' "$C_LIGHTGRAY" "$C_RESET" "$(t skipped 'اتخطّت')" "$(t "$2" "$3")"
+    else
+        printf '  %s-%s %s\n' "$C_LIGHTGRAY" "$C_RESET" "$(t "$2" "$3")"
+    fi
+}
 
 main() {
     banner
-    printf '  %sالإصدار%s %s\n' "$C_LIGHTGRAY" "$C_RESET" "$SUDOSOC_VERSION"
-    [[ "$DRY_RUN" == "1" ]] && warn "وضع التجربة — مفيش حاجة هتتغيّر فعلياً."
+    printf '  %s%s%s %s\n' "$C_LIGHTGRAY" "$(t version الإصدار)" "$C_RESET" "$SUDOSOC_VERSION"
+    [[ "$DRY_RUN" == "1" ]] && warn "$(t 'Dry run - nothing will actually change.' \
+                                        'وضع التجربة — مفيش حاجة هتتغيّر فعلياً.')"
 
     step_preflight
 
     # Ask everything up front, then run without stopping again.
     if ! skipped desktop && [[ -z "$DESKTOP" ]]; then
-        ask_choice DESKTOP "اختار الواجهة:" \
-            "kde:KDE Plasma — الافتراضية، أعمق تخصيص" \
-            "gnome:GNOME — أبسط وأنضف" \
-            "hyprland:Hyprland — خفيف ومميز، تظبيط أطول" \
-            "none:من غير واجهة"
+        ask_choice DESKTOP "$(t 'Choose a desktop:' 'اختار الواجهة:')" \
+            "kde:$(t 'KDE Plasma - default, deepest theming' 'KDE Plasma — الافتراضية، أعمق تخصيص')" \
+            "gnome:$(t 'GNOME - simpler and cleaner' 'GNOME — أبسط وأنضف')" \
+            "hyprland:$(t 'Hyprland - light and distinctive, more setup' 'Hyprland — خفيف ومميز، تظبيط أطول')" \
+            "none:$(t 'No desktop' 'من غير واجهة')"
     fi
 
-    if ! skipped android && [[ -z "$ANDROID" ]]; then
-        : # 40-android.sh asks, with the pros and cons of each image
-    fi
+    printf '\n%s%s%s\n' "$C_OFFWHITE$C_BOLD" "$(t 'What will happen:' 'هيتعمل إيه:')" "$C_RESET"
+    printf '  %s-%s %s\n' "$C_LIGHTGRAY" "$C_RESET" \
+        "$(t 'System update, multilib, AUR helper' 'تحديث النظام، multilib، ومساعد AUR')"
+    _plan_line desktop  "Desktop: ${DESKTOP:-you will choose}" "الواجهة: ${DESKTOP:-هتختارها}"
+    _plan_line windows  "Windows layer: Wine + Bottles + Proton-GE" "طبقة ويندوز: Wine + Bottles + Proton-GE"
+    _plan_line android  "Android layer: Waydroid (${ANDROID:-you will choose})" "طبقة أندرويد: Waydroid (${ANDROID:-هتختارها})"
+    _plan_line security "Security tools + the Arsenal manager" "أدوات الأمن + واجهة Arsenal"
+    _plan_line branding "SUDOSOC branding" "هوية SUDOSOC"
 
-    cat <<EOF
-
-${C_OFFWHITE}${C_BOLD}هيتعمل إيه:${C_RESET}
-  ${C_LIGHTGRAY}·${C_RESET} تحديث النظام، multilib، ومساعد AUR
-  $(skipped desktop  && echo "${C_LIGHTGRAY}·${C_RESET} (اتخطّت) الواجهة" || echo "${C_LIGHTGRAY}·${C_RESET} الواجهة: ${DESKTOP:-هتختارها}")
-  $(skipped windows  && echo "${C_LIGHTGRAY}·${C_RESET} (اتخطّت) طبقة ويندوز" || echo "${C_LIGHTGRAY}·${C_RESET} طبقة ويندوز: Wine + Bottles + Proton-GE")
-  $(skipped android  && echo "${C_LIGHTGRAY}·${C_RESET} (اتخطّت) طبقة أندرويد" || echo "${C_LIGHTGRAY}·${C_RESET} طبقة أندرويد: Waydroid (${ANDROID:-هتختارها})")
-  $(skipped security && echo "${C_LIGHTGRAY}·${C_RESET} (اتخطّت) أدوات الأمن" || echo "${C_LIGHTGRAY}·${C_RESET} أدوات الأمن + واجهة Arsenal")
-  $(skipped branding && echo "${C_LIGHTGRAY}·${C_RESET} (اتخطّت) الهوية" || echo "${C_LIGHTGRAY}·${C_RESET} هوية SUDOSOC")
-
-${C_AMBER}ده هيحمّل عدة جيجابايت وممكن ياخد من ٣٠ لـ ٩٠ دقيقة.${C_RESET}
-
-EOF
+    printf '\n%s%s%s\n\n' "$C_AMBER" \
+        "$(t 'This downloads several gigabytes and takes 30-90 minutes.' \
+             'ده هيحمّل عدة جيجابايت وممكن ياخد من ٣٠ لـ ٩٠ دقيقة.')" "$C_RESET"
 
     if [[ "$DRY_RUN" != "1" ]]; then
-        ask_yn "أبدأ؟" y || die "اتوقف بناءً على طلبك."
+        ask_yn "$(t 'Start?' 'أبدأ؟')" y || die "$(t 'Stopped at your request.' 'اتوقف بناءً على طلبك.')"
     fi
 
     local started
@@ -113,7 +124,7 @@ EOF
     step_finalize
 
     local mins=$(( ($(date +%s) - started) / 60 ))
-    ok "خلص في ${mins} دقيقة."
+    ok "$(t "Finished in ${mins} minutes." "خلص في ${mins} دقيقة.")"
 }
 
 main "$@"

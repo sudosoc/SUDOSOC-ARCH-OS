@@ -24,6 +24,15 @@ programs need the NT kernel and a closed-source Win32, Android needs Binder,
 ART and SurfaceFlinger. Translation layers are the only honest answer, and they
 are good enough that most software just works.
 
+## Language
+
+The Linux virtual console has no bidirectional text and no glyph joining, so
+Arabic renders there as disconnected garbage. The installer detects this and
+speaks English on a bare TTY, Arabic in a graphical terminal. Force either
+with `--lang=en` / `--lang=ar`, or `SUDOSOC_LANG`.
+
+`bootstrap.sh` is English only, because it always runs on that console.
+
 ## Requirements
 
 - Arch Linux, already installed and booting

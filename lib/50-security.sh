@@ -17,7 +17,7 @@ SUDOSOC_CORE_TOOLS=(
 )
 
 step_security() {
-    step "أدوات الأمن"
+    step "$(t 'Security tooling' 'أدوات الأمن')"
 
     _security_blackarch_repo
     _security_core_tools
@@ -26,13 +26,16 @@ step_security() {
 
 _security_blackarch_repo() {
     if grep -qE '^\s*\[blackarch\]' /etc/pacman.conf 2>/dev/null; then
-        ok "مستودع BlackArch مضاف بالفعل"
+        ok "$(t 'BlackArch repository already added' 'مستودع BlackArch مضاف بالفعل')"
         return 0
     fi
 
-    log "بضيف مستودع BlackArch (من غير ما ننصّب أي أداة منه)…"
-    if ! ask_yn "أضيف مستودع BlackArch؟ ده بيفتحلك آلاف الأدوات جوه Arsenal." y; then
-        warn "اتخطّينا BlackArch — Arsenal هيعرض أدوات المستودعات الرسمية والـ AUR بس."
+    log "$(t 'Adding the BlackArch repository (installing none of its tools)...' \
+           'بضيف مستودع BlackArch (من غير ما ننصّب أي أداة منه)…')"
+    if ! ask_yn "$(t 'Add the BlackArch repository? It gives Arsenal thousands of tools.' \
+                    'أضيف مستودع BlackArch؟ ده بيفتحلك آلاف الأدوات جوه Arsenal.')" y; then
+        warn "$(t 'Skipped BlackArch - Arsenal will show official repos and the AUR only.' \
+                 'اتخطّينا BlackArch — Arsenal هيعرض أدوات المستودعات الرسمية والـ AUR بس.')"
         return 0
     fi
 
@@ -42,11 +45,15 @@ _security_blackarch_repo() {
     tmp="$(mktemp -d)"; strap="$tmp/strap.sh"
 
     if ! curl -fsSL -o "$strap" https://blackarch.org/strap.sh; then
-        rm -rf "$tmp"; warn "ماقدرتش أنزّل strap.sh — اتخطّينا BlackArch."; return 0
+        rm -rf "$tmp"
+        warn "$(t 'Could not download strap.sh - skipped BlackArch.' \
+                 'ماقدرتش أنزّل strap.sh — اتخطّينا BlackArch.')"
+        return 0
     fi
 
     sum="$(sha1sum "$strap" | cut -d' ' -f1)"
-    cat <<EOF
+    if is_ar; then
+        cat <<EOF
 
   بصمة الملف اللي نزل (SHA1):
       $sum
@@ -55,41 +62,56 @@ _security_blackarch_repo() {
   لو مختلفة، متكملش.
 
 EOF
-    if ! ask_yn "البصمة مطابقة؟ أكمّل التثبيت؟" n; then
-        rm -rf "$tmp"; warn "اتخطّينا BlackArch بناءً على طلبك."; return 0
+    else
+        cat <<EOF
+
+  SHA1 of the file just downloaded:
+      $sum
+
+  Open https://blackarch.org/downloads.html and compare it with the one
+  published there. If they differ, do not continue.
+
+EOF
+    fi
+    if ! ask_yn "$(t 'Does the checksum match? Continue?' 'البصمة مطابقة؟ أكمّل التثبيت؟')" n; then
+        rm -rf "$tmp"
+        warn "$(t 'Skipped BlackArch at your request.' 'اتخطّينا BlackArch بناءً على طلبك.')"
+        return 0
     fi
 
     chmod +x "$strap"
     if sudo "$strap"; then
-        ok "مستودع BlackArch اتضاف"
-        run sudo pacman -Syu --noconfirm
+        ok "$(t 'BlackArch repository added' 'مستودع BlackArch اتضاف')"
+        run sudo pacman -Syu --noconfirm || true
     else
-        warn "strap.sh فشل — اتخطّينا BlackArch."
+        warn "$(t 'strap.sh failed - skipped BlackArch.' 'strap.sh فشل — اتخطّينا BlackArch.')"
     fi
     rm -rf "$tmp"
 }
 
 _security_core_tools() {
-    log "بنصّب المجموعة الأساسية (${#SUDOSOC_CORE_TOOLS[@]} أداة)…"
+    log "$(t "Installing the core set (${#SUDOSOC_CORE_TOOLS[@]} tools)..." \
+           "بنصّب المجموعة الأساسية (${#SUDOSOC_CORE_TOOLS[@]} أداة)…")"
     smart_install "${SUDOSOC_CORE_TOOLS[@]}"
 
     # Let the user run captures without sudo.
     if pkg_installed wireshark-qt; then
         run sudo usermod -aG wireshark "$USER" || true
-        log "اتضفت لمجموعة wireshark — محتاج تسجّل خروج ودخول عشان تشتغل."
+        log "$(t 'Added to the wireshark group - log out and back in for it to apply.' \
+               'اتضفت لمجموعة wireshark — محتاج تسجّل خروج ودخول عشان تشتغل.')"
     fi
 }
 
 _security_install_arsenal() {
     step "SUDOSOC Arsenal"
 
-    log "متطلبات الواجهة…"
+    log "$(t 'GUI dependencies...' 'متطلبات الواجهة…')"
     pac_install python-pyqt6 python-pyqt6-sip
 
     local src="$SUDOSOC_ROOT/arsenal"
-    [[ -d "$src" ]] || { warn "مش لاقي مجلد arsenal — اتخطّينا."; return 0; }
+    [[ -d "$src" ]] || { warn "$(t 'No arsenal directory - skipped.' 'مش لاقي مجلد arsenal — اتخطّينا.')"; return 0; }
 
-    log "بنسخ Arsenal…"
+    log "$(t 'Copying Arsenal...' 'بنسخ Arsenal…')"
     run sudo install -d -m 755 /usr/lib/sudosoc
     run sudo install -m 644 "$src/arsenal.py"   /usr/lib/sudosoc/arsenal.py
     run sudo install -m 644 "$src/catalog.json" /usr/lib/sudosoc/catalog.json
@@ -116,5 +138,6 @@ Categories=System;Security;PackageManager;
 Keywords=security;pentest;tools;blackarch;أدوات;أمن;
 EOF
 
-    ok "Arsenal متنصّب — شغّله من القائمة أو بـ: sudosoc-arsenal"
+    ok "$(t 'Arsenal installed - run it from the menu or with: sudosoc-arsenal' \
+           'Arsenal متنصّب — شغّله من القائمة أو بـ: sudosoc-arsenal')"
 }
