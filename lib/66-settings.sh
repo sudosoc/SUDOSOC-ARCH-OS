@@ -76,6 +76,24 @@ _settings_plasma() {
         [[ -f "$wp" ]] || continue
         run sudo install -m 644 "$wp" /usr/share/sudosoc/wallpapers/
     done
+
+    # The drawn set is generated here rather than committed: twenty
+    # 2560x1440 images is megabytes of binary in a repository to save
+    # three seconds of drawing, and a drawing can be re-rendered at
+    # whatever resolution the screen turns out to be.
+    if [[ "${DRY_RUN:-0}" != "1" ]] && python3 -c "import cairocffi" 2>/dev/null; then
+        log "Drawing wallpapers..."
+        local tmp
+        tmp="$(mktemp -d)"
+        if python3 "$SUDOSOC_ROOT/branding/make-wallpapers.py" "$tmp" \
+                2560 1440 >/dev/null 2>&1; then
+            run_sh "sudo install -m 644 '$tmp'/*.png /usr/share/sudosoc/wallpapers/"
+            ok "$(ls "$tmp" | wc -l) wallpapers drawn."
+        else
+            warn "Could not draw the wallpapers - the supplied ones are still there."
+        fi
+        rm -rf "$tmp"
+    fi
 }
 
 _settings_tools() {

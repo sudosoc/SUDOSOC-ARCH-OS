@@ -492,6 +492,9 @@ widgetStyle=Breeze
 [plasmarc][Theme]
 name=sudosoc
 
+[kcminputrc][Mouse]
+cursorTheme=SUDOSOC
+
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
 theme=__aurorae__svg__SUDOSOC
@@ -500,10 +503,10 @@ theme=__aurorae__svg__SUDOSOC
 LayoutName=org.kde.breeze.desktop
 
 [kscreenlockerrc][Greeter][Wallpaper][org.kde.image][General]
-Image=/usr/share/wallpapers/SUDOSOC-obsidian/
+Image=/usr/share/wallpapers/SUDOSOC-hud-blood-moon/
 
 [Wallpaper][org.kde.image][General]
-Image=/usr/share/wallpapers/SUDOSOC-obsidian/
+Image=/usr/share/wallpapers/SUDOSOC-hud-blood-moon/
 """)
 
 
@@ -582,11 +585,14 @@ Directories={dirs}
 # disk but absent from the wallpaper list.
 # ---------------------------------------------------------------------------
 
-WALLPAPERS = ["obsidian", "blood-moon", "deep-navy"]
-
-
 def gen_wallpapers(root, t, c):
-    for name in WALLPAPERS:
+    # One package per image actually present, rather than a fixed list:
+    # a hard-coded name that has no file behind it shows up in Plasma's
+    # wallpaper list as an entry that displays nothing.
+    src = Path("/usr/share/sudosoc/wallpapers")
+    names = sorted(p.stem.replace("sudosoc-", "")
+                   for p in src.glob("sudosoc-*.png")) if src.is_dir() else []
+    for name in names:
         d = root / f"wallpapers/SUDOSOC-{name}"
         write(d / "metadata.json", json.dumps({
             "KPlugin": {
