@@ -254,21 +254,26 @@ _waydroid_set_prop() {
 _android_integration() {
     log "$(t 'Configuring desktop integration...' 'بظبط التكامل مع سطح المكتب…')"
 
-    # Free-floating windows per app instead of one big Android screen -
-    # this is what makes Android apps feel like native ones.
-    _waydroid_set_prop persist.waydroid.multi_windows true
+    # One Android screen rather than a window per app. multi_windows=true
+    # gives each app its own host window, but then `waydroid show-full-ui`
+    # has no display surface to draw into and SystemUI aborts, so the two
+    # cannot both be on. Full UI is the safer default; switch this to true
+    # and launch apps with `waydroid app launch <pkg>` instead.
+    _waydroid_set_prop persist.waydroid.multi_windows false
 
-    # With no GPU passthrough the graphics allocator cannot get buffers, so
-    # Android has nothing to draw and the window stays black. Waydroid's own
-    # recommendation for virtual machines is software rendering.
-    if [[ "${IS_VM:-0}" == "1" ]]; then
-        log "$(t 'Virtual machine - switching to software rendering...' \
-               'بيئة وهمية — بحوّل للرسم البرمجي…')"
-        _waydroid_set_prop ro.hardware.gralloc default
-        _waydroid_set_prop ro.hardware.egl swiftshader
-        warn "$(t 'Rendering on the CPU: usable, but slow. Remove those two lines from' \
-                 'الرسم على المعالج: شغّال بس بطيء. لو فعّلت 3D acceleration شيل السطرين دول من')"
-        warn "  $WAYDROID_BASE_PROP $(t 'if you enable 3D acceleration.' 'عشان يستخدم الكارت.')"
+    # Setting ro.hardware.egl / ro.hardware.gralloc here does nothing:
+    # Waydroid probes the host GPU at session start and overwrites both.
+    # Verified on a VMware guest -- the file said swiftshader, the container
+    # reported mesa. Do not add them back; fix the host side instead.
+    if [[ "${VIRT_TYPE:-}" == "vmware" ]]; then
+        warn "$(t 'VMware guest: Android will install and run, but will not render.' \
+                 'ضيف VMware: أندرويد هيتنصّب ويشتغل، بس مش هيرسم.')"
+        warn "$(t "Waydroid's Mesa has no vmwgfx driver, so EGL gets no device and the" \
+                 'Mesa في صورة Waydroid مفيهاش سائق vmwgfx، فـ EGL مابياخدش جهاز')"
+        warn "$(t 'window stays black. This is a limitation of the image, not of this setup.' \
+                 'والشاشة تفضل سودا. ده حد في الصورة نفسها مش في الإعداد ده.')"
+        warn "$(t 'Android works on real hardware with Intel or AMD graphics, or in QEMU/KVM with virgl.' \
+                 'أندرويد بيشتغل على جهاز حقيقي بكارت Intel أو AMD، أو في QEMU/KVM مع virgl.')"
     fi
 
     # Properties in the base file only take effect once they are applied.
