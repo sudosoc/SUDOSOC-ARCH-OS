@@ -10,6 +10,7 @@ file icons.
 |---|---|
 | ![Launcher](docs/screenshots/launcher.jpg) | ![Settings](docs/screenshots/sudosoc-settings.jpg) |
 | ![Files](docs/screenshots/files.jpg) | ![Arsenal](docs/screenshots/arsenal.jpg) |
+| ![Right click](docs/screenshots/menu.jpg) | ![Plasma's panels, in the same window](docs/screenshots/system-settings.jpg) |
 
 ## Install
 
