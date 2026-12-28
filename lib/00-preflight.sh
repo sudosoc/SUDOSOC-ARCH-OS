@@ -4,7 +4,23 @@
 step_preflight() {
     step "فحص البيئة"
 
-    [[ $EUID -eq 0 ]] && die "متشغّلش السكربت كـ root. شغّله بمستخدم عادي عنده sudo — بناء حزم الـ AUR بيرفض الـ root."
+    if [[ $EUID -eq 0 ]]; then
+        err "متشغّلش السكربت كـ root — بناء حزم الـ AUR بيرفض الـ root."
+        cat <<'HOWTO'
+
+  لو لسه معندكش مستخدم عادي، اعمل واحد من الـ root:
+
+      pacman -Sy --needed --noconfirm sudo git
+      useradd -m -G wheel -s /bin/bash sudosoc
+      passwd sudosoc
+      sed -i 's/^# *%wheel ALL=(ALL:ALL) ALL/%wheel ALL=(ALL:ALL) ALL/' /etc/sudoers
+      su - sudosoc
+
+  وبعدين شغّل السكربت من المستخدم ده.
+
+HOWTO
+        exit 1
+    fi
 
     [[ -f /etc/arch-release ]] || die "ده مش نظام Arch. السكربت ده متبني على pacman و AUR."
     ok "نظام Arch"
@@ -29,9 +45,20 @@ step_preflight() {
         WSL_DETECTED=0
     fi
 
+    # Waydroid is an LXC container on the running kernel, not a virtual
+    # machine, so nested virtualisation has nothing to do with it. What
+    # actually bites inside a VM is graphics: with no 3D acceleration the
+    # Android surface has to be rendered in software.
+    VIRT_TYPE="none"
+    IS_VM=0
     if systemd-detect-virt --quiet 2>/dev/null; then
-        warn "النظام جوه virtual machine ($(systemd-detect-virt)). Waydroid محتاج nested virtualization أو هيفشل."
+        VIRT_TYPE="$(systemd-detect-virt 2>/dev/null || echo unknown)"
+        IS_VM=1
+        log "بيئة وهمية: $VIRT_TYPE"
+        warn "جوه VM فعّل 3D acceleration في إعدادات الجهاز، وإلا Waydroid هيرسم برمجياً وهيبقى بطيء."
+        warn "وخلّي جلسة الدخول Wayland مش X11 — Waydroid محتاج Wayland."
     fi
+    export VIRT_TYPE IS_VM
 
     # Network
     log "بختبر الاتصال…"

@@ -115,6 +115,15 @@ _android_integration() {
     # this is what makes Android apps feel like native ones.
     run_sh "sudo waydroid prop set persist.waydroid.multi_windows true" || true
 
+    # No GPU passthrough means no hardware gralloc; without this fallback
+    # Waydroid starts and shows a black screen.
+    if [[ "${IS_VM:-0}" == "1" ]]; then
+        log "بيئة وهمية — بفعّل الرسم البرمجي كاحتياطي…"
+        run_sh "sudo waydroid prop set ro.hardware.gralloc default" || true
+        run_sh "sudo waydroid prop set ro.hardware.egl swiftshader" || true
+        warn "لو فعّلت 3D acceleration في الـ VM، شيل الخاصيتين دول عشان يستخدم الكارت."
+    fi
+
     # Most Play Store apps ship ARM-only native libraries. On an x86_64
     # machine they need a translation layer or they crash on launch.
     if [[ "$(uname -m)" == "x86_64" ]]; then

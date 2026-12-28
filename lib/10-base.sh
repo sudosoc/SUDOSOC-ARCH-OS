@@ -30,7 +30,36 @@ step_base() {
     enable_service NetworkManager.service
     enable_service bluetooth.service
 
+    _base_guest_tools
     detect_or_install_aur_helper
+}
+
+# Inside a VM, the guest tools are what give you a resizable screen and a
+# shared clipboard. Without them the desktop is stuck at 800x600.
+_base_guest_tools() {
+    [[ "${IS_VM:-0}" == "1" ]] || return 0
+
+    case "${VIRT_TYPE:-}" in
+        vmware)
+            log "أدوات ضيف VMware…"
+            pac_install open-vm-tools xf86-video-vmware mesa
+            enable_service vmtoolsd.service
+            enable_service vmware-vmblock-fuse.service
+            ;;
+        oracle)
+            log "أدوات ضيف VirtualBox…"
+            pac_install virtualbox-guest-utils
+            enable_service vboxservice.service
+            ;;
+        kvm|qemu)
+            log "أدوات ضيف QEMU/KVM…"
+            pac_install spice-vdagent qemu-guest-agent mesa
+            enable_service spice-vdagentd.service
+            ;;
+        *)
+            log "بيئة وهمية غير معروفة (${VIRT_TYPE:-?}) — اتخطّينا أدوات الضيف."
+            ;;
+    esac
 }
 
 detect_or_install_aur_helper() {
