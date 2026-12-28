@@ -45,7 +45,17 @@ EN
     esac
 
     pac_install xdg-desktop-portal xdg-user-dirs
+    _desktop_browser
     run xdg-user-dirs-update || true
+}
+
+_desktop_browser() {
+    case "${BROWSER:-none}" in
+        firefox|chromium) pac_install "$BROWSER" ;;
+        none) return 0 ;;
+        *) warn "Unknown browser: $BROWSER"; return 0 ;;
+    esac
+    [[ "${DRY_RUN:-0}" == "1" ]] || xdg-settings set default-web-browser "$BROWSER.desktop" 2>/dev/null || true
 }
 
 _desktop_kde() {

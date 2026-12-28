@@ -59,6 +59,7 @@ step_finalize() {
     if ! skipped settings; then
         _check "sudosoc-settings"  test -x /usr/local/bin/sudosoc-settings
         _check "sudosoc command"   test -x /usr/local/bin/sudosoc
+        if pkg_installed systemsettings; then _check "Plasma panels inside Settings" test -f /usr/lib/sudosoc/libsudosoc-kcm.so; fi
         _check "sudosoc-theme"     test -x /usr/local/bin/sudosoc-theme
         _check "themes installed"  bash -c \
             'ls /usr/share/sudosoc/themes/*.json >/dev/null 2>&1'
@@ -76,6 +77,10 @@ step_finalize() {
 
     if ! skipped cursors; then
         _check "cursor theme" test -f /usr/share/icons/SUDOSOC-Blade/cursors/left_ptr
+    fi
+
+    if ! skipped recovery; then
+        _check "snapshots and safe updates" bash -c 'test -x /usr/local/bin/sudosoc-snapshot && test -x /usr/local/bin/sudosoc-update && command -v checkupdates'
     fi
 
     stage=desktop
@@ -125,6 +130,8 @@ ${C_LIGHTGRAY}sudosoc mode${C_RESET}           switch between lab and locked
 ${C_LIGHTGRAY}sudosoc theme${C_RESET}          change the look from a terminal
 ${C_LIGHTGRAY}sudosoc run <file>${C_RESET}     run a Windows program
 ${C_LIGHTGRAY}sudosoc android${C_RESET}        control the Android layer
+${C_LIGHTGRAY}sudosoc update${C_RESET}         update every package, news first, snapshot first
+${C_LIGHTGRAY}sudosoc snapshot${C_RESET}       a way back
 ${C_LIGHTGRAY}sudosoc upgrade${C_RESET}        fetch and install the latest SUDOSOC
 
   ${C_OFFWHITE}How to run things:${C_RESET}

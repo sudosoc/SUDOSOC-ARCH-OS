@@ -10,6 +10,11 @@
 #   sudosoc run <file.exe>     a Windows program
 #   sudosoc android ...        start, stop, apps
 #   sudosoc splash [style]     the boot splash
+#   sudosoc update             update every package, after reading the news
+#   sudosoc snapshot ...       create, restore <name>, setup
+#   sudosoc open <file>        choose a Linux, Windows or Android program
+#   sudosoc inspect <file>     what a file really is
+#   sudosoc welcome            the first choices again
 #   sudosoc doctor             a full report, for when something is wrong
 #   sudosoc upgrade [stage]    fetch the latest SUDOSOC and install it
 #   sudosoc version
@@ -41,6 +46,7 @@ status() {
     if ! v="$(systemctl --failed --no-legend --plain 2>/dev/null)"; then n=-1; else n="$(grep -c . <<<"$v")"; fi
     if (( n < 0 )); then row "Services" "no answer from systemd" "$Y"; elif (( n )); then row "Services" "$n failed - sudosoc settings health" "$Y"; else row "Services" "all running" "$G"; fi
     row "Disk" "$(df -h --output=avail,size / | awk 'NR==2{print $1" free of "$2}')"
+    case "$(sed -n 's/^mode=//p' /var/lib/sudosoc/snapshots 2>/dev/null)" in "") row "Snapshots" "off - sudosoc snapshot setup" "$Y" ;; *) row "Snapshots" "before every update" "$G" ;; esac
     printf '\n  %ssudosoc help%s lists the commands.\n\n' "$B" "$R"
 }
 
@@ -59,7 +65,7 @@ upgrade() {
         exit 1
     fi
     echo "Latest:    $(cat "$src/VERSION")"
-    exec "$src/install.sh" --only="${1:-branding,cursors,settings}"
+    exec "$src/install.sh" --only="${1:-branding,cursors,settings,recovery}"
 }
 
 cmd="${1:-status}"; [[ $# -gt 0 ]] && shift
@@ -72,9 +78,15 @@ case "$cmd" in
     run)               pass windows sudosoc-run-exe "$@" ;;
     android)           pass android sudosoc-android "$@" ;;
     splash)            pass settings build-splash "$@" ;;
+    update)            pass recovery sudosoc-update "$@" ;;
+    snapshot)          pass recovery sudosoc-snapshot "$@" ;;
+    open)              pass settings sudosoc-open "$@" ;;
+    inspect)           pass settings sudosoc-inspect "$@" ;;
+    share)             pass settings sudosoc-share "$@" ;;
+    welcome)           pass settings sudosoc-welcome "$@" ;;
     doctor)            pass settings sudosoc-doctor "$@" ;;
     upgrade)           upgrade "$@" ;;
     version|--version) version ;;
-    help|-h|--help)    sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//' ;;
+    help|-h|--help)    sed -n '3,21p' "$0" | sed 's/^# \{0,1\}//' ;;
     *) echo "Unknown command: $cmd   (try: sudosoc help)" >&2; exit 2 ;;
 esac

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -25,6 +26,7 @@ try:
         QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
         QLabel, QLineEdit, QPushButton, QScrollArea, QFrame, QListWidget,
         QListWidgetItem, QPlainTextEdit, QSplitter, QMessageBox, QSizePolicy,
+        QCheckBox, QDialog, QDialogButtonBox,
     )
 except ImportError:
     sys.stderr.write(
@@ -67,6 +69,16 @@ TR = {
     "busy_title":    ("Busy", "مشغول"),
     "busy_body":     ("Something is running. Wait for it to finish.",
                       "فيه عملية شغالة دلوقتي. استنى لحد ما تخلص."),
+    "review_sub":    ("This script comes from the AUR and runs on your machine",
+                      "السكريبت ده جاي من الـ AUR وهيشتغل على جهازك"),
+    "review_none":   ("The script could not be downloaded, so there is nothing to read. Cancel unless you know this package.",
+                      "السكريبت منزلش، فمفيش حاجة تتقري. الغي إلا لو عارف الحزمة دي."),
+    "review_found":  ("{} lines are worth reading first. They are marked with >>. Many honest packages have some.",
+                      "فيه {} سطر يستاهلوا القراية الأول، متعلّم عليهم بـ >>. حزم سليمة كتير فيها منهم."),
+    "review_clean":  ("Nothing unusual was spotted. That is not proof that it is safe.",
+                      "مفيش حاجة غريبة ظهرت. ده مش دليل إنه آمن."),
+    "review_ok":     ("I have read it", "قريته"),
+    "review_go":     ("Install", "نصّب"),
     "confirm_title": ("Confirm removal", "تأكيد المسح"),
     "confirm_body":  ("Remove {} ({})?\nDependencies nothing else needs go with it.",
                       "امسح {} ({})؟\nالاعتماديات اللي مش محتاجها حد هتتمسح معاه."),
@@ -120,6 +132,12 @@ LANG = load_lang()
 def _(key: str) -> str:
     return TR[key][1 if LANG == "ar" else 0]
 
+
+# Lines worth a second look in a recipe. Many are harmless; none should pass
+# unseen.
+WATCH = re.compile(
+    r"\b(curl|wget|nc|ncat|base64|eval|sudo|crontab|systemctl\s+enable)\b|\bchmod\s+([ugo]*\+\w*s|[2467]\d{3})\b"
+    r"|/etc/(passwd|shadow|sudoers|profile)\b|\|\s*(ba|z)?sh\b|\.onion\b|https?://\d|\bSKIP\b", re.I)
 
 CATEGORY_ICON = {
     "__all__": "applications-all", "__installed__": "package-new", "recon": "preferences-desktop-search", "web": "internet-web-browser",
@@ -574,6 +592,8 @@ class Arsenal(QMainWindow):
             if not helper:
                 QMessageBox.warning(self, _("no_helper_t"), _("no_helper_b"))
                 return
+            if not self._reviewed(helper, tool):
+                return
             cmd = [helper, "-S", "--needed", "--noconfirm",
                    "--sudoflags", "-A", tool.pkg]
         else:
@@ -585,7 +605,53 @@ class Arsenal(QMainWindow):
     def _system_update(self) -> None:
         if self.process is not None:
             return
-        self._run(["sudo", "-A", "--", "pacman", "-Syu", "--noconfirm"], _("op_update"))
+        # One place updates the system: it reads the news and takes a snapshot.
+        QProcess.startDetached("sudosoc-settings", ["Updates"])
+
+    def _reviewed(self, helper: str, tool: Tool) -> bool:
+        """Show the recipe before anything in it runs.
+
+        An AUR package is a script written by anyone. Arch does not check it;
+        whoever installs it is meant to."""
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            text = subprocess.run([helper, "-Gp", tool.pkg], capture_output=True, text=True, timeout=40).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            text = ""
+        finally:
+            QApplication.restoreOverrideCursor()
+        dlg = QDialog(self)
+        dlg.setWindowTitle(f"{tool.pkg} - PKGBUILD")
+        dlg.resize(820, 640)
+        v = QVBoxLayout(dlg)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(0)
+        v.addWidget(skin.Header(tool.pkg, _("review_sub")))
+        b = QVBoxLayout()
+        b.setContentsMargins(20, 14, 20, 16)
+        b.setSpacing(10)
+        v.addLayout(b, 1)
+        found = [(n, line.strip()) for n, line in enumerate(text.splitlines(), 1) if WATCH.search(line) and not line.lstrip().startswith("#")]
+        note = QLabel(_("review_none") if not text else _("review_found").format(len(found)) if found else _("review_clean"))
+        note.setWordWrap(True)
+        note.setStyleSheet(f"color:{skin.PAL['warning' if found or not text else 'muted']};")
+        b.addWidget(note)
+        view = QPlainTextEdit("\n".join(f"{n:4}{' >> ' if any(n == f for f, _l in found) else '    '}{x}" for n, x in enumerate(text.splitlines(), 1)))
+        view.setReadOnly(True)
+        view.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        view.setStyleSheet(skin.LOG_STYLE.replace(skin.PAL["muted"], skin.PAL["text"]))
+        b.addWidget(view, 1)
+        read = QCheckBox(_("review_ok"))
+        box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        ok = box.button(QDialogButtonBox.StandardButton.Ok)
+        ok.setText(_("review_go"))
+        ok.setEnabled(False)
+        read.toggled.connect(ok.setEnabled)
+        box.accepted.connect(dlg.accept)
+        box.rejected.connect(dlg.reject)
+        b.addWidget(read)
+        b.addWidget(box)
+        return dlg.exec() == QDialog.DialogCode.Accepted
 
     def _run(self, cmd: list[str], label: str) -> None:
         askpass = self._askpass()

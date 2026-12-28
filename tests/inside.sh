@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Runs inside the machine tests/full.sh made, as the ordinary user.
+#   inside.sh <group> installed|rebooted
+set -uo pipefail
+group="$1" when="$2" bad=0
+export XDG_RUNTIME_DIR="/tmp/run-$UID" QT_QPA_PLATFORM=offscreen WINEDEBUG=-all
+mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+t() { local n="$1" o; shift; if o="$("$@" 2>&1)"; then echo "  [ok] $n"; else echo "  [x]  $n"; tail -25 <<<"$o" | sed 's/^/         /'; bad=1; fi; }
+has() { grep -q -- "$1" <<<"$("${@:2}" 2>&1)"; }
+
+t "sudosoc command answers" sudosoc
+case "$group-$when" in
+desktop-installed)
+    t "Every tab of Settings opens" timeout 400 dbus-run-session -- python3 tests/panels.py
+    t "Every theme applies" bash -c 'for f in /usr/share/sudosoc/themes/*.json; do n=$(basename "$f" .json); echo "$n"; dbus-run-session -- sudosoc-theme apply "$n" || exit 1; done; dbus-run-session -- sudosoc-theme apply sudosoc'
+    t "The update plan reads the news" bash -c 'o=$(sudosoc-update --plan); echo "$o"; ! grep -q "could not be read\|Could not get" <<<"$o"'
+    t "A browser is there" test -x /usr/bin/firefox
+    t "Snapshots explain themselves" sudosoc-snapshot status ;;
+desktop-rebooted)
+    t "The login screen starts at boot" systemctl is-enabled sddm.service
+    t "The login screen draws" test -f /etc/sddm.conf.d/10-sudosoc.conf ;;
+windows-installed)
+    printf 'from the other side\n' >/tmp/note.txt
+    t "A Windows program runs" has "Microsoft Windows" timeout 300 wine cmd /c ver
+    t "The shared folder is made" sudosoc-share setup
+    t "A file goes in" sudosoc-share add /tmp/note.txt
+    t "Windows reads it on drive S:" has "from the other side" timeout 120 wine cmd /c type 'S:\note.txt'
+    t "Windows writes there" bash -c "timeout 120 wine cmd /c 'echo hello>S:\\back.txt'; grep -q hello ~/Shared/back.txt"
+    t "An .exe has its opener" has sudosoc-wine-exe xdg-mime query default application/vnd.microsoft.portable-executable ;;
+security-installed)
+    t "Arsenal knows its tools" python3 -c 'import json,subprocess; json.load(open("/usr/lib/sudosoc/catalog.json"))'
+    t "nmap runs" nmap --version
+    t "Locked mode" sudo sudosoc-mode locked
+    t "Lab mode" sudo sudosoc-mode lab ;;
+security-rebooted)
+    t "The firewall is up" systemctl is-active firewalld.service
+    t "The mode came back" systemctl is-active sudosoc-mode.service ;;
+android-installed)
+    t "Waydroid is installed" waydroid --version
+    t "The command explains itself" has "open the full Android screen" sudosoc-android
+    t "bindfs is there for the shared folder" bindfs --version ;;
+esac
+exit $bad

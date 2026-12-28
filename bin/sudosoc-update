@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""
+sudosoc-update - update the whole system without walking into anything.
+
+  sudosoc-update               read the news, see the list, update
+  sudosoc-update --plan        only show what would happen (--json for programs)
+  sudosoc-update --apply       do it without questions; stops with code 3 when
+                               there is news to read, unless --news-read
+
+Arch now and then needs a hand with an update, and says so on its news page.
+Most broken systems come from not having read it. So this reads it, shows
+what is newer than your last update, takes a snapshot, renews the keyring
+first, and afterwards says what is left to do: a restart, files to compare,
+services that did not come back.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+from html import unescape
+from pathlib import Path
+
+NEWS = "https://archlinux.org/feeds/news/"
+HAND = re.compile(r"manual intervention|requires? (?:manual|user)|before (?:upgrading|updating)|--overwrite|must be (?:run|removed)|action required", re.I)
+HEAVY = re.compile(r"^(linux(-lts|-zen|-hardened)?|systemd|glibc|grub|nvidia.*|mesa|cryptsetup|btrfs-progs|pacman|plasma-workspace|sddm)$")
+
+
+def last_upgrade(log=Path("/var/log/pacman.log")):
+    try:
+        for row in reversed(log.read_text(errors="replace").splitlines()):
+            if "starting full system upgrade" in row:
+                return datetime.fromisoformat(row[1:row.index("]")])
+    except (OSError, ValueError):
+        pass
+    return datetime.now(timezone.utc) - timedelta(days=60)
+
+
+def news(since):
+    req = urllib.request.Request(NEWS, headers={"User-Agent": "sudosoc-update"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        items = ET.fromstring(r.read()).iter("item")
+    out = []
+    for i in items:
+        when = parsedate_to_datetime(i.findtext("pubDate"))
+        body = unescape(re.sub(r"<[^>]+>", " ", i.findtext("description") or ""))
+        if when > since:
+            out.append({"title": i.findtext("title"), "date": f"{when:%d %b %Y}", "link": i.findtext("link"),
+                        "text": re.sub(r"\s+", " ", body).strip(), "hand": bool(HAND.search((i.findtext("title") or "") + " " + body))})
+    return out
+
+
+def waiting():
+    if not shutil.which("checkupdates"):
+        return None
+    r = subprocess.run(["checkupdates"], capture_output=True, text=True)
+    if r.returncode not in (0, 2):
+        return None
+    rows = [x.split() for x in r.stdout.splitlines() if "->" in x]
+    return [{"name": x[0], "old": x[1], "new": x[3], "heavy": bool(HEAVY.match(x[0]))} for x in rows if len(x) > 3]
+
+
+def plan():
+    since = last_upgrade()
+    p = {"last": f"{since:%d %b %Y}", "days": (datetime.now(timezone.utc) - since).days, "news": [], "news_ok": True, "packages": waiting()}
+    try:
+        p["news"] = news(since)
+    except (OSError, ET.ParseError, ValueError):
+        p["news_ok"] = False
+    p["free_gb"] = round(shutil.disk_usage("/").free / 2**30, 1)
+    p["locked"] = Path("/var/lib/pacman/db.lck").exists()
+    s = subprocess.run(["sudosoc-snapshot", "status"], capture_output=True, text=True).stdout if shutil.which("sudosoc-snapshot") else ""
+    p["snapshots"] = bool(re.search(r"^mode=\w+", s, re.M))
+    return p
+
+
+def show(p):
+    if p["packages"] is None:
+        print("Could not get the list of updates (no network, or pacman-contrib is missing).")
+    else:
+        big = [x["name"] for x in p["packages"] if x["heavy"]]
+        print(f"{len(p['packages'])} updates waiting. Last full update: {p['last']}." + (f"\nImportant ones: {', '.join(big)}." if big else ""))
+    if not p["news_ok"]:
+        print("\nThe Arch news could not be read. Look at https://archlinux.org/news/ before going on.")
+    for n in p["news"]:
+        print(f"\n{'!! ' if n['hand'] else ''}{n['date']}  {n['title']}\n   {n['link']}\n   {n['text'][:600]}{'...' if len(n['text']) > 600 else ''}")
+    if not p["snapshots"]:
+        print("\nSnapshots are off, so there will be no way back. Turn them on with:  sudosoc snapshot setup")
+
+
+def run(args, quiet=False):
+    pre = [] if os.geteuid() == 0 else ["sudo"]
+    return subprocess.run(pre + args, stdout=subprocess.DEVNULL if quiet else None).returncode
+
+
+def after():
+    left = []
+    if not Path("/usr/lib/modules", os.uname().release).is_dir():
+        left.append("Restart: the kernel was replaced.")
+    found = subprocess.run(["find", "/etc", "-name", "*.pacnew"], capture_output=True, text=True).stdout.split()
+    if found:
+        left.append(f"{len(found)} configuration files have a new version beside yours. Compare them with:  sudo DIFFPROG='diff --color' pacdiff")
+    r = subprocess.run(["systemctl", "--failed", "--no-legend", "--plain"], capture_output=True, text=True)
+    bad = [x.split()[0] for x in r.stdout.splitlines() if x.strip()] if r.returncode == 0 else []
+    if bad:
+        left.append("Not running: " + ", ".join(bad))
+    print("\nUpdated." + ("" if left else " Nothing else to do."))
+    for x in left:
+        print("  - " + x)
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for f in ("--plan", "--json", "--apply", "--news-read"):
+        a.add_argument(f, action="store_true")
+    a = a.parse_args()
+    p = plan()
+    if a.json:
+        print(json.dumps(p))
+        return 0
+    show(p)
+    if a.plan:
+        return 0
+    if p["packages"] == []:
+        return 0
+    if p["locked"]:
+        print("\nAnother package manager is running, or one was cut short. Settings > System > Health can tell which.")
+        return 4
+    if p["free_gb"] < 3:
+        print(f"\nOnly {p['free_gb']} GB are free. An update that runs out of room half way leaves a broken system. Free some first.")
+        return 5
+    if a.apply and (p["news"] or not p["news_ok"]) and not a.news_read:
+        print("\nThere is news to read first.")
+        return 3
+    if not a.apply:
+        try:
+            if any(n["hand"] for n in p["news"]):
+                print("\nThe entries marked !! may need you to do something BEFORE updating.")
+            if input("\nUpdate now? [y/N] ").strip().lower() not in ("y", "yes", "نعم", "ايوه"):
+                print("Nothing was changed.")
+                return 0
+        except (EOFError, KeyboardInterrupt):
+            print("\nNothing was changed.")
+            return 0
+    if p["snapshots"]:
+        run(["sudosoc-snapshot", "auto"])
+    # An old keyring rejects new packages, so it goes first.
+    if any(x["name"] == "archlinux-keyring" for x in p["packages"] or ()):
+        if run(["pacman", "-Sy", "--noconfirm", "--needed", "archlinux-keyring"]):
+            return 1
+    code = run(["pacman", "-Syu"] + (["--noconfirm"] if a.apply else []))
+    if code:
+        print("\npacman stopped, and nothing was half installed: it checks everything before it changes anything."
+              + ("\nIt probably had a question. Run  sudosoc update  in a terminal to answer it." if a.apply else ""))
+        return code
+    after()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

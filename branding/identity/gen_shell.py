@@ -77,6 +77,8 @@ def main():
     write(sh / "metadata.json", meta("com.sudosoc.desktop", "SUDOSOC Desktop", "Plasma/Shell",
                                      **{"X-KDE-ParentApp": "org.kde.plasmashell", "X-Plasma-APIVersion": "2"}))
     write(sh / "contents/layout.js", (src / "desktop/layout.js").read_text().replace("SUDOSOC-blood-moon", f"SUDOSOC-{wall}"))
+    (sh / "contents/views").mkdir(parents=True, exist_ok=True)
+    shutil.copy(src / "desktop/Desktop.qml", sh / "contents/views")
     write(sh / "contents/defaults", "[Desktop]\nContainment=org.kde.plasma.folder\nToolBox=\nRuntimePlatform=Desktop\n\n"
           "[Desktop][ContainmentActions]\nRightButton;NoModifier=org.kde.contextmenu\nMiddleButton;NoModifier=org.kde.paste\n\n"
           "[Panel]\nContainment=org.kde.panel\nToolBox=org.kde.paneltoolbox\n[Panel][ContainmentActions]\nRightButton;NoModifier=org.kde.contextmenu\n")

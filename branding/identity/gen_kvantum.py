@@ -34,14 +34,16 @@ def svg(c):
     s.box("common-focused", 4, None, mix(bd, sf, .15), 0)
     s.box("group-normal", 7, mix(sf, s2, .45), mix(bd, sf, .5), 6)
     s.box("tabframe-normal", 4, None, mix(bd, sf, .45), 0)
-    # menus and tips
-    s.box("menu-normal", 10, mix(bg, sf, .55), bd, 9, edge={"cut": (ln, 1)})
+    # menus and tips: a step lighter than any window, so that a menu is
+    # always seen to lie on top
+    menu = mix(sf, s2, .55)
+    s.box("menu-normal", 10, menu, mix(bd, c["muted"], .22), 9, edge={"cut": (ln, 1)})
     sh = 6
     for part in ("top", "bottom", "left", "right"):
         s.element(f"menu-shadow-hint-{part}", sh, sh, "")
         s.element(f"tooltip-shadow-hint-{part}", sh, sh, "")
     for n in ("menu", "tooltip"):
-        s.box(f"{n}-shadow", 14 if n == "menu" else 12, mix(bg, sf, .55), bd,
+        s.box(f"{n}-shadow", 14 if n == "menu" else 12, menu if n == "menu" else mix(bg, sf, .55), bd,
               9 if n == "menu" else 5, center=f"{n}-shadow-center", edge={"cut": (ln, 1)})
     s.box("tooltip-normal", 6, mix(bg, sf, .55), bd, 5, edge={"cut": (ln, 1)})
     # selection: blue ground, red edge
@@ -399,7 +401,7 @@ interior.element=menuitem
 indicator.element=menuitem
 {fr(5)}{tm(2, 8)}text.focus.color=#FFFFFF
 text.iconspacing=10
-min_height=2.1font
+min_height=1.9font
 
 [MenuBar]
 {P}frame=false

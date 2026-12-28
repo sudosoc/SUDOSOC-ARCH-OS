@@ -516,6 +516,13 @@ def edges(k):
 def tabbox(k):
     return k.under() + "".join(k.r(x, y, w, h, t, 5, stroke="#0A0B0D", w=1.4) for x, y, w, h, t in ((3, 17, 26, 28, "K"), (35, 17, 26, 28, "K"), (15, 10, 34, 42, "M"))) + k.r(18, 14, 28, 34, "S", 3.6) + k.r(18, 14, 28, 6, "R", 0)
 
+def rewind(k):
+    """A clock going backwards: snapshots."""
+    return (k.under(rx=16) + k.p("M12,17 A25,25 0 1 1 8,38", stroke="M", w=6.5) + k.p("M4,6 L24,12 L9,27 Z", "R") + k.o(33, 32, 15.5, "S") + k.p("M33,22 V32 L41,37", stroke=k.white, w=4) + k.o(33, 32, 2.6, "R"))
+
+def welcome(k):
+    return k.under() + k.r(6, 8, 52, 46, "K", 8, stroke="#FFFFFF55", w=1.2) + k.r(6, 8, 52, 9, "R", 8) + k.mini(18, 20, 28)
+
 def service(k):
     return k.gear(26, 26, 21, "M", 8, None) + k.badge("play_arrow", "R", 34, 34, 28)
 
@@ -570,7 +577,7 @@ def question(k):
 # for the same names and wants a single-colour glyph.
 APPS = {
     terminal: "utilities-terminal org.kde.konsole konsole yakuake org.kde.yakuake xterm-color_48x48",
-    arsenal: "sudosoc-arsenal", settings_own: "sudosoc-settings", gears: "systemsettings preferences-system org.kde.systemsettings preferences-desktop preferences-other",
+    rewind: "sudosoc-snapshot timeshift com.linuxmint.timeshift", welcome: "sudosoc-welcome", arsenal: "sudosoc-arsenal sudosoc-inspect", settings_own: "sudosoc-settings", gears: "systemsettings preferences-system org.kde.systemsettings preferences-desktop preferences-other",
     monitor_graph: "utilities-system-monitor org.kde.plasma-systemmonitor org.kde.ksysguard ksysguardd preferences-system-performance",
     board: "kinfocenter org.kde.kinfocenter hwinfo", bug: "org.kde.drkonqi drkonqi tools-report-bug applications-debugging", wallet: "kwalletmanager kwalletmanager2 org.kde.kwalletmanager5 wallet-open wallet-closed",
     key: "org.kde.kleopatra kleopatra kgpg preferences-desktop-cryptography preferences-desktop-user-password pinentry", firewall: "firewall-config preferences-security-firewall",
@@ -586,7 +593,7 @@ APPS = {
     webcam: "kamoso org.kde.kamoso qv4l2 qvidcap", fonts: "kfontview preferences-desktop-font-installer org.kde.kfontview preferences-desktop-font", palette: "kvantum preferences-desktop-theme-applications",
     picker: "kcolorchooser org.kde.kcolorchooser", brush: "kolourpaint org.kde.kolourpaint", scanner: "skanlite org.kde.skanlite skanpage org.kde.skanpage", news: "akregator org.kde.akregator",
     chat: "konversation org.kde.konversation", emoji: "preferences-desktop-emoticons-app org.kde.plasma.emojier preferences-desktop-emoticons", log: "utilities-log-viewer ksystemlog org.kde.kjournaldbrowser preferences-log",
-    book: "org.kde.arianna accessories-dictionary assistant", android: "waydroid", tiles: "kmenuedit org.kde.kmenuedit preferences-desktop-menu-edit", wine: "wine winecfg winetricks", panes: "wine-windows-app",
+    book: "org.kde.arianna accessories-dictionary assistant", android: "waydroid", tiles: "sudosoc-open kmenuedit org.kde.kmenuedit preferences-desktop-menu-edit", wine: "wine winecfg winetricks", panes: "wine-windows-app",
     clock: "kalarm org.kde.kalarm ktimer kronometer org.kde.kronometer clock-app preferences-system-time", zoom: "kmag", speaker: "multimedia-volume-control kmix preferences-desktop-sound", character: "accessories-character-map kcharselect",
     database: "kexi org.kde.kexi",
     # small utilities that come with packages the desktop needs

@@ -23,12 +23,6 @@ class Themes(Page):
         self.list.itemDoubleClicked.connect(lambda _: self.use())
         c.row(button("Use this theme", self.use, True))
 
-        c = self.card("Fine tuning", "These open their own panel in System Settings.")
-        import system
-        c.row(button("Icons", lambda: system.open_panel("kcm_icons"), icon="preferences-desktop-icons"),
-              button("Pointer", lambda: system.open_panel("kcm_cursortheme"), icon="preferences-desktop-cursors"),
-              button("Fonts", lambda: system.open_panel("kcm_fonts"), icon="preferences-desktop-font"),
-              button("Effects", lambda: system.open_panel("kcm_kwin_effects"), icon="preferences-desktop-effects"))
         c = self.card("Plain Plasma", "Puts back Plasma's own look and the panels you had before. Login and boot stay as they are.")
         c.row(button("Go back to plain Plasma", self.off))
 
@@ -87,7 +81,7 @@ class Wallpapers(Page):
             t.itemClicked.connect(lambda _, me=t: self.use(me))
             self.lists.append(t)
         c = self.card("Your own picture")
-        c.row(button("Choose a picture...", self.own), button("Slideshow and more", lambda: QProcess.startDetached("systemsettings", ["kcm_wallpaper"])))
+        c.row(button("Choose a picture...", self.own), button("Slideshow and more", lambda: QProcess.startDetached("kcmshell6", ["kcm_wallpaper"])))
 
     def paint(self, p, w, h, key):
         if key not in self.thumbs:

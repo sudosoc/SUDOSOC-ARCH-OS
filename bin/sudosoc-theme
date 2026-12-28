@@ -183,6 +183,7 @@ def apply(t):
             ("konsolerc", "Desktop Entry", "DefaultProfile", "SUDOSOC.profile"), ("konsolerc", "KonsoleWindow", "ShowMenuBarByDefault", "false"),
             ("kscreenlockerrc", "Greeter", "WallpaperPlugin", "org.kde.image")):
         setting(*s)
+    menus()
     # Nudge the running session. The scheme and style are set to themselves
     # through Plasma's own tools because those also tell open windows.
     if not quiet("plasma-apply-colorscheme", "SUDOSOC-" + t["id"]):
@@ -213,6 +214,23 @@ def apply(t):
     done(t)
     if first:
         print("  Log out and back in once, so every program starts with the new look.")
+
+
+def menus():
+    """What the right-click menus offer. Set once: after that they are yours,
+    and Dolphin's own settings page changes them."""
+    flag = STATE / "menus"
+    if flag.exists():
+        return
+    for k, v in {"_context": 1, "_open_terminal": 1, "_run_command": 0, "add widgets": 0, "_add panel": 0, "manage activities": 0, "remove": 0, "edit mode": 1,
+                 "_sep1": 1, "_lock_screen": 1, "_logout": 1, "_sep2": 1, "configure": 0, "configure shortcuts": 0, "_wallpaper": 0, "_display_settings": 1, "_sep3": 1}.items():
+        subprocess.run(["kwriteconfig6", "--file", f"plasma-{SHELL}-appletsrc", "--group", "ActionPlugins", "--group", "0", "--group", "RightButton;NoModifier",
+                        "--key", k, "true" if v else "false"], check=False)
+    for k in ("ShowDuplicateHere", "ShowViewMode", "ShowCopyToOtherSplitView", "ShowMoveToOtherSplitView", "ShowOpenInSplitView", "ShowAddToPlaces"):
+        setting("dolphinrc", "ContextMenu", k, "false")
+    for k in ("kactivitymanagerd_fileitem_linking_plugin", "tagsfileitemaction", "movetonewfolderitemaction", "slideshowfileitemaction", "hidefileitemaction"):
+        setting("kservicemenurc", "Show", k, "false")
+    write(flag, "1\n")
 
 
 def restart_desktop():

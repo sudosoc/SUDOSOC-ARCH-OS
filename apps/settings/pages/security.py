@@ -6,7 +6,7 @@ from sudosoc_skin import PAL, head_font, muted
 
 
 class Security(Page):
-    title, icon, about = "Security", "preferences-security", "Two postures: closed for daily use, open for lab work"
+    title, icon, about = "Mode", "preferences-security", "Two postures: closed for daily use, open for lab work"
     words = "firewall apparmor audit mode lab locked ssh hardening protection"
 
     def build(self):
@@ -36,7 +36,7 @@ class Security(Page):
         c = self.card("Tools")
         c.v.addLayout(grid([Tile("sudosoc-arsenal", "Arsenal", "Browse and install security tools", lambda: self.runner.run(["sudosoc-arsenal"], "Opening Arsenal...", "Arsenal is open.")),
                             Tile("firewall-config", "Firewall", "Rules, zones and services", self.firewall),
-                            Tile("kwalletmanager", "Passwords", "What programs have stored", lambda: system.open_panel("kcm_kwallet5"))], 3))
+                            Tile("preferences-desktop-screensaver", "Screen lock", "When, and how soon", lambda: self.app.go("kcm_screenlocker"))], 3))
 
     def firewall(self):
         if system.have("firewall-config"):

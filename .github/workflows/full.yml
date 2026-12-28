@@ -1,0 +1,32 @@
+# The whole installer on a clean Arch, one group of stages per machine.
+# Weekly as well as on changes: Arch moves even when this project does not.
+name: full install
+on:
+  push:
+    paths: ["installer/**", "install.sh", "bin/**", "apps/**", "branding/**", "tests/**", ".github/workflows/full.yml"]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: full-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [desktop, windows, security, android]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc && df -h /
+      - run: tests/full.sh ${{ matrix.group }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-${{ matrix.group }}
+          path: install.log

@@ -6,7 +6,7 @@ from parts import Page, Row, button, rule
 
 
 class Health(Page):
-    title, icon, about = "System health", "utilities-system-monitor", "What could go wrong, whether it has, and how to put it right"
+    title, icon, about = "Health", "utilities-system-monitor", "What could go wrong, whether it has, and how to put it right"
     words = "diagnostics doctor services failed disk clock time zone repair check problems"
     CHECKS = (("services", "Services"), ("disk", "Disk space"), ("clock", "Clock and time zone"), ("network", "Network"),
               ("pacnew", "Configuration files"), ("lock", "Package manager"), ("kernel", "Running kernel"), ("look", "SUDOSOC files"))
@@ -45,7 +45,7 @@ class Health(Page):
             if c:
                 r["clock"].set("off", "Could not ask.")
             elif z in ("", "UTC", "Etc/UTC"):
-                r["clock"].set("warn", "The time zone is UTC, so the clock is probably not your local time.", "Choose yours", lambda: system.open_panel("kcm_clock"))
+                r["clock"].set("warn", "The time zone is UTC, so the clock is probably not your local time.", "Choose yours", lambda: self.app.go("kcm_clock"))
             elif kv.get("NTP") != "yes":
                 r["clock"].set("warn", f"{z}. The clock is not kept right over the network.", "Turn on", lambda: run(["timedatectl", "set-ntp", "true"], "Turning on network time...", "The clock now keeps itself right.", root=True))
             else:
@@ -53,7 +53,7 @@ class Health(Page):
         system.probe(["timedatectl", "show"], clock)
 
         system.probe(["nmcli", "-t", "-f", "STATE,CONNECTIVITY", "general"], lambda c, o: r["network"].set(*(
-            ("off", "NetworkManager is not in use.") if c else ("ok", "Connected.") if o.endswith("full") else ("warn", f"State: {o.replace(':', ', ')}.", "Open network", lambda: system.open_panel("kcm_networkmanagement")))))
+            ("off", "NetworkManager is not in use.") if c else ("ok", "Connected.") if o.endswith("full") else ("warn", f"State: {o.replace(':', ', ')}.", "Open network", lambda: self.app.go("kcm_networkmanagement")))))
 
         def pac(c, o):
             n = [x for x in o.splitlines() if x.strip()]

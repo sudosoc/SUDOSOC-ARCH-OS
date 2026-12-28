@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/octet-stream;inode/directory;
+Actions=share;
+X-KDE-Priority=TopLevel
+
+[Desktop Action share]
+Name=Copy to Shared Folder
+Name[ar]=انسخ للفولدر المشترك
+Icon=folder-network
+Exec=bash -c 'sudosoc-share add "$@" >/dev/null && notify-send -i folder-network "Shared" "Copied. Windows sees it on S:, Android under Shared."' sudosoc %F

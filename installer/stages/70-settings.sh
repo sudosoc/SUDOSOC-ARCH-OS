@@ -17,6 +17,8 @@ step_settings() {
     _settings_wallpapers
     _settings_sounds
     _settings_app
+    _settings_panels
+    _settings_extras
     _settings_arsenal
     _settings_apply
 
@@ -42,7 +44,7 @@ _settings_clear_old() {
     for p in /usr/share/desktoptheme/sudosoc /usr/share/look-and-feel/com.sudosoc.arch \
              /usr/share/sudosoc/splash /usr/share/sudosoc/plymouth-palette.script \
              /usr/lib/sudosoc/gen-plasma.py /usr/lib/sudosoc/logo.svg \
-             /usr/lib/sudosoc/sudosoc_settings.py /usr/lib/sudosoc/settings \
+             /usr/lib/sudosoc/sudosoc_settings.py /usr/lib/sudosoc/settings /usr/lib/sudosoc/libsudosoc-kcm.so \
              /usr/share/icons/SUDOSOC /usr/share/sddm/themes/sudosoc; do
         [[ -e "$p" ]] || continue
         run sudo rm -r -- "$p"
@@ -120,7 +122,9 @@ log="$log_dir/settings.log"
 setsid python3 "$APP" "$@" >>"$log" 2>&1 </dev/null &
 pid=$!; disown "$pid" 2>/dev/null || true
 sleep 0.6
-if ! kill -0 "$pid" 2>/dev/null; then
+# Exiting at once is also what it does after handing the page you asked for
+# to a window that is already open; only a failure is worth a word.
+if ! kill -0 "$pid" 2>/dev/null && ! wait "$pid"; then
     echo "Settings exited at once. Last lines of $log:" >&2
     tail -n 15 "$log" >&2; exit 1
 fi
@@ -130,8 +134,8 @@ EOS
     write_root_file /usr/share/applications/sudosoc-settings.desktop <<'EOS'
 [Desktop Entry]
 Type=Application
-Name=SUDOSOC Settings
-Name[ar]=إعدادات SUDOSOC
+Name=Settings
+Name[ar]=الإعدادات
 Comment=Look, protection, Windows and Android, updates and system health
 Comment[ar]=الثيمات ووضع الأمان وطبقتي ويندوز وأندرويد والصيانة
 Exec=sudosoc-settings
@@ -145,20 +149,92 @@ Actions=themes;health;updates;
 [Desktop Action themes]
 Name=Themes
 Name[ar]=الثيمات
-Exec=sudosoc-settings themes
+Exec=sudosoc-settings Themes
 Icon=preferences-desktop-theme
 
 [Desktop Action health]
 Name=System health
 Name[ar]=صحة النظام
-Exec=sudosoc-settings health
+Exec=sudosoc-settings Health
 Icon=utilities-system-monitor
 
 [Desktop Action updates]
 Name=Updates
 Name[ar]=التحديثات
-Exec=sudosoc-settings updates
+Exec=sudosoc-settings Updates
 Icon=system-software-update
+EOS
+}
+
+# Plasma's panels inside our window. Compiled here, against the Qt and KDE
+# this machine has; without it the panels open in windows of their own.
+_settings_panels() {
+    pkg_installed systemsettings || return 0
+    log "Bringing Plasma's settings panels into Settings..."
+    pac_install gcc kcmutils
+    if [[ "${DRY_RUN:-0}" == "1" ]]; then return 0; fi
+    local tmp; tmp="$(mktemp -d)"
+    if bash "$SUDOSOC_ROOT/apps/settings/bridge/build.sh" "$tmp/kcm.so" >"$tmp/log" 2>&1; then
+        sudo install -m 755 "$tmp/kcm.so" /usr/lib/sudosoc/libsudosoc-kcm.so
+        ok "Every Plasma panel opens inside Settings."
+    else
+        warn "The panels could not be built in, so they open in their own windows:"
+        tail -n 6 "$tmp/log" | sed 's/^/        /'
+    fi
+    rm -r -- "$tmp"
+
+    # Programs that ask for System Settings get the one Settings there is.
+    # /usr/local comes first in both searches, so nothing of Plasma's is
+    # replaced and removing these two files undoes it.
+    write_root_file /usr/local/bin/systemsettings <<'EOS'
+#!/usr/bin/env bash
+# Sends "systemsettings [panel]" to SUDOSOC Settings.
+for a in "$@"; do case "$a" in -*) exec /usr/bin/systemsettings "$@" ;; esac; done
+[[ -x /usr/local/bin/sudosoc-settings ]] || exec /usr/bin/systemsettings "$@"
+exec /usr/local/bin/sudosoc-settings "${1#systemsettings://}"
+EOS
+    run sudo chmod 755 /usr/local/bin/systemsettings
+    run sudo install -d -m 755 /usr/local/share/applications
+    write_root_file /usr/local/share/applications/systemsettings.desktop <<'EOS'
+[Desktop Entry]
+Type=Application
+Name=System Settings
+Exec=/usr/local/bin/systemsettings %u
+Icon=sudosoc-settings
+NoDisplay=true
+MimeType=x-scheme-handler/systemsettings;
+EOS
+}
+
+_settings_extras() {
+    log "Right-click menus, open-with, inspect, shared folder, welcome..."
+    run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/open_with.py" /usr/local/bin/sudosoc-open
+    run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/inspect_file.py" /usr/local/bin/sudosoc-inspect
+    run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-share" /usr/local/bin/sudosoc-share
+    run sudo install -d -m 755 /usr/lib/sudosoc/welcome /usr/share/kio/servicemenus /usr/share/templates
+    run sudo install -m 755 "$SUDOSOC_ROOT/apps/welcome/welcome.py" /usr/lib/sudosoc/welcome/welcome.py
+    run sudo ln -sf /usr/lib/sudosoc/welcome/welcome.py /usr/local/bin/sudosoc-welcome
+    run_sh "sudo install -m 755 '$SUDOSOC_ROOT'/branding/menus/*.desktop /usr/share/kio/servicemenus/"
+    run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/branding/menus/templates/*.desktop /usr/share/templates/"
+    write_root_file /usr/share/applications/sudosoc-welcome.desktop <<'EOS'
+[Desktop Entry]
+Type=Application
+Name=Welcome
+Name[ar]=أهلًا
+Comment=The first choices: clock, keyboard, look, protection, browser
+Exec=sudosoc-welcome
+Icon=sudosoc-welcome
+Categories=Settings;System;
+EOS
+    # Opens by itself until it has been finished once.
+    write_root_file /etc/xdg/autostart/sudosoc-welcome.desktop <<'EOS'
+[Desktop Entry]
+Type=Application
+Name=Welcome
+Exec=sudosoc-welcome --first
+Icon=sudosoc-welcome
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;
 EOS
 }
 

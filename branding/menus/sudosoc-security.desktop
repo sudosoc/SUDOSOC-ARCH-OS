@@ -1,0 +1,26 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/octet-stream;
+Actions=inspect;hash;hex;
+X-KDE-Submenu=Security
+X-KDE-Submenu[ar]=الأمان
+X-KDE-Icon=preferences-security
+Icon=preferences-security
+
+[Desktop Action inspect]
+Name=Inspect File
+Name[ar]=افحص الملف
+Icon=preferences-desktop-search
+Exec=sudosoc-inspect %f
+
+[Desktop Action hash]
+Name=Copy SHA-256
+Name[ar]=انسخ SHA-256
+Icon=preferences-desktop-cryptography
+Exec=bash -c 'h=$(sha256sum -- "$1" | cut -d" " -f1); if command -v wl-copy >/dev/null && [ -n "$WAYLAND_DISPLAY" ]; then printf %%s "$h" | wl-copy; elif command -v xclip >/dev/null; then printf %%s "$h" | xclip -sel clip; else qdbus6 org.kde.klipper /klipper setClipboardContents "$h"; fi; notify-send -i preferences-desktop-cryptography "SHA-256 copied" "$h"' sudosoc %f
+
+[Desktop Action hex]
+Name=View as Hex
+Name[ar]=اعرضه Hex
+Icon=utilities-terminal
+Exec=konsole -e bash -c 'xxd -- "$1" | less' sudosoc %f

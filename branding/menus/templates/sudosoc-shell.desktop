@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Link
+Name=Shell Script...
+Name[ar]=سكربت Shell...
+Comment=Name of the new file:
+URL=/usr/share/sudosoc/templates/script.sh
+Icon=application-x-shellscript

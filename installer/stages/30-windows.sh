@@ -95,6 +95,10 @@ log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/sudosoc"
 mkdir -p "$log_dir"
 log_file="$log_dir/wine-$(date +%Y%m%d).log"
 
+# Drive S: is the folder shared with Linux and Android programs. The prefix
+# may not exist until Wine has run once, so this is quiet when it cannot.
+command -v sudosoc-share >/dev/null && sudosoc-share windows >/dev/null 2>&1
+
 # Many installers look for their data files next to themselves.
 cd "$(dirname "$target")" || exit 1
 

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Link
+Name=Incident Notes...
+Name[ar]=ملاحظات حادثة...
+Comment=Name of the new file:
+URL=/usr/share/sudosoc/templates/incident.md
+Icon=folder-log

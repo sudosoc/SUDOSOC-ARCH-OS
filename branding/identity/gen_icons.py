@@ -31,11 +31,15 @@ def glyph(name, x, y, size, fill, extra=""):
     return f'<g transform="translate({x:g} {y+size:g}) scale({k:g})"><path d="{G[name]}" fill="{fill}" {extra}/></g>'
 
 
-def symbolic(name, c):
-    k = 22 / 960
+# Things that cannot be taken back are red wherever they are offered.
+DANGER = {"edit-delete", "edit-delete-shred", "trash-empty", "delete", "edit-delete-remove"}
+
+
+def symbolic(name, c, danger=False):
+    k, cls = 22 / 960, "NegativeText" if danger else "Text"
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">'
-            f'<style id="current-color-scheme" type="text/css">.ColorScheme-Text{{color:{c["text"]};}}</style>'
-            f'<g transform="translate(0 22) scale({k:.5f})"><path class="ColorScheme-Text" fill="currentColor" d="{G[name]}"/></g></svg>\n')
+            f'<style id="current-color-scheme" type="text/css">.ColorScheme-{cls}{{color:{c["line"] if danger else c["text"]};}}</style>'
+            f'<g transform="translate(0 22) scale({k:.5f})"><path class="ColorScheme-{cls}" fill="currentColor" d="{G[name]}"/></g></svg>\n')
 
 
 def grad(id_, a, b, x2=0, y2=1):
@@ -120,7 +124,7 @@ def main():
     c, d = t["colors"], Path(sys.argv[2]) / "icons/SUDOSOC"
     k = art.Kit(c)
     for n, g in NAMES.items():
-        write(d / f"symbolic/{n}.svg", symbolic(g, c))
+        write(d / f"symbolic/{n}.svg", symbolic(g, c, n in DANGER))
     for table, where in ((art.APPS, "apps"), (art.PREFS, "preferences"), (art.THINGS, "devices")):
         for fn, n in art.names(table):
             write(d / f"{where}/{n}.svg", head(k.defs, fn(k)))

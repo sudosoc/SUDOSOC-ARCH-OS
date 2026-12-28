@@ -29,19 +29,19 @@ class Overview(Page):
         self.v.addWidget(hero)
 
         self.s = {k: Status(i, n, lambda p=p: go(p)) for k, i, n, p in (
-            ("mode", "preferences-security", "Protection", "Security"), ("updates", "system-software-update", "Updates", "Updates"),
-            ("disk", "drive-harddisk", "Storage", "System health"), ("windows", "wine", "Windows programs", "Windows"),
-            ("android", "waydroid", "Android apps", "Android"), ("health", "utilities-system-monitor", "Services", "System health"))}
+            ("mode", "preferences-security", "Protection", "Mode"), ("updates", "system-software-update", "Updates", "Updates"),
+            ("disk", "drive-harddisk", "Storage", "Health"), ("windows", "wine", "Windows programs", "Windows"),
+            ("android", "waydroid", "Android apps", "Android"), ("health", "utilities-system-monitor", "Services", "Health"))}
         self.v.addLayout(grid(list(self.s.values()), 3, 12))
 
         c = self.card("Quick actions")
         c.v.addLayout(grid([
-            Tile("preferences-desktop-theme", "Change the theme", "Nine looks, one click", lambda: go("Themes")),
+            Tile("preferences-desktop-theme", "Change the theme", "One click changes everything", lambda: go("Themes")),
             Tile("preferences-desktop-wallpaper", "Change the wallpaper", "The SUDOSOC collection", lambda: go("Wallpapers")),
             Tile("sudosoc-arsenal", "Open Arsenal", "Install security tools", self.arsenal),
             Tile("system-file-manager", "Run a Windows program", "Choose an .exe or .msi", lambda: (go("Windows"), self.app.page("Windows").choose())),
-            Tile("tools-report-bug", "Check the system", "Find problems and fix them", lambda: go("System health")),
-            Tile("systemsettings", "Every other setting", "Opens System Settings", lambda: system.open_panel()),
+            Tile("tools-report-bug", "Check the system", "Find problems and fix them", lambda: go("Health")),
+            Tile("sudosoc-snapshot", "Take a snapshot", "A way back before you change things", lambda: go("Snapshots")),
         ], 3))
 
     def arsenal(self):

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Link
+Name=Python Script...
+Name[ar]=سكربت Python...
+Comment=Name of the new file:
+URL=/usr/share/sudosoc/templates/script.py
+Icon=text-x-python

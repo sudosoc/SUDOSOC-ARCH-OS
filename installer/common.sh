@@ -392,5 +392,7 @@ PY
     # "sudosoc upgrade" read these.
     run_sh "printf '%s\\n' '$SUDOSOC_VERSION' | sudo tee /usr/share/sudosoc/version >/dev/null"
     run_sh "printf '%s\\n' '$SUDOSOC_ROOT' | sudo tee /usr/share/sudosoc/source >/dev/null"
+    run sudo install -d -m 755 /usr/share/sudosoc/templates
+    run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/branding/menus/templates/files/* /usr/share/sudosoc/templates/"
     _IDENTITY_DONE=1
 }

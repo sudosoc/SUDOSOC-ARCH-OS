@@ -23,12 +23,13 @@ done
 
 DESKTOP=""
 ANDROID=""
+BROWSER=""
 ASSUME_YES=0
 DRY_RUN=0
 SKIP=""
 ONLY=""
 RESTART=0
-export DESKTOP ANDROID ASSUME_YES DRY_RUN
+export DESKTOP ANDROID BROWSER ASSUME_YES DRY_RUN
 
 usage() {
     cat <<EOF
@@ -39,8 +40,10 @@ SUDOSOC ARCH OS installer v$SUDOSOC_VERSION
 Options:
   --desktop=kde|gnome|hyprland|none   pick the desktop without being asked
   --android=gapps|vanilla|none        pick the Android image without being asked
+  --browser=firefox|chromium|none     pick the browser without being asked
   --skip=a,b,c                        skip stages: base desktop windows
                                       android security hardening branding settings cursors
+                                      recovery
   --only=a,b,c                        run ONLY these stages (plus preflight),
                                       e.g. --only=security to redo one part
   --restart                           ignore what an earlier run finished
@@ -59,6 +62,7 @@ for arg in "$@"; do
     case "$arg" in
         --desktop=*) DESKTOP="${arg#*=}" ;;
         --android=*) ANDROID="${arg#*=}" ;;
+        --browser=*) BROWSER="${arg#*=}" ;;
         --skip=*)    SKIP="${arg#*=}" ;;
         --only=*)    ONLY="${arg#*=}" ;;
         --restart)   RESTART=1 ;;
@@ -127,11 +131,18 @@ main() {
             "none:No desktop"
     fi
 
+    if ! skipped desktop && [[ -z "$BROWSER" && "$DESKTOP" != "none" ]]; then
+        ask_choice BROWSER "Choose a browser:" \
+            "firefox:Firefox - default, and the one most security add-ons are made for" \
+            "chromium:Chromium" \
+            "none:None"
+    fi
+
     skipped android || ask_android
 
     printf '\n%s%s%s\n' "$C_OFFWHITE$C_BOLD" "What will happen:" "$C_RESET"
     _plan_line base      "System update, multilib, AUR helper"
-    _plan_line desktop   "Desktop: ${DESKTOP:--}"
+    _plan_line desktop   "Desktop: ${DESKTOP:--}, browser: ${BROWSER:-none}"
     _plan_line windows   "Windows layer: Wine + Bottles + Proton-GE"
     _plan_line android   "Android layer: Waydroid (${ANDROID:-none})"
     _plan_line security  "Security tools + the Arsenal manager"
@@ -139,6 +150,7 @@ main() {
     _plan_line branding  "System name, terminal and boot splash hook"
     _plan_line settings  "The SUDOSOC desktop, login, boot and Settings"
     _plan_line cursors   "SUDOSOC cursor theme"
+    _plan_line recovery  "Snapshots, and updates that read the news first"
 
     printf '\n%s%s%s\n\n' "$C_AMBER" \
         "This downloads several gigabytes and takes 30-90 minutes." "$C_RESET"
@@ -167,6 +179,7 @@ main() {
     run_stage branding  step_branding
     run_stage cursors   step_cursors
     run_stage settings  step_settings
+    run_stage recovery  step_recovery
     step_finalize
 
     local mins=$(( ($(date +%s) - started) / 60 ))

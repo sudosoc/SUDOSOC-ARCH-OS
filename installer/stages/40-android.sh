@@ -55,6 +55,8 @@ step_android() {
     _android_install_waydroid || return 0
     _android_init "$ANDROID"
     _android_integration
+    # Lets Android and you both write to the shared folder.
+    aur_install bindfs || warn "Without bindfs the shared folder will not reach Android."
     _android_helper_script
     _android_apk_association
 
@@ -294,6 +296,8 @@ case "${1:-}" in
         for i in $(seq 1 60); do
             if waydroid status 2>/dev/null | grep -qi 'Session:.*RUNNING'; then
                 echo; echo "Android is running."
+                command -v sudosoc-share >/dev/null && sudosoc-share android \
+                    && echo "Shared folder: Internal storage > Shared"
                 exit 0
             fi
             printf '.'; sleep 2

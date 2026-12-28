@@ -49,8 +49,8 @@ EN
         VIRT_TYPE="$(systemd-detect-virt 2>/dev/null || echo unknown)"
         IS_VM=1
         log "Virtual machine: $VIRT_TYPE"
-        warn "Enable 3D acceleration in the VM settings, or Waydroid renders in software and crawls."
-        warn "Log in to a Wayland session, not X11 - Waydroid needs Wayland."
+        skipped android || { warn "Enable 3D acceleration in the VM settings, or Waydroid renders in software and crawls."
+        warn "Log in to a Wayland session, not X11 - Waydroid needs Wayland."; }
     fi
     export VIRT_TYPE IS_VM
 
@@ -90,7 +90,7 @@ EN
         log "binder module present but not loaded; the installer will load it"
     else
         BINDER_STATE="needs-dkms"
-        warn "This kernel has no binder. binder_linux-dkms will be built from the AUR."
+        skipped android || warn "This kernel has no binder. binder_linux-dkms will be built from the AUR."
     fi
     export BINDER_STATE WSL_DETECTED KERNEL_RELEASE
 

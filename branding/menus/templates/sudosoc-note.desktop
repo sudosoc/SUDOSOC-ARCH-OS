@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Link
+Name=Markdown Note...
+Name[ar]=ملاحظة Markdown...
+Comment=Name of the new file:
+URL=/usr/share/sudosoc/templates/note.md
+Icon=text-markdown

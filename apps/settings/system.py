@@ -69,24 +69,13 @@ def service(name, answer):
           lambda c, o: answer("missing" if c or "not-found" in o else next((w for w in o.split() if w != "loaded"), "inactive")))
 
 
-def kcms():
-    """The settings panels this Plasma actually has."""
-    return {f.stem for d in KCMS for f in d.rglob("kcm_*.so")} if any(d.is_dir() for d in KCMS) else set()
-
-
-def open_panel(name=None):
-    for prog in ("systemsettings", "kcmshell6"):
-        if have(prog):
-            QProcess.startDetached(prog, [name] if name else [])
-            return True
-    return False
-
-
 # What sudo and pacman say, and what it means.
 MEANS = [
     (r"no password was provided|a password is required", "Cancelled - no password was entered."),
     (r"incorrect password|try again", "The password was not accepted."),
     (r"is not in the sudoers", "This account is not allowed to change the system."),
+    (r"There is news to read first", "There is news to read first. It is on this page."),
+    (r"It probably had a question", "pacman had a question. Use Update in a terminal to answer it."),
     (r"unable to lock database", "Another package manager is running. Close it and try again."),
     (r"failed to synchronize|could not resolve host|Failed to connect|failed retrieving file", "The download servers could not be reached. Check the network."),
     (r"not enough free disk space|No space left", "There is not enough free disk space."),

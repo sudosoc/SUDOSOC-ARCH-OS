@@ -56,6 +56,25 @@ FILES=(
     /usr/local/bin/sudosoc-theme
     /usr/local/bin/build-splash
     /usr/local/bin/sudosoc-doctor
+    /usr/local/bin/sudosoc-snapshot
+    /usr/local/bin/sudosoc-update
+    /usr/local/bin/sudosoc-share
+    /usr/local/bin/sudosoc-open
+    /usr/local/bin/sudosoc-inspect
+    /usr/local/bin/sudosoc-welcome
+    /usr/local/bin/systemsettings
+    /usr/local/share/applications/systemsettings.desktop
+    /usr/share/applications/sudosoc-welcome.desktop
+    /etc/xdg/autostart/sudosoc-welcome.desktop
+    /usr/share/kio/servicemenus/sudosoc-open.desktop
+    /usr/share/kio/servicemenus/sudosoc-shared.desktop
+    /usr/share/kio/servicemenus/sudosoc-security.desktop
+    /usr/share/templates/sudosoc-note.desktop
+    /usr/share/templates/sudosoc-python.desktop
+    /usr/share/templates/sudosoc-shell.desktop
+    /usr/share/templates/sudosoc-incident.desktop
+    /etc/pacman.d/hooks/05-sudosoc-snapshot.hook
+    /var/lib/sudosoc
     /usr/share/applications/sudosoc-settings.desktop
     /usr/share/plymouth/themes/sudosoc
     /usr/lib/sudosoc

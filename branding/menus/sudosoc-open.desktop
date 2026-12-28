@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/octet-stream;
+Actions=worlds;
+X-KDE-Priority=TopLevel
+
+[Desktop Action worlds]
+Name=Open in Linux, Windows or Android...
+Name[ar]=افتح في لينكس أو ويندوز أو أندرويد...
+Icon=applications-all
+Exec=sudosoc-open %F

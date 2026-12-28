@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+#
+# sudosoc-share - one folder that Linux, Windows and Android programs all see.
+#
+#   sudosoc-share setup       make ~/Shared and connect every layer there is
+#   sudosoc-share status      key=value lines
+#   sudosoc-share add FILE..  put copies in it
+#
+#   Linux     ~/Shared
+#   Windows   drive S:
+#   Android   Internal storage > Shared
+#
+# For Android the folder is mounted through bindfs: Android insists that its
+# storage belongs to a user of its own, and a plain mount leaves one side or
+# the other unable to write.
+set -uo pipefail
+DIR="$HOME/Shared"
+PREFIX="${WINEPREFIX:-$HOME/.wine}"
+DATA="$HOME/.local/share/waydroid/data/media/0"
+MEDIA=1023      # Android's media_rw
+
+windows() { [[ -d $PREFIX/dosdevices ]] || return 1; [[ "$(readlink "$PREFIX/dosdevices/s:")" == "$DIR" ]] && return 0; [[ -e $PREFIX/dosdevices/s: ]] && return 1; ln -s "$DIR" "$PREFIX/dosdevices/s:"; }
+android() {
+    sudo test -d "$DATA" || return 1
+    mountpoint -q "$DATA/Shared" 2>/dev/null || sudo mountpoint -q "$DATA/Shared" && return 0
+    command -v bindfs >/dev/null || return 2
+    sudo mkdir -p "$DATA/Shared"
+    sudo bindfs --force-user=$MEDIA --force-group=$MEDIA --perms=a+rwX \
+        --create-for-user="$(id -u)" --create-for-group="$(id -g)" --create-with-perms=u+rwX,g+rX,o-rwx \
+        --chown-ignore --chgrp-ignore --chmod-ignore "$DIR" "$DATA/Shared"
+}
+
+case "${1:-status}" in
+    setup)
+        if [[ ! -d $DIR ]]; then
+            mkdir -p "$DIR"; chmod 700 "$DIR"
+            printf '[Desktop Entry]\nIcon=folder-network\n' >"$DIR/.directory"
+        fi
+        # In the side bar of the file manager, once.
+        places="$HOME/.local/share/user-places.xbel"
+        if [[ -f $places ]] && ! grep -q "file://$DIR\"" "$places"; then
+            cp "$places" "$places.sudosoc-backup"
+            sed -i "s#</xbel>#<bookmark href=\"file://$DIR\"><title>Shared</title><info><metadata owner=\"http://freedesktop.org\"><bookmark:icon name=\"folder-network\"/></metadata><metadata owner=\"http://www.kde.org\"><ID>sudosoc-shared</ID></metadata></info></bookmark>\n</xbel>#" "$places"
+            python3 -c 'import sys,xml.dom.minidom as d; d.parse(sys.argv[1])' "$places" 2>/dev/null || cp "$places.sudosoc-backup" "$places"
+        fi
+        echo "Linux:    $DIR"
+        if command -v wine >/dev/null; then windows && echo "Windows:  drive S:" || echo "Windows:  connects the first time a Windows program runs"; fi
+        if command -v waydroid >/dev/null; then echo "Android:  connects each time Android starts"; fi ;;
+    windows) mkdir -p "$DIR"; windows ;;
+    android) mkdir -p "$DIR"; android ;;
+    status)
+        [[ -d $DIR ]] && echo "folder=$DIR" || echo "folder="
+        [[ "$(readlink "$PREFIX/dosdevices/s:" 2>/dev/null)" == "$DIR" ]] && echo windows=yes || echo windows=no
+        grep -q " $DATA/Shared " /proc/mounts && echo android=yes || echo android=no
+        command -v bindfs >/dev/null && echo bindfs=yes || echo bindfs=no ;;
+    add)
+        shift; mkdir -p "$DIR"
+        for f in "$@"; do cp -rn --backup=none -- "$f" "$DIR/" && echo "$DIR/$(basename "$f")"; done ;;
+    *) sed -n '3,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

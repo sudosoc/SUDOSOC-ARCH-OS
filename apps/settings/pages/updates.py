@@ -1,7 +1,10 @@
-from PyQt6.QtWidgets import QMessageBox
+import json
+
+from PyQt6.QtWidgets import QCheckBox, QLabel, QMessageBox, QVBoxLayout, QWidget
 
 import system
-from parts import Page, Row, Tile, button, grid, table
+from parts import Page, Row, Tile, button, grid, rule, table
+from sudosoc_skin import PAL, head_font, muted
 
 
 class Updates(Page):
@@ -11,9 +14,21 @@ class Updates(Page):
     def build(self):
         self.box = c = self.card()
         self.state = c.add(Row("Packages"))
+        self.back = c.add(Row("A way back"))
         self.list = None
         self.go = button("Update everything", self.update_all, True)
-        c.row(self.go, button("Check again", self.shown))
+        c.row(self.go, button("Check again", self.shown), button("Update in a terminal", lambda: self.app.terminal("sudosoc update")))
+        self.news = self.card("Read this before updating", "Arch announces here when an update needs something from you.")
+        self.items = QWidget()
+        self.nv = QVBoxLayout(self.items)
+        self.nv.setContentsMargins(0, 0, 0, 0)
+        self.nv.setSpacing(12)
+        self.news.add(self.items)
+        self.read = QCheckBox("I have read it")
+        self.read.toggled.connect(self.ready)
+        self.news.add(self.read)
+        self.news.hide()
+        self.plan = {}
         c = self.card("SUDOSOC itself", "Fetches the latest version of the desktop, the settings and the boot screens, and installs it.")
         self.own = c.add(Row("Installed version"))
         c.row(button("Update SUDOSOC in a terminal", self.upgrade))
@@ -23,32 +38,69 @@ class Updates(Page):
                             Tile("user-trash", "Clear old downloads", "Keeps the last two versions", lambda: run(["paccache", "-rk2"], "Clearing old packages...", "Old packages are gone.", root=True)),
                             Tile("package-new", "Unneeded packages", "Shows them before removing", self.orphans)], 3))
 
+    def ready(self, *_):
+        p = self.plan
+        self.go.setEnabled(bool(p.get("packages")) and not p.get("locked") and p.get("free_gb", 0) >= 3 and (self.news.isHidden() or self.read.isChecked()))
+
     def shown(self):
         self.state.set("off", "Checking...")
+        self.back.set("off", "Checking...")
         self.own.set("ok", system.version())
+        self.plan = {}
+        self.ready()
+        system.probe(["sudosoc-update", "--json"], self.got, 90000)
 
-        def got(c, o):
-            rows = [x.split() for x in o.splitlines() if "->" in x]
-            if self.list:
-                self.list.deleteLater()
-                self.list = None
-            if c == -1:
-                self.state.set("off", "Counting them needs pacman-contrib. Updating works without it.")
-            elif rows:
-                self.state.set("warn", f"{len(rows)} can be updated.")
-                self.list = table([(r[0], f"{r[1]}  &rarr;  {r[3]}") for r in rows[:12] if len(r) > 3] + ([("and more", f"{len(rows) - 12} others")] if len(rows) > 12 else []))
-                self.box.v.insertWidget(1, self.list)
-            elif c in (0, 2):
-                self.state.set("ok", "Everything is up to date.")
-            else:
-                self.state.set("warn", "Could not reach the servers to check.")
-        system.probe(["checkupdates"], got, 60000)
+    def got(self, code, o):
+        try:
+            p = json.loads(o[o.index("{"):])
+        except ValueError:
+            self.state.set("warn", "Could not check.")
+            return
+        self.plan, rows = p, p["packages"]
+        if self.list:
+            self.list.deleteLater()
+            self.list = None
+        if rows is None:
+            self.state.set("warn", "Could not get the list. Is the network up?")
+        elif not rows:
+            self.state.set("ok", f"Everything is up to date. Last update: {p['last']}.")
+        elif p["locked"]:
+            self.state.set("warn", "Another package manager is running, or one was cut short.", "Look", lambda: self.app.go("Health"))
+        elif p["free_gb"] < 3:
+            self.state.set("bad", f"Only {p['free_gb']} GB are free. Running out of room half way breaks a system.")
+        else:
+            rows.sort(key=lambda r: not r["heavy"])
+            big = sum(r["heavy"] for r in rows)
+            self.state.set("warn", f"{len(rows)} waiting" + (f", {big} of them important" if big else "") + f". Last update: {p['last']}.")
+            self.list = table([(r["name"], f"{r['old']}  &rarr;  {r['new']}") for r in rows[:10]] + ([("and more", f"{len(rows) - 10} others")] if len(rows) > 10 else []))
+            self.box.v.insertWidget(2, self.list)
+        self.back.set(*(("ok", "A snapshot is taken first.") if p["snapshots"] else ("warn", "Snapshots are off, so a bad update cannot be undone.", "Turn on", lambda: self.app.go("Snapshots"))))
+        while self.nv.count():
+            self.nv.takeAt(0).widget().deleteLater()
+        items = p["news"] if rows else []
+        for n in items:
+            t = QLabel(f"{n['date']} - {n['title']}")
+            t.setFont(head_font(11.5))
+            t.setWordWrap(True)
+            if n["hand"]:
+                t.setText(t.text() + "   (may need you to do something first)")
+                t.setStyleSheet(f"color:{PAL['warning']};")
+            self.nv.addWidget(t)
+            x = muted(n["text"][:900] + ("..." if len(n["text"]) > 900 else ""))
+            x.setWordWrap(True)
+            self.nv.addWidget(x)
+            self.nv.addWidget(button("Read it on archlinux.org", lambda u=n["link"]: self.runner.run(["xdg-open", u], "Opening the browser...", "Opened in the browser.")))
+        if rows and not p["news_ok"]:
+            self.nv.addWidget(muted("The news could not be read. Look at archlinux.org/news before going on."))
+        self.news.setVisible(bool(rows) and (bool(items) or not p["news_ok"]))
+        self.read.setChecked(False)
+        self.ready()
 
     def update_all(self):
-        # Arch shows news and asks questions during an update; answering them
-        # blind is how systems break, so big ones are shown first.
-        if QMessageBox.question(self, "Update everything", "Download and install every waiting update now?\nKeep the computer on until it finishes.") == QMessageBox.StandardButton.Yes:
-            self.runner.run(["pacman", "-Syu", "--noconfirm"], "Updating. Keep the computer on...", "Updated. Restart if the kernel was in the list.", root=True)
+        n = len(self.plan.get("packages") or ())
+        if QMessageBox.question(self, "Update everything", f"Install {n} updates now?\nKeep the computer on until it finishes.") == QMessageBox.StandardButton.Yes:
+            self.app.details(True)
+            self.runner.run(["sudosoc-update", "--apply", "--news-read"], "Updating. Keep the computer on...", "Updated. Details says if anything is left to do.", root=True)
 
     def upgrade(self):
         self.app.terminal("sudosoc upgrade")
