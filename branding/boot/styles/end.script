@@ -1,0 +1,19 @@
+
+fun on_refresh() {
+    tick++;
+    if (going_down) {
+        # No progress is reported on the way down, so the ring simply
+        # empties over about four seconds.
+        progress = 1 - tick / 200;
+        if (progress < 0) progress = 0;
+    } else {
+        progress = progress + (target - progress) * 0.06;
+        # Something always moves, or a slow disk looks like a hang.
+        if (target < 0.95) target = target + 0.0004;
+    }
+    style_frame(progress, tick);
+}
+Plymouth.SetRefreshFunction(on_refresh);
+
+fun on_quit() { style_frame(!going_down, tick); style_done(); }
+Plymouth.SetQuitFunction(on_quit);

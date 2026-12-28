@@ -46,23 +46,25 @@ step_finalize() {
         _check "VMware guest tools" systemctl is-enabled vmtoolsd.service
     fi
 
-    if ! skipped branding; then
-        [[ "${DESKTOP:-none}" == "kde" ]] && _check "login screen theme" \
-            test -f /usr/share/sddm/themes/sudosoc/Main.qml
-        _check "boot splash" test -f /usr/share/plymouth/themes/sudosoc/sudosoc.plymouth
-    fi
-
     if ! skipped settings; then
         _check "sudosoc-settings"  test -x /usr/local/bin/sudosoc-settings
         _check "sudosoc-theme"     test -x /usr/local/bin/sudosoc-theme
         _check "themes installed"  bash -c \
             'ls /usr/share/sudosoc/themes/*.json >/dev/null 2>&1'
-        _check "splash styles"     bash -c \
-            'ls /usr/share/sudosoc/splash/styles/*.script >/dev/null 2>&1'
+        if pkg_installed plasma-workspace; then
+            _check "panels and popups" test -f /usr/share/plasma/desktoptheme/sudosoc/widgets/panel-background.svg
+            _check "window frames"     test -f /usr/share/aurorae/themes/SUDOSOC/decoration.svg
+            _check "menus and buttons" test -f /usr/share/Kvantum/SUDOSOC/SUDOSOC.svg
+            _check "icons"             test -f /usr/share/icons/SUDOSOC/index.theme
+            _check "lock and power screens" test -f /usr/share/plasma/shells/com.sudosoc.desktop/contents/lockscreen/LockScreen.qml
+        fi
+        have_cmd sddm && _check "login screen" test -f /etc/sddm.conf.d/10-sudosoc.conf
+        have_cmd plymouth-set-default-theme && _check "boot splash" test -f /usr/share/plymouth/themes/sudosoc/sudosoc.script
+        [[ -d /boot/grub ]] && _check "boot menu" sudo test -f /boot/grub/themes/sudosoc/theme.txt
     fi
 
     if ! skipped cursors; then
-        _check "cursor theme" test -f /usr/share/icons/SUDOSOC/cursors/left_ptr
+        _check "cursor theme" test -f /usr/share/icons/SUDOSOC-Blade/cursors/left_ptr
     fi
 
     [[ "${DESKTOP:-none}" != "none" ]] && _check "display manager" \

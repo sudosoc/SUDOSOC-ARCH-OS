@@ -16,27 +16,22 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QProcess, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter
+from PyQt6.QtCore import QRectF, QSize, Qt, QProcess, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (
-    QApplication, QComboBox, QFrame, QHBoxLayout, QLabel, QListWidget,
+    QAbstractItemView, QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget,
     QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
-    QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
+    QSizePolicy, QStackedWidget, QStyledItemDelegate, QStyle, QToolButton, QVBoxLayout, QWidget,
 )
 
-APP = "SUDOSOC Settings"
-STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "sudosoc"
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "sudosoc"
-THEME_DIRS = [Path("/usr/share/sudosoc/themes"),
-              Path.home() / ".local/share/sudosoc/themes"]
-SPLASH_DIR = Path("/usr/share/sudosoc/splash/styles")
-ASKPASS = "/usr/lib/sudosoc/sudosoc-askpass"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sudosoc_skin as skin  # noqa: E402
+from sudosoc_skin import Card, Header, PAL, head_font, muted, plate_path  # noqa: E402
 
-# Fallback palette for the window itself before a theme is read.
-PAL = {"bg": "#0A0A0A", "surface": "#141414", "surface2": "#1C1C1C",
-       "border": "#2A2A2A", "text": "#E8E6E3", "muted": "#8A8A8A",
-       "accent": "#C21F2E", "success": "#6A9955", "warning": "#BF922A",
-       "error": "#C21F2E"}
+APP = "SUDOSOC Settings"
+BOOT_STYLES = Path("/usr/lib/sudosoc/boot/styles")
+WALLS = Path("/usr/share/wallpapers")
+ASKPASS = "/usr/lib/sudosoc/sudosoc-askpass"
 
 
 # --------------------------------------------------------------- helpers
@@ -54,91 +49,82 @@ def have(cmd):
     return shutil.which(cmd) is not None
 
 
-def load_themes():
-    found = {}
-    for d in THEME_DIRS:
-        if not d.is_dir():
-            continue
-        for f in sorted(d.glob("*.json")):
-            try:
-                t = json.loads(f.read_text())
-            except (json.JSONDecodeError, OSError):
-                continue
-            if "id" in t and "colors" in t:
-                found[t["id"]] = t
-    return found
-
-
-def current_theme():
-    f = STATE / "theme"
-    return f.read_text().strip() if f.exists() else ""
-
-
-def read_pal():
-    """Dress the window in whatever theme is selected."""
-    themes = load_themes()
-    t = themes.get(current_theme())
-    if t:
-        PAL.update({k: v for k, v in t["colors"].items() if k in PAL})
-    return PAL
-
-
 # ------------------------------------------------------------ small bits
 
-class Card(QFrame):
-    def __init__(self, title="", subtitle=""):
+class TileArt(QStyledItemDelegate):
+    """Pictures in a grid: a cut plate, a name, and the red edge on the
+    one that is in use."""
+
+    def __init__(self, size, draw):
         super().__init__()
-        self.setObjectName("card")
-        self.v = QVBoxLayout(self)
-        self.v.setContentsMargins(18, 16, 18, 16)
-        self.v.setSpacing(10)
-        if title:
-            t = QLabel(title)
-            t.setObjectName("cardTitle")
-            self.v.addWidget(t)
-        if subtitle:
-            s = QLabel(subtitle)
-            s.setObjectName("muted")
-            s.setWordWrap(True)
-            self.v.addWidget(s)
+        self.size, self.draw = size, draw
 
-    def add(self, w):
-        self.v.addWidget(w)
-        return w
+    def sizeHint(self, *_):
+        return QSize(self.size.width() + 14, self.size.height() + 44)
 
-    def row(self, *widgets):
-        h = QHBoxLayout()
-        h.setSpacing(8)
-        for w in widgets:
-            h.addWidget(w)
-        h.addStretch(1)
-        self.v.addLayout(h)
-        return h
+    def paint(self, p, o, ix):
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.size.width(), self.size.height()
+        p.translate(o.rect.x() + 6, o.rect.y() + 6)
+        poly = plate_path(w, h, 12)
+        clip = QPainterPath()
+        clip.addPolygon(poly)
+        p.save()
+        p.setClipPath(clip)
+        self.draw(p, w, h, ix.data(Qt.ItemDataRole.UserRole))
+        p.restore()
+        on = bool(o.state & QStyle.StateFlag.State_Selected)
+        hot = bool(o.state & QStyle.StateFlag.State_MouseOver)
+        p.setPen(QPen(QColor(PAL["line"] if on else PAL["muted"] if hot else PAL["border"]), 2.4 if on else 1.2))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPolygon(poly)
+        p.setPen(QColor(PAL["text"] if on or hot else PAL["muted"]))
+        p.setFont(head_font(10.5))
+        p.drawText(QRectF(2, h + 6, w, 24), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, ix.data())
+        p.restore()
 
 
-class Swatches(QWidget):
-    """A theme's palette as a strip, so a name is not the only thing to
-    choose from."""
+class Tiles(QListWidget):
+    """A list that lays its tiles out in as many columns as fit, and is
+    exactly as tall as that needs - the page scrolls, not the grid."""
 
-    def __init__(self, colors, h=26):
+    def __init__(self, size, draw):
         super().__init__()
-        self.colors = colors
-        self.setFixedHeight(h)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding,
-                           QSizePolicy.Policy.Fixed)
+        self.setViewMode(QListWidget.ViewMode.IconMode)
+        self.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.setMovement(QListWidget.Movement.Static)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setMouseTracking(True)
+        self.setStyleSheet("QListWidget{background:transparent;}")
+        self.art = TileArt(size, draw)
+        self.setItemDelegate(self.art)
 
-    def paintEvent(self, _):
-        keys = ["bg", "surface", "border", "muted", "text", "accent",
-                "accent2", "success", "warning", "error"]
-        keys = [k for k in keys if k in self.colors]
-        if not keys:
-            return
-        p = QPainter(self)
-        w = self.width() / len(keys)
-        for i, k in enumerate(keys):
-            p.fillRect(int(i * w), 0, int(w) + 1, self.height(),
-                       QColor(self.colors[k]))
-        p.end()
+    def put(self, key, label, on=False):
+        it = QListWidgetItem(label)
+        it.setData(Qt.ItemDataRole.UserRole, key)
+        self.addItem(it)
+        if on:
+            self.setCurrentItem(it)
+
+    def picked(self):
+        it = self.currentItem()
+        return it.data(Qt.ItemDataRole.UserRole) if it else None
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        s = self.art.sizeHint()
+        cols = max(1, (self.viewport().width() - 1) // s.width())
+        self.setFixedHeight(s.height() * -(-self.count() // cols) + 6)
+
+
+def table(rows):
+    """Label and value in two columns. Padding with spaces does not work
+    here: rich text folds a run of them into one."""
+    return "<table cellpadding='3'>" + "".join(
+        f"<tr><td style='color:{PAL['muted']}; padding-right:26px'>{k}</td><td>{v or '-'}</td></tr>" for k, v in rows) + "</table>" if rows else ""
 
 
 class Runner(QWidget):
@@ -199,95 +185,138 @@ class AppearancePage(QWidget):
         super().__init__()
         self.runner = runner
         v = QVBoxLayout(self)
-        v.setSpacing(14)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(16)
+        self.all, cur = skin.themes(), skin.current()
 
-        themes = load_themes()
-        cur = current_theme()
-
-        c = Card("Theme",
-                 "One palette drives the desktop, the terminal, the login "
-                 "screen and the boot splash together.")
-        self.list = QListWidget()
-        self.list.setObjectName("themeList")
-        self.list.setSpacing(2)
-        # Tall enough to compare several palettes at once: a list showing
-        # one and a half of nine makes choosing a theme a scrolling chore.
-        self.list.setMinimumHeight(360)
-        for tid in sorted(themes):
-            t = themes[tid]
-            item = QListWidgetItem()
-            item.setData(Qt.ItemDataRole.UserRole, tid)
-            w = QWidget()
-            # The row widget sits on top of the item, so without this it
-            # paints over the selection highlight and there is no way to
-            # see which theme is in use.
-            w.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-            w.setStyleSheet("background: transparent;")
-            row = QVBoxLayout(w)
-            row.setContentsMargins(10, 8, 10, 8)
-            row.setSpacing(4)
-            head = QLabel(
-                f"<b>{t['name']}</b>  <span style='color:{PAL['muted']}'>"
-                f"{'dark' if t.get('dark', True) else 'light'}</span>")
-            row.addWidget(head)
-            d = QLabel(t.get("description", ""))
-            d.setObjectName("muted")
-            d.setWordWrap(True)
-            row.addWidget(d)
-            row.addWidget(Swatches(t["colors"]))
-            item.setSizeHint(w.sizeHint())
-            self.list.addItem(item)
-            self.list.setItemWidget(item, w)
-            if tid == cur:
-                self.list.setCurrentItem(item)
-        c.add(self.list)
-
-        apply_btn = QPushButton("Apply to this session")
-        apply_btn.setObjectName("primary")
-        apply_btn.clicked.connect(self.apply_theme)
-        sys_btn = QPushButton("Also apply to login and boot screens")
-        sys_btn.clicked.connect(self.apply_system)
-        c.row(apply_btn, sys_btn)
+        c = Card("Theme", "Changes everything at once: windows, menus, icons, terminal, login and boot.")
+        self.list = c.add(Tiles(QSize(196, 112), self.paint_theme))
+        for tid, t in sorted(self.all.items(), key=lambda x: (x[0] != "sudosoc", x[0])):
+            self.list.put(tid, t["name"], tid == cur)
+        a = QPushButton("Apply theme")
+        a.setDefault(True)
+        a.clicked.connect(self.apply_theme)
+        b = QPushButton("Back to plain Plasma")
+        b.clicked.connect(self.off)
+        c.row(a, b)
         v.addWidget(c)
 
-        s = Card("Boot splash",
-                 "Changing this rebuilds the initramfs, which takes a minute.")
+        self.thumbs = {}
+        c = Card("Wallpaper")
+        self.walls = c.add(Tiles(QSize(196, 112), self.paint_wall))
+        for d in sorted(WALLS.glob("SUDOSOC-*")) if WALLS.is_dir() else ():
+            key = d.name.removeprefix("SUDOSOC-")
+            self.walls.put(key, key.replace("-", " ").capitalize())
+        self.walls.itemClicked.connect(lambda _: self.runner.run(["sudosoc-theme", "wallpaper", self.walls.picked()]))
+        v.addWidget(c)
+
+        c = Card("Boot splash", "What you see before the login screen. Setting it rebuilds the initramfs, which takes a minute.")
         self.splash = QComboBox()
-        styles = sorted(p.stem for p in SPLASH_DIR.glob("*.script")) \
-            if SPLASH_DIR.is_dir() else []
-        self.splash.addItems(styles or ["(none installed)"])
-        picked = Path("/usr/share/sudosoc/splash-style")
-        if picked.exists():
-            i = self.splash.findText(picked.read_text().strip())
-            if i >= 0:
-                self.splash.setCurrentIndex(i)
-        s.add(self.splash)
+        self.splash.setMinimumWidth(320)
+        words = {"eclipse": "Eclipse - a ring closes around the mark", "slash": "Slash - the red stroke is drawn as it loads",
+                 "console": "Console - a thin line and a cursor"}
+        for f in sorted(BOOT_STYLES.glob("*.script")) if BOOT_STYLES.is_dir() else ():
+            if f.stem not in ("common", "end"):
+                self.splash.addItem(words.get(f.stem, f.stem), f.stem)
+        now = Path("/usr/share/sudosoc/splash-style")
+        self.splash.setCurrentIndex(max(0, self.splash.findData(now.read_text().strip() if now.exists() else "eclipse")))
         b = QPushButton("Set boot splash")
-        b.clicked.connect(self.apply_splash)
-        b.setEnabled(bool(styles))
-        s.row(b)
-        v.addWidget(s)
+        b.setEnabled(self.splash.count() > 0)
+        b.clicked.connect(lambda: self.runner.run(["build-splash", self.splash.currentData()], privileged=True))
+        c.row(self.splash, b)
+        v.addWidget(c)
         v.addStretch(1)
 
-    def picked_theme(self):
-        it = self.list.currentItem()
-        return it.data(Qt.ItemDataRole.UserRole) if it else None
+    def paint_theme(self, p, w, h, tid):
+        """A small desktop in the theme's own colours."""
+        c = {k: QColor(x) for k, x in self.all[tid]["colors"].items()}
+        p.fillRect(0, 0, w, h, c["bg"])
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(c["accent"])
+        p.drawEllipse(QRectF(w * .56, h * .16, h * .74, h * .74))
+        p.fillRect(QRectF(0, h * .74, w, h), c["deep"])
+        p.fillRect(QRectF(0, 0, w, 9), c["surface"])
+        p.fillRect(QRectF(16, 24, w * .52, h * .52), c["surface"])
+        p.fillRect(QRectF(16, 24, w * .52, 11), c["surface2"])
+        p.fillRect(QRectF(16 + w * .52 - 13, 27, 8, 5), c["line"])
+        p.fillRect(QRectF(22, 42, w * .30, 8), c["deep"])
+        p.fillRect(QRectF(22, 42, 2, 8), c["line"])
+        for i, k in enumerate(("text", "muted", "border")):
+            p.fillRect(QRectF(28, 55 + i * 9, w * (.34 - i * .07), 3), c[k])
+        p.fillRect(QRectF(w * .30, h - 17, w * .40, 12), c["surface"])
+        for i, k in enumerate(("accent", "deep", "line", "border", "muted")):
+            p.fillRect(QRectF(w * .33 + i * 14, h - 14, 8, 7), c[k])
+
+    def paint_wall(self, p, w, h, key):
+        if key not in self.thumbs:
+            f = next(iter(sorted((WALLS / f"SUDOSOC-{key}/contents").glob("screenshot.*"))), None)
+            self.thumbs[key] = QPixmap(str(f)).scaled(w, h, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                                                      Qt.TransformationMode.SmoothTransformation) if f else QPixmap()
+        p.drawPixmap(0, 0, self.thumbs[key])
 
     def apply_theme(self):
-        t = self.picked_theme()
-        if t:
-            self.runner.run(["sudosoc-theme", "apply", t])
-
-    def apply_system(self):
-        t = self.picked_theme()
-        if t:
-            self.runner.run(["sudosoc-theme", "system", t], privileged=True)
-
-    def apply_splash(self):
-        style = self.splash.currentText()
-        if style.startswith("("):
+        t = self.list.picked()
+        if not t:
             return
-        self.runner.run(["build-splash", style], privileged=True)
+        # The shared files first, then this session, which reads them.
+        def then(code):
+            self.runner.finished.disconnect(then)
+            if code == 0:
+                self.runner.run(["sudosoc-theme", "apply", t])
+        self.runner.finished.connect(then)
+        self.runner.run(["sudosoc-theme", "system", t], privileged=True)
+
+    def off(self):
+        if QMessageBox.question(self, "Back to plain Plasma", "Put back Plasma's own look and your previous panels?\n"
+                                "Login and boot screens stay as they are.") == QMessageBox.StandardButton.Yes:
+            self.runner.run(["sudosoc-theme", "off"])
+
+
+class DevicePage(QWidget):
+    """The rest of the system. Plasma already has a panel for each of
+    these, so this is a way in to them, not a second copy."""
+    MODULES = [("Display", "kcm_kscreen", "video-display"), ("Sound", "kcm_pulseaudio", "audio-volume-high"),
+               ("Network", "kcm_networkmanagement", "network-wireless-100"), ("Bluetooth", "kcm_bluetooth", "network-bluetooth"),
+               ("Power", "kcm_powerdevilprofilesconfig", "battery-100"), ("Keyboard", "kcm_keyboard", "input-keyboard"),
+               ("Mouse", "kcm_mouse", "input-mouse"), ("Touchpad", "kcm_touchpad", "input-touchpad"),
+               ("Shortcuts", "kcm_keys", "configure-shortcuts"), ("Notifications", "kcm_notifications", "notifications"),
+               ("Screen locking", "kcm_screenlocker", "system-lock-screen"), ("Language", "kcm_regionandlang", "preferences-desktop-locale"),
+               ("Date and time", "kcm_clock", "clock"), ("Users", "kcm_users", "system-users"),
+               ("Default apps", "kcm_componentchooser", "preferences-desktop-default-applications"), ("Startup", "kcm_autostart", "media-playback-start"),
+               ("Printers", "kcm_printer_manager", "printer"), ("Window effects", "kcm_kwin_effects", "preferences-desktop-effects"),
+               ("Fonts", "kcm_fonts", "preferences-desktop-font"), ("System sounds", "kcm_soundtheme", "preferences-desktop-notification-bell")]
+
+    def __init__(self, runner):
+        super().__init__()
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        c = Card("Devices and behaviour", "Each opens its own panel.")
+        g = QGridLayout()
+        g.setSpacing(8)
+        for i, (name, kcm, icon) in enumerate(self.MODULES):
+            b = QToolButton()
+            b.setText(name)
+            b.setIcon(QIcon.fromTheme(icon))
+            b.setIconSize(QSize(28, 28))
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            b.setFixedHeight(84)
+            b.clicked.connect(lambda _, k=kcm: self.open(k))
+            g.addWidget(b, i // 5, i % 5)
+        c.v.addLayout(g)
+        full = QPushButton("All system settings")
+        full.clicked.connect(lambda: self.open(None))
+        c.row(full)
+        v.addWidget(c)
+        v.addStretch(1)
+        self.runner = runner
+
+    def open(self, kcm):
+        for prog in ("systemsettings", "kcmshell6"):
+            if have(prog):
+                QProcess.startDetached(prog, [kcm] if kcm else [])
+                return
+        self.runner.log.appendPlainText("System Settings is not installed.")
 
 
 class SecurityPage(QWidget):
@@ -301,19 +330,19 @@ class SecurityPage(QWidget):
                  "locked is the daily driver. lab opens inbound traffic from "
                  "private networks and stops profiles blocking your tools.")
         self.state = QLabel("...")
-        self.state.setObjectName("big")
+        self.state.setFont(head_font(20))
         c.add(self.state)
         lab = QPushButton("Switch to lab")
         lab.clicked.connect(lambda: self.set_mode("lab"))
         lock = QPushButton("Switch to locked")
-        lock.setObjectName("primary")
+        lock.setDefault(True)
         lock.clicked.connect(lambda: self.set_mode("locked"))
         c.row(lock, lab)
         v.addWidget(c)
 
         d = Card("What is running now")
         self.detail = QLabel("...")
-        self.detail.setObjectName("mono")
+        self.detail.setStyleSheet(f"font-family:'{skin.MONO}';")
         self.detail.setTextFormat(Qt.TextFormat.RichText)
         d.add(self.detail)
         r = QPushButton("Refresh")
@@ -362,9 +391,7 @@ class SecurityPage(QWidget):
         colour = PAL["success"] if mode == "locked" else PAL["warning"]
         self.state.setText(
             f"<span style='color:{colour}'><b>{mode}</b></span>")
-        self.detail.setText("<br>".join(
-            f"<span style='color:{PAL['muted']}'>{k:<12}</span> {val}"
-            for k, val in rows) or "(nothing to report)")
+        self.detail.setText(table(rows) or "Nothing to report.")
 
 
 class LayersPage(QWidget):
@@ -437,7 +464,7 @@ class SystemPage(QWidget):
         chk = QPushButton("Check")
         chk.clicked.connect(self.check_updates)
         upd = QPushButton("Update everything")
-        upd.setObjectName("primary")
+        upd.setDefault(True)
         upd.clicked.connect(self.do_update)
         u.row(chk, upd)
         v.addWidget(u)
@@ -457,7 +484,7 @@ class SystemPage(QWidget):
 
         i = Card("This system")
         self.info = QLabel("...")
-        self.info.setObjectName("mono")
+        self.info.setStyleSheet(f"font-family:'{skin.MONO}';")
         self.info.setTextFormat(Qt.TextFormat.RichText)
         i.add(self.info)
         v.addWidget(i)
@@ -507,131 +534,73 @@ class SystemPage(QWidget):
             ("kernel", run_out(["uname", "-r"])),
             ("desktop", os.environ.get("XDG_CURRENT_DESKTOP", "-")),
             ("session", os.environ.get("XDG_SESSION_TYPE", "-")),
-            ("theme", current_theme() or "-"),
+            ("theme", skin.current() or "-"),
             ("packages", run_out(["bash", "-c", "pacman -Qq | wc -l"])),
         ]
-        self.info.setText("<br>".join(
-            f"<span style='color:{PAL['muted']}'>{k:<10}</span> {v or '-'}"
-            for k, v in rows))
+        self.info.setText(table(rows))
 
 
 # ------------------------------------------------------------------ shell
 
 class Settings(QWidget):
+    PAGES = (("Appearance", "preferences-desktop-theme", AppearancePage), ("Security", "security-high", SecurityPage),
+             ("Windows and Android", "applications-all", LayersPage), ("Devices", "computer", DevicePage), ("System", "configure", SystemPage))
+
     def __init__(self):
         super().__init__()
-        read_pal()
         self.setWindowTitle(APP)
-        self.resize(1000, 720)
-
+        self.setWindowIcon(QIcon.fromTheme("sudosoc-settings"))
+        self.resize(1080, 780)
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-
-        head = QWidget()
-        head.setObjectName("header")
-        h = QHBoxLayout(head)
-        h.setContentsMargins(20, 14, 20, 14)
-        title = QLabel("SUDOSOC")
-        title.setObjectName("brand")
-        sub = QLabel("Settings")
-        sub.setObjectName("muted")
-        h.addWidget(title)
-        h.addWidget(sub)
-        h.addStretch(1)
+        head = Header("Settings", "Look, security, layers and upkeep")
+        head.h.addStretch(1)
         root.addWidget(head)
 
-        body = QHBoxLayout()
-        body.setContentsMargins(0, 0, 0, 0)
-        body.setSpacing(0)
-
-        self.nav = QListWidget()
-        self.nav.setObjectName("nav")
-        self.nav.setFixedWidth(190)
-        self.stack = QStackedWidget()
-
         self.log = QPlainTextEdit()
-        self.log.setObjectName("log")
         self.log.setReadOnly(True)
-        self.log.setFixedHeight(112)
-        self.log.setPlainText("SUDOSOC Settings ready.")
+        self.log.setFixedHeight(96)
+        self.log.setFrameShape(QFrame.Shape.NoFrame)
+        self.log.setStyleSheet(skin.LOG_STYLE)
+        self.log.setPlaceholderText("What each button runs is shown here.")
         self.runner = Runner(self.log)
 
-        for name, page in (("Appearance", AppearancePage(self.runner)),
-                           ("Security",   SecurityPage(self.runner)),
-                           ("Layers",     LayersPage(self.runner)),
-                           ("System",     SystemPage(self.runner))):
-            self.nav.addItem(QListWidgetItem(name))
+        self.nav = QListWidget()
+        self.nav.setFixedWidth(216)
+        self.nav.setFrameShape(QFrame.Shape.NoFrame)
+        self.nav.setIconSize(QSize(20, 20))
+        self.nav.setSpacing(1)
+        self.nav.setFont(head_font(11))
+        self.stack = QStackedWidget()
+        for name, icon, page in self.PAGES:
+            it = QListWidgetItem(QIcon.fromTheme(icon), name)
+            it.setSizeHint(QSize(0, 42))
+            self.nav.addItem(it)
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
             scroll.setFrameShape(QFrame.Shape.NoFrame)
             holder = QWidget()
             hv = QVBoxLayout(holder)
-            hv.setContentsMargins(20, 18, 20, 18)
-            hv.addWidget(page)
+            hv.setContentsMargins(22, 20, 22, 20)
+            hv.addWidget(page(self.runner))
             scroll.setWidget(holder)
             self.stack.addWidget(scroll)
-
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.nav.setCurrentRow(0)
-
+        body = QHBoxLayout()
+        body.setSpacing(0)
         body.addWidget(self.nav)
         body.addWidget(self.stack, 1)
         root.addLayout(body, 1)
         root.addWidget(self.log)
 
-        self.setStyleSheet(self.qss())
-
-    def qss(self):
-        p = PAL
-        return f"""
-        QWidget {{ background: {p['bg']}; color: {p['text']};
-                   font-size: 13px; }}
-        /* Labels inherit the QWidget background otherwise, which paints a
-           lighter band across every card they sit on. */
-        QLabel {{ background: transparent; }}
-        #header {{ background: {p['surface']};
-                   border-bottom: 1px solid {p['border']}; }}
-        #brand  {{ font-size: 18px; font-weight: 700;
-                   letter-spacing: 3px; color: {p['accent']}; }}
-        #muted  {{ color: {p['muted']}; }}
-        #big    {{ font-size: 22px; }}
-        #mono   {{ font-family: monospace; }}
-        #nav    {{ background: {p['surface']}; border: none;
-                   border-right: 1px solid {p['border']}; outline: none; }}
-        #nav::item {{ padding: 12px 18px; }}
-        #nav::item:selected {{ background: {p['bg']};
-                               border-left: 3px solid {p['accent']};
-                               color: {p['text']}; }}
-        #card   {{ background: {p['surface']};
-                   border: 1px solid {p['border']}; border-radius: 10px; }}
-        #cardTitle {{ font-size: 15px; font-weight: 600; }}
-        #themeList {{ background: {p['bg']};
-                      border: 1px solid {p['border']}; border-radius: 8px;
-                      outline: none; }}
-        #themeList::item {{ border-bottom: 1px solid {p['border']}; }}
-        #themeList::item:selected {{ background: {p['surface2']};
-                                     border-left: 4px solid {p['accent']}; }}
-        #themeList::item:hover {{ background: {p['surface']}; }}
-        #log    {{ background: {p['bg']}; color: {p['muted']};
-                   border: none; border-top: 1px solid {p['border']};
-                   font-family: monospace; font-size: 12px; padding: 8px; }}
-        QPushButton {{ background: {p['surface2']}; color: {p['text']};
-                       border: 1px solid {p['border']}; border-radius: 6px;
-                       padding: 8px 16px; }}
-        QPushButton:hover    {{ border-color: {p['accent']}; }}
-        QPushButton:disabled {{ color: {p['muted']}; }}
-        QPushButton#primary  {{ background: {p['accent']}; color: #FFFFFF;
-                                border: none; font-weight: 600; }}
-        QComboBox {{ background: {p['bg']}; border: 1px solid {p['border']};
-                     border-radius: 6px; padding: 7px 10px; }}
-        QScrollArea {{ border: none; }}
-        """
-
 
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP)
+    app.setDesktopFileName("sudosoc-settings")
+    skin.dress(app)
     w = Settings()
     w.show()
     return app.exec()

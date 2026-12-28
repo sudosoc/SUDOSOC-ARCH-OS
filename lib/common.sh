@@ -352,3 +352,41 @@ _cmdline_sdboot_add() {
         return 1
     fi
 }
+
+# ---------------------------------------------------------------------------
+# The identity: the drawing code, the palettes and what our own windows share.
+# Two stages need it - Arsenal and the settings stage - and either can be run
+# alone, so it is installed by whichever comes first.
+# ---------------------------------------------------------------------------
+install_identity_code() {
+    [[ "${_IDENTITY_DONE:-0}" == "1" ]] && return 0
+    local b="$SUDOSOC_ROOT/branding" f
+    run sudo install -d -m 755 /usr/lib/sudosoc/identity/icons /usr/lib/sudosoc/boot/styles \
+        /usr/share/sudosoc/themes /usr/share/sudosoc/wallpapers
+    run_sh "sudo install -m 644 '$b'/identity/*.py /usr/lib/sudosoc/identity/"
+    run sudo install -m 644 "$b"/identity/icons/*.json /usr/lib/sudosoc/identity/icons/
+    run sudo install -m 644 "$b"/boot/make-boot.py /usr/lib/sudosoc/boot/
+    run sudo install -m 644 "$b"/boot/styles/*.script /usr/lib/sudosoc/boot/styles/
+    run sudo install -m 644 "$SUDOSOC_ROOT/settings/sudosoc_skin.py" /usr/lib/sudosoc/
+    run sudo cp -rT "$b/shell" /usr/share/sudosoc/shell
+    # Palettes that no longer ship must not linger in the list.
+    run_sh "sudo find /usr/share/sudosoc/themes -maxdepth 1 -name '*.json' -delete"
+    run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/themes/*.json /usr/share/sudosoc/themes/"
+    run_sh "sudo install -m 644 '$b'/wallpapers/*.jpg /usr/share/sudosoc/wallpapers/"
+
+    run sudo install -d -m 755 /usr/share/fonts/sudosoc
+    run_sh "sudo install -m 644 '$b'/fonts/* /usr/share/fonts/sudosoc/"
+    run sudo fc-cache -f || true
+
+    # The mark, for anything that asks for an icon called "sudosoc".
+    run sudo install -d -m 755 /usr/share/icons/hicolor/scalable/apps
+    if [[ "${DRY_RUN:-0}" != "1" ]]; then
+        python3 - "$b/identity" <<'PY' | sudo tee /usr/share/icons/hicolor/scalable/apps/sudosoc.svg /usr/share/sudosoc/logo.svg >/dev/null
+import sys
+sys.path.insert(0, sys.argv[1])
+from core import load, mark_svg
+print(mark_svg(load()["colors"], 256), end="")
+PY
+    fi
+    _IDENTITY_DONE=1
+}

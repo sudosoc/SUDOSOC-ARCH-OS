@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+#
+# build-grub [theme-id] [WxH]
+#
+# Draws the GRUB menu and turns it on. The menu is generated beside the
+# old one and only replaces it if grub-mkconfig succeeds; whatever goes
+# wrong, the configuration that booted this machine is put back.
+set -uo pipefail
+LIB="${SUDOSOC_LIB:-/usr/lib/sudosoc}"; SHARE="${SUDOSOC_SHARE:-/usr/share/sudosoc}"
+CONF="${GRUB_DEFAULTS:-/etc/default/grub}"; BOOT="${GRUB_DIR:-/boot/grub}"; DEST="$BOOT/themes/sudosoc"
+[[ "${1:-}" == "-h" || "${1:-}" == "--help" ]] && { sed -n '3,9p' "$0" | sed 's/^# \?//'; exit 0; }
+theme="${1:-$(cat "$SHARE/theme" 2>/dev/null || echo sudosoc)}"; size="${2:-1920x1080}"
+[[ $EUID -eq 0 ]] || exec sudo -E "$0" "$@"
+[[ -f "$CONF" && -d "$BOOT" ]] || { echo "GRUB is not this machine's boot loader - nothing to do."; exit 0; }
+[[ -f "$SHARE/themes/$theme.json" ]] || { echo "No such theme: $theme" >&2; exit 2; }
+command -v grub-mkfont >/dev/null || { echo "grub-mkfont is missing" >&2; exit 1; }
+
+wall="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("wallpaper","blood-moon"))' "$SHARE/themes/$theme.json")"
+tmp="$(mktemp -d)"; trap 'rm -r -- "$tmp"' EXIT
+sizes="$(python3 "$LIB/boot/make-boot.py" "$SHARE/themes/$theme.json" grub "$tmp/t" "$SHARE/wallpapers/$wall.jpg" "$size")" || exit 1
+head="$(fc-match -f '%{file}' 'Chakra Petch:medium')"; mono="$(fc-match -f '%{file}' 'JetBrains Mono:regular')"
+heads="${sizes#head=}"; heads="${heads%% *}"
+for s in ${heads//,/ }; do grub-mkfont -n "SUDOSOC Head" -s "$s" -o "$tmp/t/head$s.pf2" "$head" 2>/dev/null || exit 1; done
+grub-mkfont -n "SUDOSOC Mono" -s "${sizes##*mono=}" -o "$tmp/t/mono.pf2" "$mono" 2>/dev/null || exit 1
+
+[[ -e "$CONF.sudosoc-backup" ]] || cp -- "$CONF" "$CONF.sudosoc-backup"
+cp -- "$CONF" "$tmp/conf"
+install -d -m 755 "$DEST"; install -m 644 "$tmp"/t/* "$DEST/"
+
+put() {  # put KEY VALUE - replace the line, commented or not, or add it
+    if grep -qE "^#?[[:space:]]*$1=" "$CONF"; then
+        sed -i -E "0,/^#?[[:space:]]*$1=.*/s||$1=$2|" "$CONF"
+    else
+        printf '%s=%s\n' "$1" "$2" >>"$CONF"
+    fi
+}
+put GRUB_THEME "\"$DEST/theme.txt\""
+put GRUB_GFXMODE "$size,auto"
+put GRUB_GFXPAYLOAD_LINUX keep
+put GRUB_TIMEOUT_STYLE menu
+put GRUB_DISTRIBUTOR '"SUDOSOC ARCH OS"'
+sed -i -E 's/^GRUB_TERMINAL_OUTPUT=("?)console\1/#&/' "$CONF"     # a text console cannot show a theme
+
+if grub-mkconfig -o "$tmp/grub.cfg" >"$tmp/log" 2>&1 && grep -q menuentry "$tmp/grub.cfg"; then
+    install -m 600 "$tmp/grub.cfg" "$BOOT/grub.cfg"
+    echo "Boot menu set."
+else
+    cp -- "$tmp/conf" "$CONF"
+    tail -n 5 "$tmp/log" >&2
+    echo "grub-mkconfig failed. Your previous boot menu is untouched." >&2
+    exit 1
+fi

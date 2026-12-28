@@ -1,0 +1,17 @@
+# Console - a thin rail and a blinking block. The quiet one.
+mark = put("mark.png", cx, cy - 8 * u, 4);
+rail = put("rail.png", cx, cy + 340 * u, 3);
+bar_image = Image("bar.png");
+bar = Sprite();
+bar.SetPosition(cx - bar_image.GetWidth() / 2, cy + 340 * u - bar_image.GetHeight() / 2, 4);
+cursor = put("cursor.png", cx, cy + 250 * u, 5);
+cursor.sprite.SetX(cx + word.image.GetWidth() / 2 + 14 * u);
+shown = -1;
+fun style_frame(p, t) {
+    w = Math.Int(bar_image.GetWidth() * p);
+    if (w < 1) w = 1;
+    if (w != shown) { bar.SetImage(bar_image.Scale(w, bar_image.GetHeight())); shown = w; }
+    if (Math.Int(t / 25) % 2) cursor.sprite.SetOpacity(0);
+    else                      cursor.sprite.SetOpacity(1);
+}
+fun style_done() { }

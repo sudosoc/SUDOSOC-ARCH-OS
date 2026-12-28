@@ -16,52 +16,46 @@ except ImportError:
     sys.stderr.write("PyQt6 is required for the graphical password prompt.\n")
     sys.exit(1)
 
-STYLE = """
-QDialog { background: #0A0A0A; }
-QLabel  { color: #E8E6E3; font-size: 13px; }
-QLineEdit {
-    background: #141414; color: #E8E6E3;
-    border: 1px solid #242424; border-radius: 6px;
-    padding: 8px; font-size: 13px;
-}
-QLineEdit:focus { border: 1px solid #2A5894; }
-QPushButton {
-    background: #1A1A1A; color: #E8E6E3;
-    border: 1px solid #242424; border-radius: 6px;
-    padding: 6px 18px;
-}
-QPushButton:hover   { border: 1px solid #2A5894; }
-QPushButton:default { background: #2A5894; border: 1px solid #2A5894; }
-"""
+from pathlib import Path  # noqa: E402
+
+for _d in (Path("/usr/lib/sudosoc"), Path(__file__).resolve().parent.parent / "settings"):
+    if (_d / "sudosoc_skin.py").exists():
+        sys.path.insert(0, str(_d))
+        break
+import sudosoc_skin as skin  # noqa: E402
 
 
 def main() -> int:
     app = QApplication(sys.argv)
-    app.setStyleSheet(STYLE)
+    skin.dress(app)
 
-    prompt = sys.argv[1] if len(sys.argv) > 1 else "كلمة سر المستخدم:"
+    prompt = sys.argv[1] if len(sys.argv) > 1 else "Your password:"
 
     dlg = QDialog()
-    dlg.setWindowTitle("SUDOSOC Arsenal")
+    dlg.setWindowTitle("Administrator access")
     dlg.setMinimumWidth(380)
     dlg.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
 
     layout = QVBoxLayout(dlg)
-    layout.setContentsMargins(20, 20, 20, 16)
+    layout.setContentsMargins(0, 0, 0, 18)
     layout.setSpacing(12)
+    layout.addWidget(skin.Header("Administrator access", "This change affects the whole system"))
 
-    layout.addWidget(QLabel(prompt))
+    inner = QVBoxLayout()
+    inner.setContentsMargins(22, 6, 22, 0)
+    layout.addLayout(inner)
+    inner.addWidget(QLabel(prompt))
 
     field = QLineEdit()
     field.setEchoMode(QLineEdit.EchoMode.Password)
-    layout.addWidget(field)
+    inner.addWidget(field)
 
     buttons = QDialogButtonBox(
         QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
     )
     buttons.accepted.connect(dlg.accept)
     buttons.rejected.connect(dlg.reject)
-    layout.addWidget(buttons)
+    inner.addWidget(buttons)
 
     field.returnPressed.connect(dlg.accept)
     field.setFocus()

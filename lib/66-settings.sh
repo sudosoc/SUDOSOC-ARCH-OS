@@ -1,121 +1,108 @@
 #!/usr/bin/env bash
 #
-# The theme engine, the boot splashes, and SUDOSOC Settings.
+# The look, and SUDOSOC Settings.
 #
-# This runs after branding because it replaces what branding set up with
-# something the user can change afterwards: branding puts one look on the
-# machine, this puts a chooser in their hands.
+# Everything on screen is generated from one palette by the code in
+# branding/identity. This stage installs that code, runs it into
+# /usr/share, and then points this account at the result. Nothing is
+# selected until it is known to be on disk.
 
 step_settings() {
-    step "SUDOSOC Settings and themes"
+    step "The SUDOSOC desktop"
 
     _settings_deps
-    _settings_themes
-    _settings_splash
-    _settings_plasma
+    _settings_clear_old
+    install_identity_code
     _settings_tools
+    _settings_wallpapers
+    _settings_sounds
     _settings_app
-    _settings_first_theme
-    _settings_repair_decoration
+    _settings_arsenal
+    _settings_apply
 
     ok "Settings installed - open it from the menu or: sudosoc-settings"
 }
 
 _settings_deps() {
-    log "GUI dependencies..."
-    pac_install python-pyqt6 python-pyqt6-sip
-}
-
-_settings_themes() {
-    log "Theme palettes..."
-    run sudo install -d -m 755 /usr/share/sudosoc/themes
-    local f count=0
-    for f in "$SUDOSOC_ROOT"/themes/*.json; do
-        [[ -f "$f" ]] || continue
-        run sudo install -m 644 "$f" /usr/share/sudosoc/themes/
-        count=$((count + 1))
-    done
-    ok "$count themes available."
-}
-
-_settings_splash() {
-    log "Boot splash styles..."
-    run sudo install -d -m 755 /usr/share/sudosoc/splash/styles
-    local f
-    for f in "$SUDOSOC_ROOT"/branding/splash/styles/*.script; do
-        [[ -f "$f" ]] || continue
-        run sudo install -m 644 "$f" /usr/share/sudosoc/splash/styles/
-    done
-
-    # Assets are per theme, so the whole tree goes across rather than a
-    # flat copy - a splash drawn in another theme's accent is worse than
-    # no splash at all.
-    local d name
-    for d in "$SUDOSOC_ROOT"/branding/splash/assets/*/; do
-        [[ -d "$d" ]] || continue
-        name="$(basename "$d")"
-        run sudo install -d -m 755 "/usr/share/sudosoc/splash/assets/$name"
-        run_sh "sudo install -m 644 '$d'*.png '/usr/share/sudosoc/splash/assets/$name/'"
-    done
-}
-
-# The Plasma identity: style, window decoration, startup splash, icons and
-# wallpaper packages. A colour scheme on its own leaves Breeze's shapes,
-# Breeze's icons and Breeze's splash in place - which is most of what you
-# actually see.
-_settings_plasma() {
-    log "Plasma identity..."
-    run sudo install -d -m 755 /usr/lib/sudosoc
-    run sudo install -m 755 "$SUDOSOC_ROOT/branding/plasma/gen-plasma.py" \
-        /usr/lib/sudosoc/gen-plasma.py
-
-    # Wallpapers have to live where the generator expects them before the
-    # packages that point at them are built.
-    run sudo install -d -m 755 /usr/share/sudosoc/wallpapers
-    local wp
-    for wp in "$SUDOSOC_ROOT"/branding/wallpapers/*.png; do
-        [[ -f "$wp" ]] || continue
-        run sudo install -m 644 "$wp" /usr/share/sudosoc/wallpapers/
-    done
-
-    # The drawn set is generated here rather than committed: twenty
-    # 2560x1440 images is megabytes of binary in a repository to save
-    # three seconds of drawing, and a drawing can be re-rendered at
-    # whatever resolution the screen turns out to be.
-    if [[ "${DRY_RUN:-0}" != "1" ]] && python3 -c "import cairocffi" 2>/dev/null; then
-        log "Drawing wallpapers..."
-        local tmp
-        tmp="$(mktemp -d)"
-        if python3 "$SUDOSOC_ROOT/branding/make-wallpapers.py" "$tmp" \
-                2560 1440 >/dev/null 2>&1; then
-            run_sh "sudo install -m 644 '$tmp'/*.png /usr/share/sudosoc/wallpapers/"
-            ok "$(ls "$tmp" | wc -l) wallpapers drawn."
-        else
-            warn "Could not draw the wallpapers - the supplied ones are still there."
-        fi
-        rm -rf "$tmp"
+    log "What the desktop is drawn with..."
+    pac_install python-pyqt6 python-pyqt6-sip python-cairocffi python-pillow \
+                qt6-svg qt6-declarative ttf-jetbrains-mono noto-fonts
+    if [[ "${DESKTOP:-}" == "kde" ]] || pkg_installed plasma-workspace; then
+        # kvantum draws menus and buttons, aurorae draws window frames.
+        pac_install kvantum aurorae kdeplasma-addons
     fi
 }
 
+# What earlier versions of this stage put somewhere else, or put in the
+# wrong place, and would otherwise sit beside the new files for ever.
+_settings_clear_old() {
+    local p
+    for p in /usr/share/desktoptheme/sudosoc /usr/share/look-and-feel/com.sudosoc.arch \
+             /usr/share/sudosoc/splash /usr/share/sudosoc/plymouth-palette.script \
+             /usr/lib/sudosoc/gen-plasma.py /usr/lib/sudosoc/logo.svg \
+             /usr/share/icons/SUDOSOC /usr/share/sddm/themes/sudosoc; do
+        [[ -e "$p" ]] || continue
+        run sudo rm -r -- "$p"
+    done
+    # Styles were renamed; an old name would stop the splash being drawn.
+    local style=/usr/share/sudosoc/splash-style
+    if [[ -f "$style" && ! -f "$SUDOSOC_ROOT/branding/boot/styles/$(cat "$style").script" ]]; then
+        run sudo rm -- "$style"
+    fi
+    return 0
+}
+
 _settings_tools() {
-    log "Theme and splash commands..."
-    run sudo install -m 755 "$SUDOSOC_ROOT/tools/sudosoc-theme" \
-        /usr/local/bin/sudosoc-theme
-    run sudo install -m 755 "$SUDOSOC_ROOT/tools/build-splash" \
-        /usr/local/bin/build-splash
-    run sudo install -m 755 "$SUDOSOC_ROOT/tools/doctor.sh" \
-        /usr/local/bin/sudosoc-doctor
+    log "Commands..."
+    run sudo install -m 755 "$SUDOSOC_ROOT/tools/sudosoc-theme" /usr/local/bin/sudosoc-theme
+    run sudo install -m 755 "$SUDOSOC_ROOT/tools/build-splash" /usr/lib/sudosoc/build-splash
+    run sudo install -m 755 "$SUDOSOC_ROOT/tools/build-grub" /usr/lib/sudosoc/build-grub
+    run sudo ln -sf /usr/lib/sudosoc/build-splash /usr/local/bin/build-splash
+    run sudo ln -sf /usr/lib/sudosoc/build-grub /usr/local/bin/build-grub
+    run sudo install -m 755 "$SUDOSOC_ROOT/tools/doctor.sh" /usr/local/bin/sudosoc-doctor
+}
+
+_settings_wallpapers() {
+    log "Wallpapers..."
+    if [[ "${DRY_RUN:-0}" == "1" ]]; then
+        log "Would install $(find "$SUDOSOC_ROOT/branding/wallpapers" -name '*.jpg' | wc -l) wallpapers."
+        return 0
+    fi
+    # An earlier version left packages that point at pictures no longer shipped.
+    sudo find /usr/share/wallpapers -maxdepth 1 -name 'SUDOSOC-*' -exec rm -r -- {} +
+    local f id name dir tmp
+    tmp="$(mktemp -d)"
+    for f in "$SUDOSOC_ROOT"/branding/wallpapers/*.jpg; do
+        id="$(basename "$f" .jpg)"
+        name="${id//-/ }"; name="SUDOSOC ${name^}"
+        dir="/usr/share/wallpapers/SUDOSOC-$id"
+        sudo install -d -m 755 "$dir/contents/images"
+        sudo install -m 644 "$f" "$dir/contents/images/3840x2160.jpg"
+        python3 -c 'import sys; from PIL import Image; i=Image.open(sys.argv[1]); i.thumbnail((640,360)); i.save(sys.argv[2], quality=88)' \
+            "$f" "$tmp/s.jpg" && sudo install -m 644 "$tmp/s.jpg" "$dir/contents/screenshot.jpg"
+        printf '{"KPlugin":{"Id":"SUDOSOC-%s","Name":"%s","License":"CC-BY-SA-4.0","Authors":[{"Name":"SUDOSOC"}]}}\n' \
+            "$id" "$name" | sudo tee "$dir/metadata.json" >/dev/null
+    done
+    rm -r -- "$tmp"
+    ok "Wallpapers installed."
+}
+
+_settings_sounds() {
+    log "System sounds..."
+    run sudo install -d -m 755 /usr/share/sounds/sudosoc/stereo
+    run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/branding/sounds/stereo/*.oga /usr/share/sounds/sudosoc/stereo/"
+    run sudo install -m 644 "$SUDOSOC_ROOT/branding/sounds/index.theme" /usr/share/sounds/sudosoc/
 }
 
 _settings_app() {
     log "Settings application..."
-    run sudo install -d -m 755 /usr/lib/sudosoc
     run sudo install -m 644 "$SUDOSOC_ROOT/settings/sudosoc_settings.py" \
         /usr/lib/sudosoc/sudosoc_settings.py
+    run sudo install -m 755 "$SUDOSOC_ROOT/arsenal/askpass.py" /usr/lib/sudosoc/sudosoc-askpass
 
     # Detached, for the same reason Arsenal is: a settings window that
     # holds a terminal open until you close it is not a system app.
-    write_root_file /usr/local/bin/sudosoc-settings <<'EOF'
+    write_root_file /usr/local/bin/sudosoc-settings <<'EOS'
 #!/usr/bin/env bash
 APP=/usr/lib/sudosoc/sudosoc_settings.py
 if [[ "${1:-}" == "--debug" ]]; then shift; exec python3 "$APP" "$@"; fi
@@ -128,10 +115,10 @@ if ! kill -0 "$pid" 2>/dev/null; then
     echo "Settings exited at once. Last lines of $log:" >&2
     tail -n 15 "$log" >&2; exit 1
 fi
-EOF
+EOS
     run sudo chmod 755 /usr/local/bin/sudosoc-settings
 
-    write_root_file /usr/share/applications/sudosoc-settings.desktop <<'EOF'
+    write_root_file /usr/share/applications/sudosoc-settings.desktop <<'EOS'
 [Desktop Entry]
 Type=Application
 Name=SUDOSOC Settings
@@ -139,68 +126,109 @@ Name[ar]=إعدادات SUDOSOC
 Comment=Themes, security mode, Windows and Android layers, maintenance
 Comment[ar]=الثيمات ووضع الأمان وطبقتي ويندوز وأندرويد والصيانة
 Exec=sudosoc-settings
-Icon=sudosoc
+Icon=sudosoc-settings
+StartupWMClass=sudosoc-settings
 Terminal=false
 Categories=Settings;System;
 Keywords=sudosoc;theme;security;settings;
-EOF
+EOS
 }
 
-_settings_first_theme() {
-    [[ "${DRY_RUN:-0}" == "1" ]] && return 0
-    local theme="${SUDOSOC_THEME:-blood-moon}"
-    log "Applying the $theme theme..."
-    /usr/local/bin/sudosoc-theme apply "$theme" >/dev/null 2>&1 \
-        || warn "Could not apply the theme - try: sudosoc-theme apply $theme"
+# Arsenal wears the same skin, so where it is already installed it is
+# brought up to date with it.
+_settings_arsenal() {
+    [[ -x /usr/local/bin/sudosoc-arsenal ]] || return 0
+    _security_install_arsenal
+}
 
-    # Output is kept, not discarded. The previous version sent both
-    # streams to /dev/null, so when the generator wrote the desktop
-    # theme to a directory Plasma does not read, the stage reported
-    # success and the panel silently stayed Breeze.
-    local sysout
-    if ! sysout="$(sudo /usr/local/bin/sudosoc-theme system "$theme" 2>&1)"; then
-        warn "Could not update the system surfaces:"
-        printf '%s\n' "$sysout" | sed 's/^/      /'
+_settings_apply() {
+    local theme="${SUDOSOC_THEME:-}"
+    [[ -n "$theme" ]] || theme="$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/sudosoc/theme" 2>/dev/null || true)"
+    [[ -n "$theme" && -f "$SUDOSOC_ROOT/themes/$theme.json" ]] || theme="sudosoc"
+
+    if [[ "${DRY_RUN:-0}" == "1" ]]; then
+        log "Would generate the '$theme' theme into /usr/share and select it."
+        return 0
     fi
 
-    # Verify rather than assume. A theme that is not on disk where
-    # Plasma looks for it will never appear in the theme list, and the
-    # desktop will look untouched with nothing in the log to say why.
-    local missing=()
-    [[ -d /usr/share/plasma/desktoptheme/sudosoc ]] \
-        || missing+=("plasma/desktoptheme/sudosoc")
-    [[ -d /usr/share/plasma/look-and-feel/com.sudosoc.arch ]] \
-        || missing+=("plasma/look-and-feel/com.sudosoc.arch")
-    [[ -d /usr/share/icons/SUDOSOC ]] || missing+=("icons/SUDOSOC")
+    log "Drawing the $theme theme (about a minute)..."
+    if ! sudo /usr/local/bin/sudosoc-theme system "$theme"; then
+        warn "Part of the theme could not be generated - the lines marked [x] say which."
+    fi
+
+    # Look before selecting. A setting that names something missing leaves
+    # a desktop with no frames, or an unchanged one and no clue why.
+    local p missing=()
+    for p in plasma/desktoptheme/sudosoc/widgets/panel-background.svg aurorae/themes/SUDOSOC/decoration.svg \
+             Kvantum/SUDOSOC/SUDOSOC.svg icons/SUDOSOC/index.theme \
+             plasma/shells/com.sudosoc.desktop/contents/layout.js \
+             plasma/plasmoids/com.sudosoc.launcher/contents/ui/main.qml; do
+        [[ -f "/usr/share/$p" ]] || missing+=("$p")
+    done
     if (( ${#missing[@]} )); then
-        warn "These did not reach /usr/share - the desktop will look unchanged:"
-        local m
-        for m in "${missing[@]}"; do warn "    $m"; done
-    else
-        ok "Plasma style, look-and-feel and icons are installed."
+        warn "Not selecting the new look, because these are missing from /usr/share:"
+        for p in "${missing[@]}"; do warn "    $p"; done
+        return 0
     fi
-    return 0
+
+    _settings_login
+    /usr/local/bin/sudosoc-theme apply "$theme" || warn "Could not apply it - try: sudosoc-theme apply $theme"
 }
 
-# Undo a decoration this installer may have set in an earlier version.
-# A machine that already has the broken Aurorae theme selected will not
-# fix itself by installing a newer package; the setting has to be put
-# back, and the user should not have to find that out from a window they
-# cannot close.
-_settings_repair_decoration() {
-    [[ "${DRY_RUN:-0}" == "1" ]] && return 0
-    have_cmd kwriteconfig6 || return 0
-    local cur
-    cur="$(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 \
-           --key theme 2>/dev/null || true)"
-    if [[ "$cur" == *aurorae*SUDOSOC* || "$cur" == *SUDOSOC* ]]; then
-        log "Putting the window decoration back to Breeze..."
-        run kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 \
-            --key library org.kde.breeze
-        run kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 \
-            --key theme Breeze
-        run qdbus org.kde.KWin /KWin reconfigure || true
-        ok "Window buttons restored."
+# ---------------------------------------------------------------------------
+# Login screen
+# ---------------------------------------------------------------------------
+_settings_login() {
+    local dir=/usr/share/sddm/themes/sudosoc
+    have_cmd sddm || { log "SDDM is not installed - skipping the login theme."; return 0; }
+
+    # The Qt version in the theme's metadata decides which greeter binary
+    # SDDM runs. Enabling a theme whose greeter is not installed is how you
+    # end up staring at a black screen, so check for it first.
+    local greeter=/usr/bin/sddm-greeter-qt6
+    if [[ ! -x "$greeter" ]] || ! grep -q '^QtVersion=6' "$dir/metadata.desktop"; then
+        warn "This SDDM has no Qt 6 greeter - leaving the login screen as it is."
+        return 0
     fi
-    return 0
+
+    if ! _settings_login_loads "$greeter" "$dir"; then
+        warn "The login theme did not load here - leaving SDDM on its current theme."
+        # An earlier run may have selected it already, and it is the files
+        # that are broken now, so the selection has to go too.
+        [[ -f /etc/sddm.conf.d/10-sudosoc.conf ]] && run sudo rm -- /etc/sddm.conf.d/10-sudosoc.conf
+        return 0
+    fi
+
+    # A drop-in rather than /etc/sddm.conf: the package owns that file. And
+    # nothing in it but the theme - GreeterEnvironment here once replaced
+    # SDDM's own and left the screen black.
+    write_root_file /etc/sddm.conf.d/10-sudosoc.conf <<'EOS'
+[Theme]
+Current=sudosoc
+CursorTheme=SUDOSOC-Blade
+EOS
+    ok "Login screen set."
+    log "If it ever fails to appear: Ctrl+Alt+F3, log in, and run"
+    log "sudo rm /etc/sddm.conf.d/10-sudosoc.conf"
+}
+
+# Load the theme for real, off screen, so one that cannot be drawn says so
+# here and not at the next boot. Silence is not success: without a terminal
+# Qt sends its messages to the journal, and an earlier version of this check
+# read nothing, found no error in it, and passed a theme that did not parse.
+# So logging is forced, and the line that says loading began is required.
+_settings_login_loads() {
+    local greeter="$1" dir="$2" out
+    out="$(QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+        timeout 8 "$greeter" --test-mode --theme "$dir" 2>&1 || true)"
+    if ! grep -q "Loading file://$dir/Main.qml" <<<"$out"; then
+        warn "The greeter gave no sign of loading the theme:"
+        tail -n 4 <<<"$out" | sed 's/^/      /'
+        return 1
+    fi
+    local bad
+    bad="$(grep -E "\.qml:[0-9]+|[Ff]allback|is not installed" <<<"$out" | grep -vE "Binding loop|qrc:/|propertyCache" || true)"
+    [[ -z "$bad" ]] && return 0
+    head -n 5 <<<"$bad" | sed 's/^/      /'
+    return 1
 }

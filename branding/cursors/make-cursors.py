@@ -2,9 +2,12 @@
 """
 Build the SUDOSOC cursor theme.
 
-The shapes come from the SUDO REAPER sheet: a hollow silver arrow with a
-red wedge inside it, and a companion glyph at the lower right for the
-states that need one.
+A steel blade with the red slash of the mark across it, and a companion
+glyph at the lower right for the states that need one.
+
+It is installed under its own name. An icon theme and a cursor theme that
+share a directory share one index.theme, and whichever is installed last
+erases the other.
 
 Drawn as vectors and rendered per size rather than scaled from one raster.
 A cursor is looked at closely at 24 pixels and at 64, and a resampled
@@ -60,53 +63,29 @@ def red(c, x0, y0, x1, y1):
 
 
 def arrow_path(c):
-    """The REAPER silhouette: a narrow angular arrow with a notched tail."""
-    c.move_to(2.0, 1.4)
-    c.line_to(2.0, 22.6)
-    c.line_to(7.2, 17.8)
-    c.line_to(10.6, 25.6)
-    c.line_to(14.2, 24.0)
-    c.line_to(10.9, 16.5)
-    c.line_to(17.6, 15.9)
+    """A blade, not an arrow: no tail, and the point is the hotspot."""
+    c.move_to(2.0, 1.2)
+    c.line_to(2.0, 24.6)
+    c.line_to(8.2, 18.6)
+    c.line_to(18.4, 17.4)
     c.close_path()
 
 
 def draw_arrow(c, hollow=True):
+    c.set_line_join(cairo.LINE_JOIN_MITER)
     # A dark edge first so the cursor stays legible on a light window,
-    # which an all-silver outline does not.
-    c.save()
-    arrow_path(c)
-    c.set_source_rgba(*INK, 0.85)
-    c.set_line_width(2.6)
-    c.stroke()
-    c.restore()
-
-    c.save()
-    arrow_path(c)
-    c.set_source(silver(c, 2, 1, 17, 25))
-    c.set_line_width(1.5)
-    c.stroke_preserve()
-    # The body is only filled on the hollow variant's inner wedge, so the
-    # cursor never hides the pixel it is pointing at.
-    if hollow:
-        c.set_source_rgba(0.07, 0.07, 0.09, 0.55)
-    else:
-        c.set_source(silver(c, 2, 1, 17, 25))
-    c.fill()
-    c.restore()
-
-    # the red wedge
-    c.save()
-    c.move_to(4.1, 5.0)
-    c.line_to(4.1, 18.4)
-    c.line_to(7.9, 14.8)
-    c.line_to(10.4, 20.4)
-    c.line_to(11.6, 19.8)
-    c.line_to(9.1, 14.2)
-    c.line_to(13.3, 13.9)
-    c.close_path()
-    c.set_source(red(c, 4, 5, 13, 20))
-    c.fill()
+    # then the steel, then the slash from the mark laid across it.
+    c.save(); arrow_path(c); c.set_source_rgba(*INK, 0.9); c.set_line_width(2.4); c.stroke(); c.restore()
+    c.save(); arrow_path(c)
+    g = cairo.LinearGradient(2, 1, 14, 24)
+    for o, v in ((0, 1.0), (.45, .80), (.55, .93), (1, .58)):
+        g.add_color_stop_rgba(o, v, v, min(1, v + .02), 1)
+    c.set_source(g); c.fill(); c.restore()
+    c.save(); arrow_path(c); c.clip()
+    c.move_to(1, 22.4); c.curve_to(6, 15.4, 11, 12.6, 19, 12.2)
+    c.line_to(19, 14.6); c.curve_to(12.6, 14.8, 8.4, 17.0, 4.6, 25); c.line_to(1, 27); c.close_path()
+    c.set_source(red(c, 17, 12, 2, 24)); c.fill_preserve()
+    c.set_source_rgba(*INK, .9); c.set_line_width(.8); c.stroke()
     c.restore()
 
 
@@ -438,7 +417,7 @@ def render(draw, hotspot, size):
 
 def main():
     out_root = Path(sys.argv[1] if len(sys.argv) > 1 else "SUDOSOC-cursors")
-    theme = out_root / "SUDOSOC" / "cursors"
+    theme = out_root / "SUDOSOC-Blade" / "cursors"
     theme.mkdir(parents=True, exist_ok=True)
 
     for name, (draw, hotspot) in CURSORS.items():
@@ -454,12 +433,12 @@ def main():
             p.symlink_to(target)
             links += 1
 
-    (out_root / "SUDOSOC" / "index.theme").write_text(
-        "[Icon Theme]\nName=SUDOSOC\n"
-        "Comment=SUDOSOC ARCH OS - SUDO REAPER\n"
+    (out_root / "SUDOSOC-Blade" / "index.theme").write_text(
+        "[Icon Theme]\nName=SUDOSOC Blade\n"
+        "Comment=SUDOSOC ARCH OS pointer\n"
         "Inherits=breeze_cursors\n")
-    (out_root / "SUDOSOC" / "cursor.theme").write_text(
-        "[Icon Theme]\nInherits=SUDOSOC\n")
+    (out_root / "SUDOSOC-Blade" / "cursor.theme").write_text(
+        "[Icon Theme]\nInherits=SUDOSOC-Blade\n")
 
     print(f"  {len(CURSORS)} cursors, {len(SIZES)} sizes each, {links} aliases")
     print(f"  -> {theme}")

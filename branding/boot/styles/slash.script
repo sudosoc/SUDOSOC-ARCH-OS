@@ -1,0 +1,18 @@
+# Slash - the steel is there from the start; the red stroke is drawn
+# through it as the system comes up.
+plate = put("plate.png", cx, cy - 8 * u, 3);
+for (i = 0; i < 40; i++) {
+    cuts[i] = put("cut" + i + ".png", cx, cy - 8 * u, 4);
+    cuts[i].sprite.SetOpacity(0);
+}
+shown = -1;
+fun style_frame(p, t) {
+    n = Math.Int(p * 39.99);
+    if (n != shown) {
+        if (shown >= 0) cuts[shown].sprite.SetOpacity(0);
+        cuts[n].sprite.SetOpacity(1);
+        shown = n;
+    }
+    plate.sprite.SetOpacity(0.80 + 0.20 * Math.Sin(t / 22));
+}
+fun style_done() { }

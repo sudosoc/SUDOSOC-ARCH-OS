@@ -15,6 +15,8 @@
     "success": "#2E7D32",
     "warning": "#9A6B00",
     "error": "#A3141F",
-    "link": "#A3141F"
-  }
+    "link": "#A3141F",
+    "deep": "#2B4F8C"
+  },
+  "wallpaper": "ash"
 }

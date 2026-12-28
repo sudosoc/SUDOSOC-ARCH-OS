@@ -30,7 +30,7 @@ step_cursors() {
     fi
 
     run sudo install -d -m 755 /usr/share/icons
-    run_sh "sudo cp -r '$tmp/SUDOSOC' /usr/share/icons/"
+    run_sh "sudo cp -r '$tmp/SUDOSOC-Blade' /usr/share/icons/"
     rm -rf "$tmp"
 
     # X11 and the toolkits read this from several places; setting all of
@@ -38,14 +38,14 @@ step_cursors() {
     # changing only inside Qt applications.
     if have_cmd kwriteconfig6; then
         run kwriteconfig6 --file kcminputrc --group Mouse \
-            --key cursorTheme SUDOSOC
+            --key cursorTheme SUDOSOC-Blade
     fi
     write_root_file /usr/share/icons/default/index.theme <<'IDX'
 [Icon Theme]
-Inherits=SUDOSOC
+Inherits=SUDOSOC-Blade
 IDX
-    run_sh "printf 'Xcursor.theme: SUDOSOC\nXcursor.size: 32\n' | sudo tee /etc/X11/Xresources.sudosoc >/dev/null"
+    run_sh "printf 'Xcursor.theme: SUDOSOC-Blade\nXcursor.size: 32\n' | sudo tee /etc/X11/Xresources.sudosoc >/dev/null"
 
-    ok "Cursor theme installed - SUDO REAPER."
+    ok "Cursor theme installed - SUDOSOC Blade."
     log "Log out and back in for it to apply everywhere."
 }

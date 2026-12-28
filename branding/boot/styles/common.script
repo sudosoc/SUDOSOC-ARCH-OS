@@ -1,0 +1,101 @@
+# Shared by every SUDOSOC boot style: geometry, the status line, the
+# password box and messages. The style file that follows defines
+# style_frame(progress, tick) and style_done().
+
+Window.SetBackgroundTopColor(theme_bg_r, theme_bg_g, theme_bg_b);
+Window.SetBackgroundBottomColor(theme_bg_r, theme_bg_g, theme_bg_b);
+
+sw = Window.GetWidth();
+sh = Window.GetHeight();
+u  = sh / 1080;
+cx = Window.GetX() + sw / 2;
+cy = Window.GetY() + sh / 2 - 60 * u;
+
+mode = Plymouth.GetMode();
+going_down = 0;
+if (mode == "shutdown") going_down = 1;
+if (mode == "reboot")   going_down = 1;
+
+fun put(name, x, y, z) {
+    local.s;
+    s.image  = Image(name);
+    s.sprite = Sprite(s.image);
+    s.sprite.SetPosition(x - s.image.GetWidth() / 2, y - s.image.GetHeight() / 2, z);
+    return s;
+}
+
+word = put("word.png", cx, cy + 250 * u, 5);
+
+status_name = "status-boot.png";
+if (mode == "shutdown") status_name = "status-shutdown.png";
+if (mode == "reboot")   status_name = "status-reboot.png";
+if (mode == "updates")  status_name = "status-updates.png";
+if (mode == "system-upgrade")   status_name = "status-updates.png";
+if (mode == "firmware-upgrade") status_name = "status-updates.png";
+status = put(status_name, cx, cy + 300 * u, 5);
+
+target   = 0;      # what we were last told
+progress = 0;      # what is on screen; it follows, and never goes back
+tick     = 0;
+
+fun on_progress(duration, p) {
+    if (p > target) target = p;
+}
+Plymouth.SetBootProgressFunction(on_progress);
+
+fun on_update(text) {
+    # "systemd-fsck:sda1:42" and friends are noise to a person
+}
+Plymouth.SetUpdateStatusFunction(on_update);
+
+fun on_system_update(p) {
+    target = p / 100;
+}
+Plymouth.SetSystemUpdateFunction(on_system_update);
+
+# ------------------------------------------------------------- messages
+message = Sprite();
+message.SetPosition(0, 0, 10);
+fun on_message(text) {
+    local.i;
+    i = Image.Text(text, theme_text_r, theme_text_g, theme_text_b);
+    message.SetImage(i);
+    message.SetX(cx - i.GetWidth() / 2);
+    message.SetY(Window.GetY() + sh - 90 * u);
+    message.SetOpacity(1);
+}
+Plymouth.SetDisplayMessageFunction(on_message);
+fun on_hide(text) { message.SetOpacity(0); }
+Plymouth.SetHideMessageFunction(on_hide);
+
+# ------------------------------------------------- disk password, if any
+box = put("box.png", cx, cy + 430 * u, 8);
+box.sprite.SetOpacity(0);
+ask = Sprite();
+bullet_image = Image("bullet.png");
+for (i = 0; i < 18; i++) {
+    bullet[i] = Sprite(bullet_image);
+    bullet[i].SetPosition(cx - 150 * u + i * 17 * u, cy + 430 * u - bullet_image.GetHeight() / 2, 9);
+    bullet[i].SetOpacity(0);
+}
+fun on_password(prompt, n) {
+    local.i;
+    box.sprite.SetOpacity(1);
+    status.sprite.SetOpacity(0);
+    i = Image.Text(prompt, theme_text_r, theme_text_g, theme_text_b);
+    ask.SetImage(i);
+    ask.SetPosition(cx - i.GetWidth() / 2, cy + 384 * u, 9);
+    ask.SetOpacity(1);
+    for (k = 0; k < 18; k++) {
+        if (k < n) bullet[k].SetOpacity(1);
+        else       bullet[k].SetOpacity(0);
+    }
+}
+Plymouth.SetDisplayPasswordFunction(on_password);
+fun on_normal() {
+    box.sprite.SetOpacity(0);
+    ask.SetOpacity(0);
+    status.sprite.SetOpacity(1);
+    for (k = 0; k < 18; k++) bullet[k].SetOpacity(0);
+}
+Plymouth.SetDisplayNormalFunction(on_normal);

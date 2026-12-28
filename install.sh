@@ -12,7 +12,7 @@ set -euo pipefail
 
 SUDOSOC_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export SUDOSOC_ROOT
-SUDOSOC_VERSION="0.2.0"
+SUDOSOC_VERSION="0.3.0"
 
 # shellcheck source=lib/common.sh
 source "$SUDOSOC_ROOT/lib/common.sh"
@@ -136,8 +136,8 @@ main() {
     _plan_line android   "Android layer: Waydroid (${ANDROID:-none})"
     _plan_line security  "Security tools + the Arsenal manager"
     _plan_line hardening "Hardening: firewall, AppArmor, auditd, two modes"
-    _plan_line branding  "SUDOSOC branding"
-    _plan_line settings  "Themes, boot splashes and SUDOSOC Settings"
+    _plan_line branding  "System name, terminal and boot splash hook"
+    _plan_line settings  "The SUDOSOC desktop, login, boot and Settings"
     _plan_line cursors   "SUDOSOC cursor theme"
 
     printf '\n%s%s%s\n\n' "$C_AMBER" \
@@ -165,8 +165,8 @@ main() {
     run_stage security  step_security
     run_stage hardening step_hardening
     run_stage branding  step_branding
-    run_stage settings  step_settings
     run_stage cursors   step_cursors
+    run_stage settings  step_settings
     step_finalize
 
     local mins=$(( ($(date +%s) - started) / 60 ))

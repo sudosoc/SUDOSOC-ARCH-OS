@@ -28,10 +28,17 @@ try:
     )
 except ImportError:
     sys.stderr.write(
-        "PyQt6 مش متنصّب.\n"
-        "نصّبه بـ:  sudo pacman -S python-pyqt6\n"
+        "PyQt6 is not installed.\n"
+        "Install it with:  sudo pacman -S python-pyqt6\n"
     )
     sys.exit(1)
+
+for _d in (Path(__file__).resolve().parent, Path(__file__).resolve().parent.parent / "settings"):
+    if (_d / "sudosoc_skin.py").exists():
+        sys.path.insert(0, str(_d))
+        break
+import sudosoc_skin as skin  # noqa: E402
+from sudosoc_skin import PAL, Plate, head_font  # noqa: E402
 
 # Interface language. English is the default; the user flips it with the
 # button in the header and the choice is remembered per user.
@@ -123,62 +130,17 @@ ASKPASS_PATHS = [
     Path("/usr/lib/sudosoc/sudosoc-askpass"),
     APP_DIR / "askpass.py",
 ]
-LOGO_PATHS = [
-    Path("/usr/lib/sudosoc/logo.svg"),
-    APP_DIR / "logo.svg",
-]
-
 # ----------------------------------------------------------------- palette --
-BLACK = "#0A0A0A"
-PANEL = "#141414"
-RAISED = "#1A1A1A"
-BORDER = "#242424"
-OFFWHITE = "#E8E6E3"
-LIGHTGRAY = "#8A8A8A"
-NAVY = "#2A5894"
-BLOOD = "#8B1A26"
-GREEN = "#6A9955"
+OFFWHITE, LIGHTGRAY, GREEN, BORDER = PAL["text"], PAL["muted"], PAL["success"], PAL["border"]
+SOURCE_COLOURS = {"repo": PAL["deep"], "aur": "#7A5C1E", "blackarch": PAL["accent"], "missing": PAL["border"]}
 
-SOURCE_COLOURS = {
-    "repo": NAVY,
-    "aur": "#7A5C1E",
-    "blackarch": BLOOD,
-    "missing": "#3A3A3A",
-}
+
 def source_label(src: str) -> str:
     if src == "repo":
         return _("repo")
     if src == "missing":
         return _("unavailable")
     return {"aur": "AUR", "blackarch": "BlackArch"}.get(src, src)
-
-STYLE = f"""
-QMainWindow, QWidget {{ background: {BLACK}; color: {OFFWHITE};
-    font-family: "Noto Sans", "Segoe UI", sans-serif; font-size: 13px; }}
-QLineEdit {{ background: {PANEL}; border: 1px solid {BORDER};
-    border-radius: 8px; padding: 9px 12px; color: {OFFWHITE}; font-size: 14px; }}
-QLineEdit:focus {{ border: 1px solid {NAVY}; }}
-QListWidget {{ background: {PANEL}; border: 1px solid {BORDER};
-    border-radius: 8px; padding: 6px; outline: none; }}
-QListWidget::item {{ padding: 9px 12px; border-radius: 6px; color: {LIGHTGRAY}; }}
-QListWidget::item:selected {{ background: {NAVY}; color: {OFFWHITE}; }}
-QListWidget::item:hover:!selected {{ background: {RAISED}; color: {OFFWHITE}; }}
-QPushButton {{ background: {RAISED}; border: 1px solid {BORDER};
-    border-radius: 6px; padding: 6px 14px; color: {OFFWHITE}; }}
-QPushButton:hover {{ border: 1px solid {NAVY}; }}
-QPushButton:disabled {{ color: #4A4A4A; border-color: #1C1C1C; }}
-QPushButton#install {{ background: {NAVY}; border-color: {NAVY}; }}
-QPushButton#remove  {{ background: {BLOOD}; border-color: {BLOOD}; }}
-QPlainTextEdit {{ background: {PANEL}; border: 1px solid {BORDER};
-    border-radius: 8px; color: {LIGHTGRAY};
-    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 12px; }}
-QScrollArea {{ border: none; }}
-QScrollBar:vertical {{ background: {BLACK}; width: 10px; margin: 0; }}
-QScrollBar::handle:vertical {{ background: {BORDER}; border-radius: 5px; min-height: 30px; }}
-QScrollBar::handle:vertical:hover {{ background: {NAVY}; }}
-QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
-QSplitter::handle {{ background: {BORDER}; height: 1px; }}
-"""
 
 
 # -------------------------------------------------------------------- data --
@@ -275,17 +237,12 @@ def load_catalog() -> tuple[list[dict], list[Tool]]:
 
 
 # ------------------------------------------------------------------ widgets --
-class ToolCard(QFrame):
+class ToolCard(Plate):
     action = pyqtSignal(object, str)      # (Tool, "install" | "remove")
 
     def __init__(self, tool: Tool) -> None:
-        super().__init__()
+        super().__init__(12)
         self.tool = tool
-        self.setStyleSheet(
-            f"QFrame {{ background: {PANEL}; border: 1px solid {BORDER};"
-            f" border-radius: 10px; }}"
-            f"QFrame:hover {{ border: 1px solid #303030; }}"
-        )
         # Minimum (not Fixed): the description wraps, so the height has to
         # grow with the text instead of being pinned to one line.
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
@@ -302,16 +259,15 @@ class ToolCard(QFrame):
         header.setSpacing(8)
 
         title = QLabel(tool.name)
-        f = QFont(); f.setBold(True); f.setPointSize(11)
-        title.setFont(f)
+        title.setFont(head_font(12.5))
         title.setStyleSheet(f"color: {OFFWHITE}; border: none;")
         header.addWidget(title)
 
         badge = QLabel(source_label(tool.source))
         badge.setStyleSheet(
             f"background: {SOURCE_COLOURS.get(tool.source, BORDER)};"
-            f" color: {OFFWHITE}; border-radius: 4px; padding: 1px 7px;"
-            f" font-size: 10px; border: none;"
+            f" color: {OFFWHITE}; padding: 1px 8px;"
+            f" font-size: 11px; font-weight: 600; border: none;"
         )
         header.addWidget(badge)
 
@@ -320,7 +276,7 @@ class ToolCard(QFrame):
             # right-to-left paragraph around it.
             state = QLabel(f"{_('is_installed')} \u200e{tool.version}".strip())
             state.setStyleSheet(
-                f"color: {GREEN}; font-size: 10px; border: none;")
+                f"color: {GREEN}; font-size: 12px; border: none;")
             header.addWidget(state)
 
         header.addStretch()
@@ -329,8 +285,8 @@ class ToolCard(QFrame):
         pkg_label = QLabel(tool.pkg)
         pkg_label.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         pkg_label.setStyleSheet(
-            f"color: {LIGHTGRAY}; font-size: 10px; border: none;"
-            f" font-family: monospace;")
+            f"color: {LIGHTGRAY}; font-size: 12px; border: none;"
+            f" font-family: '{skin.MONO}';")
         text.addWidget(pkg_label)
 
         if tool.desc:
@@ -342,17 +298,16 @@ class ToolCard(QFrame):
         root.addLayout(text, 1)
 
         self.button = QPushButton()
-        self.button.setFixedWidth(96)
+        self.button.setFixedWidth(116)
         if tool.installed:
             self.button.setText(_("remove"))
-            self.button.setObjectName("remove")
             self.button.clicked.connect(lambda: self.action.emit(self.tool, "remove"))
         elif tool.source == "missing":
             self.button.setText(_("unavailable"))
             self.button.setEnabled(False)
         else:
             self.button.setText(_("install"))
-            self.button.setObjectName("install")
+            self.button.setDefault(True)
             self.button.clicked.connect(lambda: self.action.emit(self.tool, "install"))
         root.addWidget(self.button, 0, Qt.AlignmentFlag.AlignVCenter)
 
@@ -362,12 +317,8 @@ class Arsenal(QMainWindow):
         super().__init__()
         self.setWindowTitle("SUDOSOC Arsenal")
         self.resize(1120, 760)
-        self.setStyleSheet(STYLE)
 
-        for logo in LOGO_PATHS:
-            if logo.is_file():
-                self.setWindowIcon(QIcon(str(logo)))
-                break
+        self.setWindowIcon(QIcon.fromTheme("sudosoc-arsenal"))
 
         self.index = PackageIndex()
         self.categories, self.tools = load_catalog()
@@ -387,20 +338,21 @@ class Arsenal(QMainWindow):
         central = QWidget()
         self.setCentralWidget(central)
         outer = QVBoxLayout(central)
-        outer.setContentsMargins(16, 14, 16, 14)
-        outer.setSpacing(12)
+        outer.setContentsMargins(0, 0, 0, 10)
+        outer.setSpacing(10)
 
-        outer.addLayout(self._build_header())
+        outer.addWidget(self._build_header())
 
         splitter = QSplitter(Qt.Orientation.Vertical)
 
         body = QWidget()
         body_layout = QHBoxLayout(body)
-        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setContentsMargins(12, 0, 6, 0)
         body_layout.setSpacing(12)
 
         self.category_list = QListWidget()
-        self.category_list.setFixedWidth(220)
+        self.category_list.setFixedWidth(236)
+        self.category_list.setFrameShape(QFrame.Shape.NoFrame)
         self.category_list.currentRowChanged.connect(lambda _: self._render())
         body_layout.addWidget(self.category_list)
 
@@ -418,32 +370,24 @@ class Arsenal(QMainWindow):
 
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
-        self.log.setMinimumHeight(110)
+        self.log.setMinimumHeight(80)
+        self.log.setFrameShape(QFrame.Shape.NoFrame)
+        self.log.setStyleSheet(skin.LOG_STYLE)
         # Command output is Latin and must not be mirrored by the RTL window.
         self.log.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         splitter.addWidget(self.log)
-        splitter.setSizes([560, 170])
+        splitter.setSizes([640, 110])
 
         outer.addWidget(splitter, 1)
 
         self.status = QLabel()
-        self.status.setStyleSheet(f"color: {LIGHTGRAY}; font-size: 11px;")
+        self.status.setStyleSheet(f"color: {LIGHTGRAY}; font-size: 12px; padding: 0 22px;")
         outer.addWidget(self.status)
 
-    def _build_header(self) -> QHBoxLayout:
-        header = QHBoxLayout()
-        header.setSpacing(10)
-
-        title = QLabel("ARSENAL")
-        f = QFont(); f.setBold(True); f.setPointSize(16)
-        title.setFont(f)
-        title.setStyleSheet(f"color: {BLOOD};")
-        header.addWidget(title)
-
-        sub = QLabel(_("subtitle"))
-        sub.setStyleSheet(f"color: {LIGHTGRAY};")
-        header.addWidget(sub)
-        header.addSpacing(16)
+    def _build_header(self) -> QWidget:
+        bar = skin.Header("Arsenal", _("subtitle"))
+        header = bar.h
+        header.addSpacing(18)
 
         self.search = QLineEdit()
         self.search.setPlaceholderText(_("search"))
@@ -460,11 +404,11 @@ class Arsenal(QMainWindow):
 
         self.lang_btn = QPushButton(_("lang_btn"))
         self.lang_btn.setToolTip("English / العربية")
-        self.lang_btn.setFixedWidth(84)
+        self.lang_btn.setMinimumWidth(84)
         self.lang_btn.clicked.connect(self._toggle_language)
         header.addWidget(self.lang_btn)
 
-        return header
+        return bar
 
     def _toggle_language(self) -> None:
         """Flip the interface language and rebuild the window in place."""
@@ -696,6 +640,8 @@ def main() -> int:
         return 1
     app = QApplication(sys.argv)
     app.setApplicationName("SUDOSOC Arsenal")
+    app.setDesktopFileName("sudosoc-arsenal")
+    skin.dress(app)
     app.setLayoutDirection(
         Qt.LayoutDirection.RightToLeft if LANG == "ar"
         else Qt.LayoutDirection.LeftToRight)

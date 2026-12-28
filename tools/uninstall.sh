@@ -63,6 +63,19 @@ FILES=(
     /usr/share/applications/sudosoc-android-apk.desktop
     /etc/sudosoc
     /usr/share/sddm/themes/sudosoc
+    /usr/local/bin/build-grub
+    /boot/grub/themes/sudosoc
+    /usr/share/plasma/desktoptheme/sudosoc
+    /usr/share/plasma/shells/com.sudosoc.desktop
+    /usr/share/plasma/look-and-feel/com.sudosoc.arch
+    /usr/share/plasma/plasmoids/com.sudosoc.launcher
+    /usr/share/aurorae/themes/SUDOSOC
+    /usr/share/Kvantum/SUDOSOC
+    /usr/share/icons/SUDOSOC
+    /usr/share/icons/SUDOSOC-Blade
+    /usr/share/icons/hicolor/scalable/apps/sudosoc.svg
+    /usr/share/sounds/sudosoc
+    /usr/share/fonts/sudosoc
     /etc/sddm.conf.d/10-sudosoc.conf
     /usr/share/plymouth/themes/sudosoc
     /etc/skel/.local/share/color-schemes/SUDOSOC.colors
@@ -104,6 +117,20 @@ PACKAGES=(
 
 # --------------------------------------------------------------------------
 
+# The desktop has to let go of the look before its files disappear.
+if [[ -x /usr/local/bin/sudosoc-theme && -d /usr/share/plasma/shells/com.sudosoc.desktop ]]; then
+    head "Desktop"
+    FOUND=$((FOUND + 1))
+    if [[ "$APPLY" == "1" ]]; then
+        /usr/local/bin/sudosoc-theme off >/dev/null 2>&1; gone "Plasma's own look and your previous panels are back"
+    else
+        act "give the desktop back to plain Plasma"
+    fi
+fi
+shopt -s nullglob
+FILES+=(/usr/share/wallpapers/SUDOSOC-* /usr/share/color-schemes/SUDOSOC-*.colors)
+shopt -u nullglob
+
 head "Files"
 for f in "${FILES[@]}"; do
     [[ -e "$f" ]] || continue
@@ -134,6 +161,9 @@ for b in "${BACKUPS[@]}"; do
             # Putting mkinitcpio.conf back changes nothing until the
             # initramfs is built from it, and a stale one still carries
             # the plymouth hook.
+            if [[ "$b" == /etc/default/grub ]] && command -v grub-mkconfig >/dev/null; then
+                sudo grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 && gone "regenerated grub.cfg"
+            fi
             if [[ "$b" == /etc/mkinitcpio.conf ]]; then
                 sudo mkinitcpio -P >/dev/null 2>&1 \
                     && gone "rebuilt the initramfs" \

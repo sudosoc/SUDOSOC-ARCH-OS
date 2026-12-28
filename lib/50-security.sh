@@ -117,7 +117,8 @@ _security_install_arsenal() {
     step "SUDOSOC Arsenal"
 
     log "GUI dependencies..."
-    pac_install python-pyqt6 python-pyqt6-sip
+    pac_install python-pyqt6 python-pyqt6-sip qt6-svg
+    install_identity_code
 
     local src="$SUDOSOC_ROOT/arsenal"
     [[ -d "$src" ]] || { warn "No arsenal directory - skipped."; return 0; }
@@ -127,7 +128,6 @@ _security_install_arsenal() {
     run sudo install -m 644 "$src/arsenal.py"   /usr/lib/sudosoc/arsenal.py
     run sudo install -m 644 "$src/catalog.json" /usr/lib/sudosoc/catalog.json
     run sudo install -m 755 "$src/askpass.py"   /usr/lib/sudosoc/sudosoc-askpass
-    run sudo install -m 644 "$src/logo.svg"     /usr/lib/sudosoc/logo.svg
 
     write_root_file /usr/local/bin/sudosoc-arsenal <<'EOF'
 #!/usr/bin/env bash
@@ -172,7 +172,8 @@ Name[ar]=ترسانة SUDOSOC
 Comment=Browse, install and remove security tools
 Comment[ar]=تصفّح وثبّت وامسح أدوات الأمن
 Exec=/usr/local/bin/sudosoc-arsenal
-Icon=/usr/lib/sudosoc/logo.svg
+Icon=sudosoc-arsenal
+StartupWMClass=sudosoc-arsenal
 Terminal=false
 Categories=System;Security;PackageManager;
 Keywords=security;pentest;tools;blackarch;أدوات;أمن;

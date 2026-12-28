@@ -1,0 +1,22 @@
+{
+  "id": "sudosoc",
+  "name": "SUDOSOC",
+  "description": "Black, dark blood red, dark blue, two greys and off-white. The house palette.",
+  "dark": true,
+  "wallpaper": "blood-moon",
+  "splash": "eclipse",
+  "colors": {
+    "bg": "#0A0B0D",
+    "surface": "#121417",
+    "surface2": "#1B1E23",
+    "border": "#3A3F47",
+    "text": "#E6E2DA",
+    "muted": "#8F939B",
+    "accent": "#A3141F",
+    "accent2": "#16305A",
+    "success": "#5E9A6B",
+    "warning": "#C08A2E",
+    "error": "#D2333F",
+    "link": "#7FA3D8"
+  }
+}

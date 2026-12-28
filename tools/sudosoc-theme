@@ -2,435 +2,367 @@
 """
 sudosoc-theme - one palette, every surface.
 
-A theme here is a single JSON file holding a palette. Everything the
-system shows is generated from it: the Plasma colour scheme, the Konsole
-scheme, the login screen, the boot splash, the GTK accent. Hand-writing
-those five would let a theme drift out of step with itself, and a red
-desktop with a blue terminal is worse than no theming at all.
-
   sudosoc-theme list
   sudosoc-theme show <id>
-  sudosoc-theme apply <id>
+  sudosoc-theme set <id>        everything: system files, then this session
+  sudosoc-theme apply <id>      this user's session only
+  sudosoc-theme system <id>     the files under /usr/share, login and boot
+  sudosoc-theme wallpaper <id>  just the picture
+  sudosoc-theme off             give the desktop back to plain Plasma
   sudosoc-theme current
-  sudosoc-theme export <id> <dir>     write the generated files somewhere
-"""
 
+A theme is a JSON palette. Every shape on screen is generated from it, so
+changing the palette changes menus, icons, frames, login and boot
+together and none of them can be left behind.
+"""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-THEME_DIRS = [
-    Path("/usr/share/sudosoc/themes"),
-    Path.home() / ".local/share/sudosoc/themes",
-]
-STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "sudosoc"
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+LIB = Path(os.environ.get("SUDOSOC_LIB", "/usr/lib/sudosoc"))
+SHARE = Path(os.environ.get("SUDOSOC_SHARE", "/usr/share/sudosoc"))
+sys.path.insert(0, str(LIB / "identity"))
+try:
+    from core import load, mix, rgbs
+except ImportError:
+    sys.exit(f"{LIB}/identity is missing - run: ./install.sh --only=settings")
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
+DATA = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share"))
+STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "sudosoc"
 CURRENT = STATE / "theme"
-
-# ---------------------------------------------------------------- loading
-
-
-def hex_to_rgb(h):
-    h = h.lstrip("#")
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+SHELL = "com.sudosoc.desktop"
 
 
-def rgb_str(h):
-    return ",".join(str(c) for c in hex_to_rgb(h))
-
-
-def mix(a, b, t):
-    """Blend two hex colours. t=0 gives a, t=1 gives b."""
-    ra, rb = hex_to_rgb(a), hex_to_rgb(b)
-    return "#%02X%02X%02X" % tuple(round(x + (y - x) * t) for x, y in zip(ra, rb))
-
-
-def load_themes():
-    found = {}
-    for d in THEME_DIRS:
-        if not d.is_dir():
-            continue
-        for f in sorted(d.glob("*.json")):
+def themes():
+    out = {}
+    for d in (SHARE / "themes", DATA / "sudosoc/themes"):
+        for f in sorted(d.glob("*.json")) if d.is_dir() else ():
             try:
-                t = json.loads(f.read_text())
-            except (json.JSONDecodeError, OSError) as e:
+                t = load(f)
+            except (OSError, ValueError, KeyError) as e:
                 print(f"  skipping {f.name}: {e}", file=sys.stderr)
                 continue
-            if "id" in t and "colors" in t:
-                # Later directories win, so a user copy overrides a system one.
-                t["_path"] = str(f)
-                found[t["id"]] = t
-    return found
+            t["_path"] = str(f)
+            out[t["id"]] = t
+    return out
 
 
-def need(themes, tid):
-    if tid not in themes:
-        print(f"No such theme: {tid}", file=sys.stderr)
-        print("Try: sudosoc-theme list", file=sys.stderr)
+def need(tid):
+    all_ = themes()
+    tid = {"blood-moon": "sudosoc"}.get(tid, tid)      # its successor
+    if tid not in all_:
+        print(f"No such theme: {tid}\nTry: sudosoc-theme list", file=sys.stderr)
         sys.exit(2)
-    return themes[tid]
+    return all_[tid]
 
 
-# ------------------------------------------------------------- generators
+def write(p, s):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(s)
 
 
-def gen_plasma_colors(t):
-    c = t["colors"]
-    # Text on a selection has to be legible against the accent, and which
-    # of black or white that is depends on the accent, not on whether the
-    # theme calls itself dark.
-    r, g, b = hex_to_rgb(c["accent"])
-    if (0.299 * r + 0.587 * g + 0.114 * b) > 150:
-        sel_text = "#0A0A0A"
-    else:
-        sel_text = "#FFFFFF"
-
-    def block(name, bg, fg, extra=""):
-        # The alternate is derived from the block's own background rather
-        # than fixed, or a block whose background already is surface2 gets
-        # two identical colours and banded lists stop banding.
-        alt = mix(bg, c["text"] if t["dark"] else c["bg"], 0.06)
-        return f"""[Colors:{name}]
-BackgroundNormal={rgb_str(bg)}
-BackgroundAlternate={rgb_str(alt)}
-ForegroundNormal={rgb_str(fg)}
-ForegroundInactive={rgb_str(c['muted'])}
-ForegroundActive={rgb_str(c['accent'])}
-ForegroundLink={rgb_str(c['link'])}
-ForegroundVisited={rgb_str(c['accent2'])}
-ForegroundNegative={rgb_str(c['error'])}
-ForegroundNeutral={rgb_str(c['warning'])}
-ForegroundPositive={rgb_str(c['success'])}
-DecorationFocus={rgb_str(c['accent'])}
-DecorationHover={rgb_str(c['accent'])}
-{extra}"""
-
-    return f"""[General]
-Name=SUDOSOC {t['name']}
-ColorScheme=SUDOSOC {t['name']}
-shadeSortColumn=true
-
-[ColorEffects:Disabled]
-Color={rgb_str(c['muted'])}
-ColorAmount=0
-ColorEffect=0
-ContrastAmount=0.65
-ContrastEffect=1
-IntensityAmount=0.1
-IntensityEffect=2
-
-[ColorEffects:Inactive]
-ChangeSelectionColor=true
-Color={rgb_str(c['muted'])}
-ColorAmount=0.025
-ColorEffect=2
-ContrastAmount=0.1
-ContrastEffect=2
-Enable=false
-IntensityAmount=0
-IntensityEffect=0
-
-{block('Button', c['surface2'], c['text'])}
-{block('Complementary', c['bg'], c['text'])}
-{block('Header', c['surface'], c['text'])}
-{block('Header][Inactive', c['surface'], c['muted'])}
-{block('Selection', c['accent'], sel_text)}
-{block('Tooltip', c['surface2'], c['text'])}
-{block('View', c['bg'], c['text'])}
-{block('Window', c['surface'], c['text'])}
-
-[WM]
-activeBackground={rgb_str(c['surface'])}
-activeBlend={rgb_str(c['accent'])}
-activeForeground={rgb_str(c['text'])}
-inactiveBackground={rgb_str(c['bg'])}
-inactiveBlend={rgb_str(c['border'])}
-inactiveForeground={rgb_str(c['muted'])}
-"""
-
-
-def gen_konsole(t):
-    c = t["colors"]
-    # A terminal needs sixteen colours whatever the palette holds, so the
-    # eight that are not in the theme are derived from the ones that are.
-    base = {
-        "Background": c["bg"], "BackgroundIntense": c["surface"],
-        "Foreground": c["text"], "ForegroundIntense": "#FFFFFF",
-        "Color0": c["bg"], "Color0Intense": c["border"],
-        "Color1": c["error"], "Color1Intense": mix(c["error"], "#FFFFFF", .3),
-        "Color2": c["success"], "Color2Intense": mix(c["success"], "#FFFFFF", .3),
-        "Color3": c["warning"], "Color3Intense": mix(c["warning"], "#FFFFFF", .3),
-        "Color4": c["link"], "Color4Intense": mix(c["link"], "#FFFFFF", .3),
-        "Color5": c["accent"], "Color5Intense": mix(c["accent"], "#FFFFFF", .3),
-        "Color6": mix(c["link"], c["success"], .5),
-        "Color6Intense": mix(mix(c["link"], c["success"], .5), "#FFFFFF", .3),
-        "Color7": c["text"], "Color7Intense": "#FFFFFF",
-    }
-    out = [f"[General]\nDescription=SUDOSOC {t['name']}\nOpacity=1\nWallpaper=\n"]
-    for k, v in base.items():
-        out.append(f"[{k}]\nColor={rgb_str(v)}\n")
-    return "\n".join(out)
-
-
-def gen_sddm_conf(t):
-    c = t["colors"]
-    return f"""[General]
-background=background.png
-accent={c['accent']}
-panel={c['surface']}
-border={c['border']}
-text={c['text']}
-muted={c['muted']}
-alert={c['error']}
-backgroundFill={c['bg']}
-"""
-
-
-def gen_plymouth_colors(t):
-    """Plymouth's script language has no include, so the palette is written
-    as assignments that the installer prepends to the chosen splash."""
-    c = t["colors"]
-
-    def scalars(prefix, h):
-        r, g, b = hex_to_rgb(h)
-        return (f"{prefix}_r = {r / 255:.3f};\n"
-                f"{prefix}_g = {g / 255:.3f};\n"
-                f"{prefix}_b = {b / 255:.3f};")
-
-    # Plain scalars rather than array literals: Plymouth's script language
-    # is small, and a splash that will not parse is a black screen at boot
-    # with nothing to read.
-    return (f'# Generated by sudosoc-theme from "{t["name"]}" - do not edit.\n'
-            + scalars("theme_bg", c["bg"]) + "\n"
-            + scalars("theme_accent", c["accent"]) + "\n"
-            + scalars("theme_text", c["text"]) + "\n"
-            + scalars("theme_muted", c["muted"]) + "\n"
-            + scalars("theme_dim", c["border"]) + "\n")
-
-
-def gen_gtk_css(t):
-    c = t["colors"]
-    return f"""/* Generated by sudosoc-theme from "{t['name']}" - do not edit. */
-@define-color accent_color {c['accent']};
-@define-color accent_bg_color {c['accent']};
-@define-color accent_fg_color #FFFFFF;
-@define-color theme_bg_color {c['surface']};
-@define-color theme_base_color {c['bg']};
-@define-color theme_fg_color {c['text']};
-@define-color theme_selected_bg_color {c['accent']};
-@define-color borders {c['border']};
-"""
-
-
-def gen_fastfetch_colors(t):
-    return json.dumps({"display": {"color": {
-        "keys": t["colors"]["accent"], "title": t["colors"]["text"]}}}, indent=2)
-
-
-GENERATORS = {
-    "plasma.colors": gen_plasma_colors,
-    "konsole.colorscheme": gen_konsole,
-    "sddm-theme.conf": gen_sddm_conf,
-    "plymouth-palette.script": gen_plymouth_colors,
-    "gtk.css": gen_gtk_css,
-    "fastfetch-colors.json": gen_fastfetch_colors,
-}
-
-
-# ---------------------------------------------------------------- applying
-
-
-def write(path, content, quiet=False):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content)
-    if not quiet:
-        print(f"  wrote {path}")
-
-
-def run(cmd, quiet=True):
+def quiet(*cmd):
+    """Best effort: a tool that is missing or unhappy is not our failure."""
     try:
-        subprocess.run(cmd, check=False,
-                       stdout=subprocess.DEVNULL if quiet else None,
-                       stderr=subprocess.DEVNULL)
-        return True
-    except (FileNotFoundError, OSError):
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
         return False
 
 
-def apply_theme(t, quiet=False):
+def read(file, *groups_key):
+    *groups, key = groups_key
+    cmd = ["kreadconfig6", "--file", file]
+    for g in groups:
+        cmd += ["--group", g]
+    try:
+        return subprocess.run(cmd + ["--key", key], capture_output=True, text=True, timeout=20).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def setting(file, *path):
+    """setting("kdeglobals", "KDE", "widgetStyle", "kvantum")"""
+    *groups, key, value = path
+    cmd = ["kwriteconfig6", "--file", file]
+    for g in groups:
+        cmd += ["--group", g]
+    return quiet(*cmd, "--key", key, value)
+
+
+# --------------------------------------------------------------- terminal
+
+def konsole_colours(t):
     c = t["colors"]
-    slug = f"SUDOSOC-{t['id']}"
-
-    write(DATA / "color-schemes" / f"{slug}.colors", gen_plasma_colors(t), quiet)
-    write(DATA / "konsole" / f"{slug}.colorscheme", gen_konsole(t), quiet)
-    write(CONFIG / "gtk-3.0" / "sudosoc-accent.css", gen_gtk_css(t), quiet)
-    write(CONFIG / "gtk-4.0" / "sudosoc-accent.css", gen_gtk_css(t), quiet)
-
-    # Pull the accent into GTK's own config without clobbering anything the
-    # user put there: the import line is added once if it is missing.
-    for ver in ("gtk-3.0", "gtk-4.0"):
-        main = CONFIG / ver / "gtk.css"
-        line = '@import url("sudosoc-accent.css");'
-        existing = main.read_text() if main.exists() else ""
-        if line not in existing:
-            main.parent.mkdir(parents=True, exist_ok=True)
-            main.write_text(line + "\n" + existing)
-
-    # Live-apply to a running Plasma session where there is one. A colour
-    # scheme on its own only repaints Breeze; the Plasma style, the icons
-    # and the window decoration are what make the desktop look like
-    # something else, so all of them are set here.
-    if shutil.which("plasma-apply-colorscheme"):
-        run(["plasma-apply-colorscheme", slug])
-    if shutil.which("plasma-apply-desktoptheme") and \
-            Path("/usr/share/plasma/desktoptheme/sudosoc").is_dir():
-        run(["plasma-apply-desktoptheme", "sudosoc"])
-    if shutil.which("kwriteconfig6"):
-        for args in (
-            ["--file", "kdeglobals", "--group", "Icons",
-             "--key", "Theme", "SUDOSOC"],
-            # Breeze, not the SUDOSOC Aurorae theme: that one is written
-            # blind and currently renders no window buttons. It stays
-            # installed for anyone who wants to select it by hand.
-            ["--file", "kwinrc", "--group", "org.kde.kdecoration2",
-             "--key", "library", "org.kde.breeze"],
-            ["--file", "kwinrc", "--group", "org.kde.kdecoration2",
-             "--key", "theme", "Breeze"],
-            ["--file", "ksplashrc", "--group", "KSplash",
-             "--key", "Theme", "com.sudosoc.arch"],
-            ["--file", "ksplashrc", "--group", "KSplash",
-             "--key", "Engine", "KSplashQML"],
-        ):
-            run(["kwriteconfig6"] + args)
-        # Tell the running session to pick the changes up rather than
-        # making the user log out to see them.
-        run(["qdbus", "org.kde.KWin", "/KWin", "reconfigure"])
-        run(["plasma-apply-lookandfeel", "-a", "com.sudosoc.arch"])
-
-    STATE.mkdir(parents=True, exist_ok=True)
-    CURRENT.write_text(t["id"] + "\n")
-
-    if not quiet:
-        print(f"\n  {t['name']} applied.")
-        print(f"  accent {c['accent']}   background {c['bg']}")
-        print("  Konsole: Settings -> Manage Profiles -> Appearance to pick it up.")
-        print("  The login and boot screens need: sudo sudosoc-theme system "
-              + t["id"])
+    white = "#FFFFFF" if t["dark"] else "#000000"
+    base = {"Background": c["bg"], "Foreground": c["text"],
+            "Color0": c["surface2"], "Color1": c["error"], "Color2": c["success"], "Color3": c["warning"],
+            "Color4": mix(c["link"], c["deep"], .35), "Color5": mix(c["error"], c["link"], .5),
+            "Color6": mix(c["link"], c["success"], .45), "Color7": c["text"]}
+    out = [f"[General]\nDescription={'SUDOSOC' if t['id'] == 'sudosoc' else 'SUDOSOC ' + t['name']}\nOpacity=1\n"]
+    for k, v in base.items():
+        out.append(f"[{k}]\nColor={rgbs(v)}\n")
+        out.append(f"[{k}Intense]\nColor={rgbs(c['border'] if k == 'Color0' else mix(v, white, .28))}\n")
+    return "\n".join(out)
 
 
-def _install_wallpaper_images():
-    """The generator writes a wallpaper package's metadata; the image has to
-    be put inside it or Plasma lists an entry that shows nothing."""
-    src = Path("/usr/share/sudosoc/wallpapers")
-    if not src.is_dir():
+def konsole_profile(t):
+    return f"""[Appearance]
+ColorScheme=SUDOSOC-{t['id']}
+Font=JetBrains Mono,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[Cursor Options]
+CursorShape=0
+CustomCursorColor={rgbs(t['colors']['line'])}
+UseCustomCursorColor=true
+
+[General]
+Name=SUDOSOC
+Parent=FALLBACK/
+TerminalMargin=14
+
+[Scrolling]
+HistoryMode=2
+"""
+
+
+# ---------------------------------------------------------- this session
+
+FONT = "{},{},-1,5,{},0,0,0,0,0,0,0,0,0,0,1"
+
+
+def apply(t):
+    c, slug = t["colors"], f"SUDOSOC-{t['id']}"
+    write(DATA / f"konsole/{slug}.colorscheme", konsole_colours(t))
+    write(DATA / "konsole/SUDOSOC.profile", konsole_profile(t))
+    css = "".join(f"@define-color {k} {v};\n" for k, v in {
+        "accent_color": c["line"], "accent_bg_color": c["accent"], "accent_fg_color": "#FFFFFF",
+        "window_bg_color": c["surface"], "window_fg_color": c["text"], "view_bg_color": c["bg"], "view_fg_color": c["text"],
+        "headerbar_bg_color": c["bg"], "headerbar_fg_color": c["text"], "card_bg_color": c["surface2"],
+        "popover_bg_color": c["bg"], "popover_fg_color": c["text"], "borders": c["border"]}.items())
+    css += "button, entry, popover > contents, menu, .menu { border-radius: 0; }\n"
+    for v in ("gtk-3.0", "gtk-4.0"):
+        write(CONFIG / v / "sudosoc-accent.css", "/* Generated by sudosoc-theme - do not edit. */\n" + css)
+        f, line = CONFIG / v / "gtk.css", '@import url("sudosoc-accent.css");'
+        had = f.read_text() if f.exists() else ""
+        if line not in had:
+            write(f, line + "\n" + had)
+    write(CONFIG / "Kvantum/kvantum.kvconfig", "[General]\ntheme=SUDOSOC\n")
+
+    if not shutil.which("kwriteconfig6"):
+        done(t)
+        print("  Plasma is not installed, so only the terminal and GTK were set.")
         return
-    for pkg in Path("/usr/share/wallpapers").glob("SUDOSOC-*"):
-        name = pkg.name.replace("SUDOSOC-", "")
-        img = src / f"sudosoc-{name}.png"
-        if not img.exists():
-            continue
-        dest = pkg / "contents/images"
-        dest.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(img, dest / "2560x1440.png")
-        shutil.copy2(img, pkg / "contents/screenshot.png")
+    first = read("plasmashellrc", "Shell", "ShellPackage") != SHELL
+    if first and not (STATE / "before.json").exists():
+        # what to go back to, for "off"
+        write(STATE / "before.json", json.dumps({
+            "shell": read("plasmashellrc", "Shell", "ShellPackage"), "laf": read("kdeglobals", "KDE", "LookAndFeelPackage"),
+            "style": read("kdeglobals", "KDE", "widgetStyle"), "icons": read("kdeglobals", "Icons", "Theme"),
+            "scheme": read("kdeglobals", "General", "ColorScheme"), "cursor": read("kcminputrc", "Mouse", "cursorTheme"),
+            "plasma": read("plasmarc", "Theme", "name")}))
+    ui, head = "IBM Plex Sans Arabic", "Chakra Petch"
+    for s in (
+            ("kdeglobals", "KDE", "LookAndFeelPackage", "com.sudosoc.arch"), ("kdeglobals", "KDE", "widgetStyle", "kvantum"),
+            ("kdeglobals", "KDE", "DefaultDarkLookAndFeel" if t["dark"] else "DefaultLightLookAndFeel", "com.sudosoc.arch"),
+            ("kdeglobals", "KDE", "AutomaticLookAndFeel", "false"),
+            ("kdeglobals", "Icons", "Theme", "SUDOSOC"), ("kdeglobals", "Sounds", "Theme", "sudosoc"),
+            ("kdeglobals", "General", "font", FONT.format(ui, 10, 400)), ("kdeglobals", "General", "menuFont", FONT.format(ui, 10, 400)),
+            ("kdeglobals", "General", "toolBarFont", FONT.format(ui, 10, 400)), ("kdeglobals", "General", "smallestReadableFont", FONT.format(ui, 8, 400)),
+            ("kdeglobals", "General", "fixed", FONT.format("JetBrains Mono", 10, 400)), ("kdeglobals", "WM", "activeFont", FONT.format(head, 11, 600)),
+            ("kwinrc", "org.kde.kdecoration2", "library", "org.kde.kwin.aurorae"), ("kwinrc", "org.kde.kdecoration2", "theme", "__aurorae__svg__SUDOSOC"),
+            ("kwinrc", "org.kde.kdecoration2", "ButtonsOnLeft", "M"), ("kwinrc", "org.kde.kdecoration2", "ButtonsOnRight", "IAX"),
+            ("ksplashrc", "KSplash", "Engine", "KSplashQML"), ("ksplashrc", "KSplash", "Theme", "com.sudosoc.arch"),
+            ("kcminputrc", "Mouse", "cursorTheme", "SUDOSOC-Blade"), ("plasmarc", "Theme", "name", "sudosoc"),
+            ("konsolerc", "Desktop Entry", "DefaultProfile", "SUDOSOC.profile"), ("konsolerc", "KonsoleWindow", "ShowMenuBarByDefault", "false"),
+            ("kscreenlockerrc", "Greeter", "WallpaperPlugin", "org.kde.image")):
+        setting(*s)
+    # Nudge the running session. The scheme and style are set to themselves
+    # through Plasma's own tools because those also tell open windows.
+    if not quiet("plasma-apply-colorscheme", "SUDOSOC-" + t["id"]):
+        scheme_by_hand("SUDOSOC-" + t["id"])
+    setting("plasmarc", "Theme", "name", "default")
+    quiet("plasma-apply-desktoptheme", "sudosoc")
+    setting("plasmarc", "Theme", "name", "sudosoc")
+    quiet("plasma-apply-cursortheme", "SUDOSOC-Blade")
+    for d in (HOME / ".cache").glob("plasma*svgelements*"):
+        d.unlink(missing_ok=True)
+    (HOME / ".cache/icon-cache.kcache").unlink(missing_ok=True)
+    wallpaper(t.get("wallpaper", "blood-moon"), lock=True)
+    for bus in ("qdbus6", "qdbus"):
+        if shutil.which(bus):
+            quiet(bus, "org.kde.KWin", "/KWin", "reconfigure")
+            break
+    quiet("kbuildsycoca6", "--noincremental")
+    if first:
+        setting("plasmashellrc", "Shell", "ShellPackage", SHELL)
+    # The desktop has to be started again to change its layout or to let go
+    # of drawings it has cached.
+    restart_desktop()
+    done(t)
+    if first:
+        print("  Log out and back in once, so every program starts with the new look.")
 
 
-def apply_system(t):
-    """The parts that live outside the home directory and need root."""
+def restart_desktop():
+    """Only if one is running; an install from a console has none."""
+    if subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "plasmashell"], capture_output=True).returncode:
+        return
+    if not quiet("systemctl", "--user", "restart", "plasma-plasmashell.service"):
+        quiet("kquitapp6", "plasmashell")
+        subprocess.Popen(["plasmashell", "--replace"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def scheme_by_hand(name):
+    """plasma-apply-colorscheme needs a running desktop. During an install
+    from a console there is none, and the scheme is only a set of groups
+    in kdeglobals, so copy them there."""
+    src = Path(f"/usr/share/color-schemes/{name}.colors")
+    if not src.exists():
+        return
+    group = None
+    for line in src.read_text().splitlines():
+        if line.startswith("["):
+            group = line[1:-1].split("][")
+        elif "=" in line and group and group[0].startswith(("Colors:", "ColorEffects:", "WM")):
+            k, v = line.split("=", 1)
+            setting("kdeglobals", *group, k, v)
+    setting("kdeglobals", "General", "ColorScheme", name)
+
+
+def done(t):
+    write(CURRENT, t["id"] + "\n")
+    print(f"  {t['name']} applied to this session.")
+
+
+def wallpaper(name, lock=False):
+    d = Path(f"/usr/share/wallpapers/SUDOSOC-{name}")
+    if not d.is_dir():
+        print(f"  No wallpaper called {name}.", file=sys.stderr)
+        return False
+    quiet("plasma-apply-wallpaperimage", str(d))
+    if lock:
+        for k in ("Image", "PreviewImage"):
+            setting("kscreenlockerrc", "Greeter", "Wallpaper", "org.kde.image", "General", k, f"file://{d}/")
+    return True
+
+
+def off():
+    """Back to plain Plasma. Your old panel layout was never touched: it
+    belongs to the other shell package and is waiting there."""
+    f = STATE / "before.json"
+    b = json.loads(f.read_text()) if f.exists() else {}
+    laf = b.get("laf") if b.get("laf") not in (None, "", "com.sudosoc.arch") else "org.kde.breezedark.desktop"
+    setting("plasmashellrc", "Shell", "ShellPackage", b.get("shell") or "org.kde.plasma.desktop")
+    quiet("plasma-apply-lookandfeel", "-a", laf)
+    for s in (("kdeglobals", "KDE", "widgetStyle", b.get("style") or "Breeze"), ("kdeglobals", "Icons", "Theme", b.get("icons") or "breeze-dark"),
+              ("kdeglobals", "KDE", "LookAndFeelPackage", laf), ("plasmarc", "Theme", "name", b.get("plasma") or "default"),
+              ("kwinrc", "org.kde.kdecoration2", "library", "org.kde.breeze"), ("kwinrc", "org.kde.kdecoration2", "theme", "Breeze"),
+              ("ksplashrc", "KSplash", "Theme", "org.kde.breeze.desktop"), ("kcminputrc", "Mouse", "cursorTheme", b.get("cursor") or "breeze_cursors"),
+              ("kdeglobals", "Sounds", "Theme", "ocean")):
+        setting(*s)
+    for k in ("DefaultDarkLookAndFeel", "DefaultLightLookAndFeel"):
+        quiet("kwriteconfig6", "--file", "kdeglobals", "--group", "KDE", "--key", k, "--delete")
+    for k in ("font", "menuFont", "toolBarFont", "smallestReadableFont", "fixed"):
+        quiet("kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", k, "--delete")
+    quiet("kwriteconfig6", "--file", "kdeglobals", "--group", "WM", "--key", "activeFont", "--delete")
+    quiet("plasma-apply-colorscheme", b.get("scheme") or "BreezeDark")
+    for v in ("gtk-3.0", "gtk-4.0"):
+        g = CONFIG / v / "gtk.css"
+        if g.exists():
+            g.write_text(g.read_text().replace('@import url("sudosoc-accent.css");\n', ""))
+    CURRENT.unlink(missing_ok=True)
+    f.unlink(missing_ok=True)
+    restart_desktop()
+    print("  Plasma's own look is back. Log out and in to finish.")
+    print("  Login and boot screens are system-wide: see tools/uninstall.sh")
+
+
+# --------------------------------------------------------- the whole system
+
+def screen():
+    """The mode of a connected screen, else 1920x1080."""
+    for s in sorted(Path("/sys/class/drm").glob("card*-*/status")):
+        try:
+            if s.read_text().strip() == "connected":
+                m = re.match(r"(\d+)x(\d+)", (s.parent / "modes").read_text())
+                if m and int(m[2]) >= 600:
+                    return int(m[1]), int(m[2])
+        except OSError:
+            pass
+    return 1920, 1080
+
+
+def step(label, *cmd):
+    r = subprocess.run([str(x) for x in cmd], capture_output=True, text=True)
+    if r.returncode:
+        print(f"  [x] {label}\n" + "\n".join("      " + x for x in (r.stderr or r.stdout).strip().splitlines()[-6:]), file=sys.stderr)
+        return False
+    print(f"  [ok] {label}")
+    return True
+
+
+def system(t):
     if os.geteuid() != 0:
         os.execvp("sudo", ["sudo", "-E", sys.argv[0], "system", t["id"]])
-
-    # The Plasma layers - style, decoration, splash, icons, wallpapers -
-    # are regenerated from this palette, so a theme switch changes the
-    # shape of the desktop and not only its colours.
-    gen = Path("/usr/lib/sudosoc/gen-plasma.py")
-    if gen.exists():
-        src = None
-        for d in THEME_DIRS:
-            if (d / f"{t['id']}.json").exists():
-                src = d / f"{t['id']}.json"
-        if src:
-            run([sys.executable, str(gen), str(src), "/usr/share"], quiet=False)
-            _install_wallpaper_images()
-
-    sddm = Path("/usr/share/sddm/themes/sudosoc/theme.conf")
-    if sddm.parent.is_dir():
-        write(sddm, gen_sddm_conf(t))
-
-    pal = Path("/usr/share/sudosoc/plymouth-palette.script")
-    write(pal, gen_plymouth_colors(t))
-
-    # Rebuild whichever splash is selected so it picks the palette up.
-    sel = Path("/usr/share/sudosoc/splash-style")
-    style = sel.read_text().strip() if sel.exists() else "glitch-portal"
-    builder = Path("/usr/lib/sudosoc/build-splash")
-    if builder.exists():
-        run([str(builder), style], quiet=False)
-
-    print(f"\n  System surfaces updated for {t['name']}.")
-    print("  The boot splash changes at the next reboot.")
-
-
-# -------------------------------------------------------------------- cli
-
-
-def cmd_list(themes):
-    cur = CURRENT.read_text().strip() if CURRENT.exists() else ""
-    print()
-    for tid in sorted(themes):
-        t = themes[tid]
-        mark = " *" if tid == cur else "  "
-        kind = "dark " if t["dark"] else "light"
-        print(f"{mark} {tid:<18} {kind}  {t['name']}")
-        print(f"     {' ' * 18}       {t['description']}")
-    print("\n  * = in use\n")
-
-
-def cmd_show(t):
-    print(f"\n  {t['name']}  ({t['id']})")
-    print(f"  {t['description']}")
-    print(f"  {'dark' if t['dark'] else 'light'}   from {t['_path']}\n")
-    for k, v in t["colors"].items():
-        r, g, b = hex_to_rgb(v)
-        print(f"    \033[48;2;{r};{g};{b}m    \033[0m  {k:<10} {v}")
-    print()
+    root, src, py, ok = Path(os.environ.get("SUDOSOC_DATADIR", "/usr/share")), t["_path"], sys.executable, True
+    ok &= step("window frames, panels and colours", py, LIB / "identity/gen_plasma.py", src, root)
+    ok &= step("menus, buttons and fields", py, LIB / "identity/gen_kvantum.py", src, root / "Kvantum")
+    ok &= step("icons", py, LIB / "identity/gen_icons.py", src, root)
+    ok &= step("desktop, login, lock and power screens", py, LIB / "identity/gen_shell.py", src, SHARE / "shell", root)
+    if not ok:
+        return False
+    w, h = screen()
+    write(SHARE / "theme", t["id"] + "\n")
+    if (LIB / "build-splash").exists() and shutil.which("plymouthd"):
+        style = SHARE / "splash-style"
+        ok &= step("boot splash", LIB / "build-splash", style.read_text().strip() if style.exists() else "eclipse", t["id"])
+    if (LIB / "build-grub").exists() and Path("/etc/default/grub").exists():
+        ok &= step("boot menu", LIB / "build-grub", t["id"], f"{w}x{h}")
+    return ok
 
 
 def main():
-    args = sys.argv[1:]
-    if not args or args[0] in ("-h", "--help"):
+    a = sys.argv[1:]
+    cmd = a[0] if a else "help"
+    if cmd in ("help", "-h", "--help"):
         print(__doc__.strip())
         return 0
-
-    themes = load_themes()
-    if not themes:
-        print("No themes found in: " + ", ".join(str(d) for d in THEME_DIRS),
-              file=sys.stderr)
-        return 1
-
-    cmd = args[0]
     if cmd == "list":
-        cmd_list(themes)
-    elif cmd == "current":
-        print(CURRENT.read_text().strip() if CURRENT.exists() else "(none)")
-    elif cmd == "show" and len(args) > 1:
-        cmd_show(need(themes, args[1]))
-    elif cmd == "apply" and len(args) > 1:
-        apply_theme(need(themes, args[1]))
-    elif cmd == "system" and len(args) > 1:
-        apply_system(need(themes, args[1]))
-    elif cmd == "export" and len(args) > 2:
-        t, out = need(themes, args[1]), Path(args[2])
-        for name, fn in GENERATORS.items():
-            write(out / name, fn(t))
-    else:
-        print(__doc__.strip(), file=sys.stderr)
-        return 2
-    return 0
+        cur = CURRENT.read_text().strip() if CURRENT.exists() else ""
+        for tid, t in sorted(themes().items(), key=lambda x: (x[0] != "sudosoc", x[0])):
+            print(f"  {'*' if tid == cur else ' '} {tid:<17}{t['description']}")
+        return 0
+    if cmd == "current":
+        print(CURRENT.read_text().strip() if CURRENT.exists() else "none")
+        return 0
+    if cmd == "off":
+        off()
+        return 0
+    if cmd in ("show", "apply", "system", "set", "wallpaper") and len(a) > 1:
+        if cmd == "wallpaper":
+            return 0 if wallpaper(a[1]) else 2
+        t = need(a[1])
+        if cmd == "show":
+            print(f"  {t['name']} - {t['description']}")
+            for k, v in t["colors"].items():
+                print(f"    \033[48;2;{rgbs(v).replace(',', ';')}m    \033[0m  {k:<10}{v}")
+            return 0
+        if cmd == "system":
+            return 0 if system(t) else 1
+        if cmd == "set":
+            r = subprocess.run([sys.argv[0], "system", t["id"]]).returncode if os.geteuid() else 1
+            if r:
+                return r
+        apply(t)
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

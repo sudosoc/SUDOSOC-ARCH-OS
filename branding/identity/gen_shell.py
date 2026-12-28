@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""
+Assembles the login screen, lock screen, power menu, startup splash and
+launcher from branding/shell, painted from one palette.
+
+  gen_shell.py <palette.json> <shell-src> <datadir>
+"""
+import json
+import shutil
+import sys
+from pathlib import Path
+from core import cut, load, mark_defs, mark_svg, mark, mix, rgbs, wordmark, write  # noqa: F401
+
+SITE = "https://github.com/sudosoc/SUDOSOC-ARCH-OS"
+
+
+def skin(c):
+    keys = {k: c[k] for k in ("bg", "surface", "surface2", "border", "text", "muted",
+                              "accent", "line", "deep", "success", "warning", "error", "link")}
+    keys.update(head="Chakra Petch", body="IBM Plex Sans Arabic")
+    return ".pragma library\n// Generated from the palette - edit the theme, not this.\n" + \
+        "".join(f'var {k} = "{v}";\n' for k, v in keys.items())
+
+
+def word_svg(c):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="1292" height="150" viewBox="0 0 1292 150">'
+            f'{wordmark(c, c["text"])}</svg>\n')
+
+
+def lockup_h(c):
+    """Mark and wordmark on one line, for corners."""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="230" viewBox="0 0 1600 230">'
+            f'<defs>{mark_defs(c)}</defs><g transform="translate(0 0) scale(.174)">{mark(c)}</g>'
+            f'<g transform="translate(300 40)">{wordmark(c, c["text"])}</g></svg>\n')
+
+
+def common(src, dest, c, images=("mark", "wordmark")):
+    dest.mkdir(parents=True, exist_ok=True)
+    for f in (src / "common").glob("*.qml"):
+        shutil.copy(f, dest)
+    write(dest / "skin.js", skin(c))
+    if "mark" in images:
+        write(dest / "images/mark.svg", mark_svg(c, 512))
+    if "wordmark" in images:
+        write(dest / "images/wordmark.svg", word_svg(c))
+    if "lockup" in images:
+        write(dest / "images/lockup.svg", lockup_h(c))
+
+
+def meta(id_, name, structure, **extra):
+    d = {"KPackageStructure": structure,
+         "KPlugin": {"Id": id_, "Name": name, "Version": "2.0", "License": "GPL-2.0-or-later",
+                     "Authors": [{"Name": "SUDOSOC"}], "Website": SITE,
+                     "Description": "SUDOSOC ARCH OS"}}
+    d["KPlugin"].update(extra.pop("plugin", {}))
+    d.update(extra)
+    return json.dumps(d, indent=2)
+
+
+def main():
+    t = load(sys.argv[1] if sys.argv[1] != "-" else None)
+    src, root, c = Path(sys.argv[2]), Path(sys.argv[3]), t["colors"]
+    wall = t.get("wallpaper", "blood-moon")
+    walls = root / "sudosoc/wallpapers"
+
+    def picture(name, dest):
+        for ext in ("jpg", "png"):
+            f = walls / f"{name}.{ext}"
+            if f.exists():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(f, dest)
+                return
+
+    # the shell: our layout, lock screen and power menu, and Plasma's own
+    # desktop for every file that is not here
+    sh = root / "plasma/shells/com.sudosoc.desktop"
+    write(sh / "metadata.json", meta("com.sudosoc.desktop", "SUDOSOC Desktop", "Plasma/Shell",
+                                     **{"X-KDE-ParentApp": "org.kde.plasmashell", "X-Plasma-APIVersion": "2"}))
+    write(sh / "contents/layout.js", (src / "desktop/layout.js").read_text().replace("SUDOSOC-blood-moon", f"SUDOSOC-{wall}"))
+    write(sh / "contents/defaults", "[Desktop]\nContainment=org.kde.plasma.folder\nToolBox=\nRuntimePlatform=Desktop\n\n"
+          "[Desktop][ContainmentActions]\nRightButton;NoModifier=org.kde.contextmenu\nMiddleButton;NoModifier=org.kde.paste\n\n"
+          "[Panel]\nContainment=org.kde.panel\nToolBox=org.kde.paneltoolbox\n[Panel][ContainmentActions]\nRightButton;NoModifier=org.kde.contextmenu\n")
+    common(src, sh / "contents/lockscreen", c, ("lockup",))
+    for f in (src / "lock").iterdir():
+        shutil.copy(f, sh / "contents/lockscreen")
+    common(src, sh / "contents/logout", c, ("mark",))
+    shutil.copy(src / "logout/Logout.qml", sh / "contents/logout")
+
+    # the global theme; Plasma before 6.8 looks for the power menu here
+    lf = root / "plasma/look-and-feel/com.sudosoc.arch"
+    write(lf / "metadata.json", meta("com.sudosoc.arch", "SUDOSOC", "Plasma/LookAndFeel"))
+    common(src, lf / "contents/splash", c)
+    shutil.copy(src / "splash/Splash.qml", lf / "contents/splash")
+    picture(t.get("splash", "eclipse"), lf / "contents/splash/images/background.jpg")
+    common(src, lf / "contents/logout", c, ("mark",))
+    shutil.copy(src / "logout/Logout.qml", lf / "contents/logout")
+    # the card System Settings shows for it
+    if (src / "previews").is_dir():
+        shutil.copytree(src / "previews", lf / "contents/previews", dirs_exist_ok=True)
+    write(lf / "contents/defaults", f"""[kdeglobals][KDE]
+widgetStyle=kvantum
+
+[kdeglobals][General]
+ColorScheme=SUDOSOC-{t['id']}
+
+[kdeglobals][Icons]
+Theme=SUDOSOC
+
+[kdeglobals][Sounds]
+Theme=sudosoc
+
+[plasmarc][Theme]
+name=sudosoc
+
+[Wallpaper]
+Image=SUDOSOC-{wall}
+
+[kcminputrc][Mouse]
+cursorTheme=SUDOSOC-Blade
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__SUDOSOC
+
+[ksplashrc][KSplash]
+Engine=KSplashQML
+Theme=com.sudosoc.arch
+""")
+
+    # the launcher
+    ap = root / "plasma/plasmoids/com.sudosoc.launcher"
+    write(ap / "metadata.json", meta(
+        "com.sudosoc.launcher", "SUDOSOC Launcher", "Plasma/Applet",
+        plugin={"Icon": "sudosoc", "Category": "Application Launchers",
+                "Description": "Linux, Windows and Android applications in one menu"},
+        **{"X-Plasma-API-Minimum-Version": "6.0", "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]}))
+    common(src, ap / "contents/ui", c, ())
+    shutil.copy(src / "launcher/main.qml", ap / "contents/ui")
+    write(ap / "contents/images/mark.svg", mark_svg(c, 512))
+    write(ap / "contents/images/wordmark.svg", word_svg(c))
+
+    # the login screen
+    sd = root / "sddm/themes/sudosoc"
+    common(src, sd, c, ("lockup",))
+    for f in (src / "sddm").iterdir():
+        shutil.copy(f, sd)
+    write(sd / "theme.conf", "[General]\nbackground=background.jpg\n")
+    picture(wall, sd / "background.jpg")
+
+    # the mark, wherever an icon called "sudosoc" is asked for
+    write(root / "icons/hicolor/scalable/apps/sudosoc.svg", mark_svg(c, 256))
+    write(root / "sudosoc/logo.svg", mark_svg(c, 1024))
+    write(root / "sudosoc/wordmark.svg", word_svg(c))
+
+
+if __name__ == "__main__":
+    main()

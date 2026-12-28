@@ -287,21 +287,24 @@ lib/
   40-android.sh             binder, Waydroid, ARM translation, .apk association
   50-security.sh            BlackArch repo, core tools, Arsenal
   55-hardening.sh           firewall, AppArmor, auditd, sysctl, lab/locked modes
-  60-branding.sh            os-release, wallpapers, colours, fastfetch
+  60-branding.sh            system name, terminal, boot splash hook
+  66-settings.sh            the desktop, login, boot menu and Settings
+  67-cursors.sh             the pointer
   70-finalize.sh            verification and the closing summary
 tools/
   doctor.sh                 one-command diagnostics
   uninstall.sh              lists what it would remove; removes only with --yes
-arsenal/
-  arsenal.py                the tool manager
-  catalog.json              the curated catalogue
-  askpass.py                graphical sudo password prompt
-  logo.svg
+  sudosoc-theme             changes the look, all of it or one session
+  build-splash, build-grub  draw the boot splash and the boot menu
+arsenal/                    the tool manager, its catalogue, the password prompt
+settings/                   SUDOSOC Settings, and the skin our windows share
+themes/                     one JSON palette per theme
 branding/
-  make-wallpapers.py        regenerates the wallpapers from the palette
-  wallpapers/
-  sddm/sudosoc/             login screen: Main.qml, theme.conf, background
-  plymouth/sudosoc/         boot splash: script theme, logo, dots
+  identity/                 core.py holds the colours, the corner and the mark;
+                            gen_*.py turn a palette into menus, icons, frames
+  shell/                    login, lock, power, startup, launcher, panel layout
+  boot/                     splash styles and the GRUB drawing
+  cursors/ sounds/ fonts/ terminal/ wallpapers/
 ```
 
 Each module is a function (`step_base`, `step_windows`, …) sourced by
@@ -309,58 +312,68 @@ Each module is a function (`step_base`, `step_windows`, …) sourced by
 
 ## Look
 
-### Login screen
+![Desktop](docs/screenshots/files.jpg)
 
-A theme written for SDDM rather than a recoloured stock one: the wallpaper,
-the mark, and a password field that already has focus. The account picker only
-appears when there is more than one account, since on a single-user machine
-that row says nothing.
+| | |
+|---|---|
+| ![Boot menu](docs/screenshots/grub.jpg) | ![Login](docs/screenshots/login.jpg) |
+| ![Launcher](docs/screenshots/launcher.jpg) | ![Terminal](docs/screenshots/terminal.jpg) |
 
-It is selected through `/etc/sddm.conf.d/10-sudosoc.conf` rather than by editing
-`/etc/sddm.conf`, which the package owns and an update can replace. That also
-gives you the way out: if the greeter ever fails to draw, switch to a TTY with
-Ctrl+Alt+F2 and
+Three rules, applied to every surface:
+
+- **Plate** - dark and flat, with two opposite corners cut.
+- **Slash** - the red stroke of the mark. It means "this one is active".
+- **Depth** - dark blue lies under a selection; it is never a second accent.
+
+Everything is generated from one palette by `branding/identity`, so a theme
+changes menus, buttons, icons, window frames, login, lock, power, splash and
+boot menu together.
 
 ```
-sudo rm /etc/sddm.conf.d/10-sudosoc.conf
+sudosoc-theme list
+sudosoc-theme set arctic      # system files, then this session
+sudosoc-theme off             # plain Plasma and your old panels again
 ```
 
-and SDDM is back to its default on the next start.
+The desktop is a status bar along the top and a dock that moves out of the way.
+Its menu sorts programs by where they came from: Linux, Windows or Android. It
+is its own Plasma shell package (`com.sudosoc.desktop`), so the panel layout you
+had before is not modified - `off` brings it back.
+
+### If something does not draw
+
+| Where | Way out |
+|---|---|
+| Desktop | `sudosoc-theme off`, then log out |
+| Login screen | Ctrl+Alt+F3, log in, `sudo rm /etc/sddm.conf.d/10-sudosoc.conf` |
+| Boot menu | `sudo cp /etc/default/grub.sudosoc-backup /etc/default/grub && sudo grub-mkconfig -o /boot/grub/grub.cfg` |
+
+The installer loads the login theme off screen before selecting it, and keeps
+the old boot menu unless the new one is generated without errors.
 
 ### Boot splash
 
-A Plymouth script theme — the mark, five dots that fill, and a password prompt
-that works for an encrypted root.
-
-This is the only part of the installer that can stop a machine booting, because
-it edits `HOOKS` in `/etc/mkinitcpio.conf` and rebuilds the initramfs. So it
-backs the file up first, checks the edit landed, and if `mkinitcpio` fails it
-puts the original back and rebuilds again before returning — leaving you
-booting exactly as you did before, without the splash. If that second rebuild
-fails too it says so loudly and tells you not to reboot, which is the one
-message that matters at that point.
-
-The `plymouth` hook goes directly after whichever of `udev` or `systemd` the
-system uses; anywhere else and it has no screen to draw on. If `HOOKS` has
-neither, the file is left alone.
-
-### New accounts
-
-The colour scheme and the fastfetch configuration are copied into `/etc/skel`,
-so an account made later starts out looking the same. That matters for the ISO,
-where every account is a later one.
+Three styles - `eclipse`, `slash`, `console` - with a password prompt for an
+encrypted disk. This is the only part of the installer that can stop a machine
+booting, because it edits `HOOKS` in `/etc/mkinitcpio.conf` and rebuilds the
+initramfs. It backs the file up first, checks the edit landed, and if
+`mkinitcpio` fails it restores the original and rebuilds again. If that second
+rebuild fails too it says so loudly and tells you not to reboot.
 
 ## Palette
 
 | Role | Hex |
 |---|---|
-| Background | `#0A0A0A` |
-| Panel | `#141414` |
-| Border | `#242424` |
-| Muted text | `#8A8A8A` |
-| Text | `#E8E6E3` |
-| Accent | `#2A5894` |
-| Alert | `#8B1A26` |
+| Black | `#0A0B0D` |
+| Dark grey | `#1B1E23` |
+| Light charcoal | `#3A3F47` |
+| Dark blood red | `#A3141F` |
+| Dark blue | `#16305A` |
+| Off-white | `#E6E2DA` |
+
+A theme of your own is a JSON file in `~/.local/share/sudosoc/themes`; copy one
+from `themes/` and change the colours. The root half of `sudosoc-theme` reads
+`/usr/share/sudosoc/themes`, so put it there as well for login and boot.
 
 ## Known limits
 
@@ -419,3 +432,8 @@ setting properties that go nowhere.
 ## Licence
 
 MIT.
+
+Bundled work by others: the small glyphs are Material Symbols Sharp by Google
+(Apache 2.0); the fonts are Chakra Petch and IBM Plex Sans Arabic (SIL OFL, texts
+in `branding/fonts`). SUDOSOC ARCH OS is based on Arch Linux and is not an
+official Arch Linux project.

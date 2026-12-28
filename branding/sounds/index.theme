@@ -1,0 +1,9 @@
+[Sound Theme]
+Name=SUDOSOC
+Comment=SUDOSOC ARCH OS sounds
+Inherits=ocean,freedesktop
+Directories=stereo
+Example=theme-demo
+
+[stereo]
+OutputProfile=stereo

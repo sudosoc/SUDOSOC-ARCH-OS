@@ -1,0 +1,18 @@
+# Eclipse - the ring closes around the mark as the system comes up, and
+# opens again on the way down. The startup splash carries on from here.
+mark  = put("mark.png",  cx, cy - 8 * u, 4);
+track = put("track.png", cx, cy, 1);
+for (i = 0; i < 48; i++) {
+    seg[i] = put("seg" + i + ".png", cx, cy, 2);
+    seg[i].sprite.SetOpacity(0);
+}
+fun style_frame(p, t) {
+    lit = p * 48;
+    for (i = 0; i < 48; i++) {
+        o = lit - i;
+        if (o > 1) o = 1;
+        if (o < 0) o = 0;
+        seg[i].sprite.SetOpacity(o);
+    }
+}
+fun style_done() { }
