@@ -61,6 +61,10 @@ step_finalize() {
             'ls /usr/share/sudosoc/splash/styles/*.script >/dev/null 2>&1'
     fi
 
+    if ! skipped cursors; then
+        _check "cursor theme" test -f /usr/share/icons/SUDOSOC/cursors/left_ptr
+    fi
+
     [[ "${DESKTOP:-none}" != "none" ]] && _check "display manager" \
         bash -c 'systemctl is-enabled sddm.service || systemctl is-enabled gdm.service'
 
