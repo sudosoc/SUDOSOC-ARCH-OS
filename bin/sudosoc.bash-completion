@@ -1,0 +1,21 @@
+_sudosoc() {
+    local cur="${COMP_WORDS[COMP_CWORD]}" w=""
+    if (( COMP_CWORD == 1 )); then
+        w="status settings arsenal theme mode run android splash doctor upgrade version help"
+    else
+        case "${COMP_WORDS[1]}" in
+            settings) w="overview themes wallpapers boot security windows android updates devices health about" ;;
+            theme) case "${COMP_WORDS[2]}" in
+                       set|apply|show) w="$(cd /usr/share/sudosoc/themes 2>/dev/null && ls -- *.json | sed 's/\.json$//')" ;;
+                       wallpaper) w="$(cd /usr/share/wallpapers 2>/dev/null && ls -d SUDOSOC-* | sed 's/^SUDOSOC-//')" ;;
+                       *) w="list set show apply wallpaper off current" ;;
+                   esac ;;
+            mode) w="locked lab" ;;
+            android) w="start stop apps" ;;
+            splash) w="$(cd /usr/lib/sudosoc/boot/styles 2>/dev/null && ls -- *.script | sed 's/\.script$//' | grep -vx 'common\|end')" ;;
+            run) mapfile -t COMPREPLY < <(compgen -f -X '!*.@(exe|msi|EXE|MSI)' -- "$cur"; compgen -d -- "$cur"); return ;;
+        esac
+    fi
+    mapfile -t COMPREPLY < <(compgen -W "$w" -- "$cur")
+}
+complete -o filenames -F _sudosoc sudosoc

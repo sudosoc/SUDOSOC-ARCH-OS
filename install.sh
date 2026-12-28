@@ -12,13 +12,13 @@ set -euo pipefail
 
 SUDOSOC_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export SUDOSOC_ROOT
-SUDOSOC_VERSION="0.3.0"
+SUDOSOC_VERSION="$(cat "$SUDOSOC_ROOT/VERSION")"
 
-# shellcheck source=lib/common.sh
-source "$SUDOSOC_ROOT/lib/common.sh"
-for module in 00-preflight 10-base 20-desktop 30-windows 40-android 50-security 55-hardening 60-branding 66-settings 67-cursors 70-finalize; do
+# shellcheck source=installer/common.sh
+source "$SUDOSOC_ROOT/installer/common.sh"
+for _stage in "$SUDOSOC_ROOT"/installer/stages/*.sh; do
     # shellcheck disable=SC1090
-    source "$SUDOSOC_ROOT/lib/${module}.sh"
+    source "$_stage"
 done
 
 DESKTOP=""

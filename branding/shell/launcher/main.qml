@@ -139,6 +139,7 @@ PlasmoidItem {
             id: fl
             property string key
             property string label
+            property string icon
             readonly property bool on: menu.filter === key && !menu.searching
             Layout.fillWidth: true; implicitHeight: 44
             hoverEnabled: true
@@ -146,7 +147,8 @@ PlasmoidItem {
             onClicked: { search.text = ""; menu.filter = key; search.forceActiveFocus() }
             Rectangle { anchors.fill: parent; color: fl.on ? Skin.deep : Skin.surface2; opacity: fl.on ? 1 : fl.containsMouse ? .9 : 0 }
             Rectangle { width: 3; height: parent.height; color: Skin.line; visible: fl.on }
-            Text { anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter } text: fl.label; color: fl.on ? "#FFFFFF" : Skin.text; font.family: Skin.head; font.pixelSize: 16; font.weight: fl.on ? Font.DemiBold : Font.Medium }
+            Kirigami.Icon { x: 14; width: 26; height: 26; anchors.verticalCenter: parent.verticalCenter; source: fl.icon }
+            Text { anchors { left: parent.left; leftMargin: 50; verticalCenter: parent.verticalCenter } text: fl.label; color: fl.on ? "#FFFFFF" : Skin.text; font.family: Skin.head; font.pixelSize: 16; font.weight: fl.on ? Font.DemiBold : Font.Medium }
             Text { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } text: menu.counts[fl.key] ?? 0; color: Skin.muted; font.family: Skin.head; font.pixelSize: 14 }
         }
 
@@ -159,10 +161,10 @@ PlasmoidItem {
                     anchors { fill: parent; rightMargin: 14 }
                     spacing: 2
                     Image { Layout.leftMargin: 14; Layout.topMargin: 14; Layout.bottomMargin: 22; source: "../images/wordmark.svg"; sourceSize.width: 150 }
-                    Filter { key: "all"; label: "Everything" }
-                    Filter { key: "linux"; label: "Linux" }
-                    Filter { key: "windows"; label: "Windows" }
-                    Filter { key: "android"; label: "Android" }
+                    Filter { icon: "applications-all"; key: "all"; label: "Everything" }
+                    Filter { icon: "utilities-terminal"; key: "linux"; label: "Linux" }
+                    Filter { icon: "wine-windows-app"; key: "windows"; label: "Windows" }
+                    Filter { icon: "waydroid"; key: "android"; label: "Android" }
                     Item { Layout.fillHeight: true }
                     KCoreAddons.KUser { id: me }
                     Text { Layout.leftMargin: 14; Layout.fillWidth: true; text: me.fullName || me.loginName; elide: Text.ElideRight; color: Skin.text; font.family: Skin.head; font.pixelSize: 15; font.weight: Font.Medium }

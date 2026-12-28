@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+#
+# sudosoc - one name for everything this system adds.
+#
+#   sudosoc                    how things stand
+#   sudosoc settings [page]    the Settings window
+#   sudosoc arsenal            security tools
+#   sudosoc theme ...          list, set <id>, wallpaper <id>, off
+#   sudosoc mode [lab|locked]  protection
+#   sudosoc run <file.exe>     a Windows program
+#   sudosoc android ...        start, stop, apps
+#   sudosoc splash [style]     the boot splash
+#   sudosoc doctor             a full report, for when something is wrong
+#   sudosoc upgrade [stage]    fetch the latest SUDOSOC and install it
+#   sudosoc version
+#
+set -uo pipefail
+SHARE="${SUDOSOC_SHARE:-/usr/share/sudosoc}"
+if [[ -t 1 ]]; then R=$'\033[0m' B=$'\033[1m' D=$'\033[38;2;143;147;155m' H=$'\033[38;2;202;44;56m' G=$'\033[38;2;94;154;107m' Y=$'\033[38;2;192;138;46m'
+else R='' B='' D='' H='' G='' Y=''; fi
+
+have() { command -v "$1" >/dev/null 2>&1; }
+pass() {  # pass COMMAND ARGS - hand over, or say what would install it
+    local stage="$1"; shift
+    have "$1" || { echo "$1 is not installed. Get it with:  sudosoc upgrade $stage" >&2; exit 127; }
+    exec "$@"
+}
+version() { cat "$SHARE/version" 2>/dev/null || echo "unknown"; }
+
+status() {
+    local mode n v
+    row() { printf '  %s%-12s%s %s%s%s\n' "$D" "$1" "$R" "${3:-}" "$2" "$R"; }
+    printf '\n  %sSUDO%sSOC%s %sARCH OS%s %s\n\n' "$B" "$H" "$R$B" "$R$D" "$R" "$(version)"
+    row "Kernel" "$(uname -r)"
+    have plasmashell && row "Desktop" "Plasma $(plasmashell --version 2>/dev/null | awk '{print $NF}')"
+    row "Theme" "$(sudosoc-theme current 2>/dev/null || echo -)"
+    mode="$(sudosoc-mode --porcelain 2>/dev/null </dev/null | sed -n 's/^mode=//p')"
+    case "$mode" in locked) row "Protection" "locked" "$G" ;; lab) row "Protection" "lab - switch back when you finish" "$Y" ;; *) row "Protection" "not set up" ;; esac
+    if have wine; then v="$(wine --version 2>/dev/null)"; row "Windows" "${v#wine-}"; else row "Windows" "not installed"; fi
+    if ! have waydroid; then row "Android" "not installed"; elif waydroid status 2>/dev/null | grep -q RUNNING; then row "Android" "running" "$G"; else row "Android" "stopped"; fi
+    if ! v="$(systemctl --failed --no-legend --plain 2>/dev/null)"; then n=-1; else n="$(grep -c . <<<"$v")"; fi
+    if (( n < 0 )); then row "Services" "no answer from systemd" "$Y"; elif (( n )); then row "Services" "$n failed - sudosoc settings health" "$Y"; else row "Services" "all running" "$G"; fi
+    row "Disk" "$(df -h --output=avail,size / | awk 'NR==2{print $1" free of "$2}')"
+    printf '\n  %ssudosoc help%s lists the commands.\n\n' "$B" "$R"
+}
+
+upgrade() {
+    local src; src="$(cat "$SHARE/source" 2>/dev/null)"
+    [[ -n "$src" && -d "$src/.git" ]] || src="$HOME/SUDOSOC-ARCH-OS"
+    if [[ ! -d "$src/.git" ]]; then
+        echo "The project folder is gone. Get it back with:" >&2
+        echo "  git clone https://github.com/sudosoc/SUDOSOC-ARCH-OS.git ~/SUDOSOC-ARCH-OS" >&2
+        exit 1
+    fi
+    echo "Installed: $(version)"
+    # Fast-forward only: changes you made in the folder are never overwritten.
+    if ! git -C "$src" pull --ff-only; then
+        echo "Could not update $src. If you changed files there, commit or stash them first." >&2
+        exit 1
+    fi
+    echo "Latest:    $(cat "$src/VERSION")"
+    exec "$src/install.sh" --only="${1:-branding,cursors,settings}"
+}
+
+cmd="${1:-status}"; [[ $# -gt 0 ]] && shift
+case "$cmd" in
+    status)            status ;;
+    settings)          pass settings sudosoc-settings "$@" ;;
+    arsenal)           pass security sudosoc-arsenal "$@" ;;
+    theme)             pass settings sudosoc-theme "${@:-current}" ;;
+    mode)              pass hardening sudosoc-mode "$@" ;;
+    run)               pass windows sudosoc-run-exe "$@" ;;
+    android)           pass android sudosoc-android "$@" ;;
+    splash)            pass settings build-splash "$@" ;;
+    doctor)            pass settings sudosoc-doctor "$@" ;;
+    upgrade)           upgrade "$@" ;;
+    version|--version) version ;;
+    help|-h|--help)    sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) echo "Unknown command: $cmd   (try: sudosoc help)" >&2; exit 2 ;;
+esac

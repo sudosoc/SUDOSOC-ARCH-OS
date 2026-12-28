@@ -1,0 +1,152 @@
+"""Asking the machine questions, and telling it to do things.
+
+Nothing in the window ever waits: a question is a Probe that answers when
+it is ready, and an action goes through the one Runner, which shows what is
+happening in words and keeps the raw output for whoever wants it.
+"""
+import os
+import re
+import shutil
+from datetime import datetime
+from pathlib import Path
+
+from PyQt6.QtCore import QObject, QProcess, QTimer, pyqtSignal
+
+ASKPASS = Path("/usr/lib/sudosoc/sudosoc-askpass")
+KCMS = [Path("/usr/lib/qt6/plugins/plasma/kcms")]
+_live = set()
+
+
+def have(cmd):
+    return shutil.which(cmd) is not None
+
+
+def read(path, default=""):
+    try:
+        return Path(path).read_text().strip()
+    except OSError:
+        return default
+
+
+def os_release():
+    return dict(re.findall(r'^(\w+)="?([^"\n]*)"?$', read("/etc/os-release"), re.M))
+
+
+def version():
+    return read("/usr/share/sudosoc/version", "development copy")
+
+
+def probe(cmd, answer, timeout=30000):
+    """Run cmd; call answer(exit code, output). -1 means it could not run."""
+    if not have(cmd[0]):
+        QTimer.singleShot(0, lambda: answer(-1, ""))
+        return
+    p = QProcess()
+    _live.add(p)
+    p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+    done = []
+
+    def finish(code):
+        if done:
+            return
+        done.append(1)
+        out = bytes(p.readAll()).decode(errors="replace").strip()
+        _live.discard(p)
+        try:
+            answer(code, out)
+        except RuntimeError:            # the window went away first
+            pass
+
+    p.finished.connect(lambda c, _s: finish(c))
+    p.errorOccurred.connect(lambda _e: finish(-1))
+    QTimer.singleShot(timeout, lambda: None if done else p.kill())
+    p.start(cmd[0], cmd[1:])
+
+
+def service(name, answer):
+    """answer("active" | "inactive" | "failed" | "missing")"""
+    probe(["systemctl", "show", name, "-p", "ActiveState,LoadState", "--value"],
+          lambda c, o: answer("missing" if c or "not-found" in o else next((w for w in o.split() if w != "loaded"), "inactive")))
+
+
+def kcms():
+    """The settings panels this Plasma actually has."""
+    return {f.stem for d in KCMS for f in d.rglob("kcm_*.so")} if any(d.is_dir() for d in KCMS) else set()
+
+
+def open_panel(name=None):
+    for prog in ("systemsettings", "kcmshell6"):
+        if have(prog):
+            QProcess.startDetached(prog, [name] if name else [])
+            return True
+    return False
+
+
+# What sudo and pacman say, and what it means.
+MEANS = [
+    (r"no password was provided|a password is required", "Cancelled - no password was entered."),
+    (r"incorrect password|try again", "The password was not accepted."),
+    (r"is not in the sudoers", "This account is not allowed to change the system."),
+    (r"unable to lock database", "Another package manager is running. Close it and try again."),
+    (r"failed to synchronize|could not resolve host|Failed to connect|failed retrieving file", "The download servers could not be reached. Check the network."),
+    (r"not enough free disk space|No space left", "There is not enough free disk space."),
+    (r"conflicting files", "Some files already exist and belong to nobody. Details has the list."),
+]
+
+
+class Runner(QObject):
+    """One action at a time."""
+    started = pyqtSignal(str)
+    line = pyqtSignal(str)
+    finished = pyqtSignal(int, str)       # code, one sentence
+
+    def __init__(self):
+        super().__init__()
+        self.proc, self.text, self.then, self.words = None, "", None, ("", "")
+
+    def busy(self):
+        return self.proc is not None and self.proc.state() != QProcess.ProcessState.NotRunning
+
+    def run(self, args, doing, done="Done.", root=False, then=None):
+        if self.busy():
+            self.line.emit("Still working on the last thing.")
+            return False
+        self.text, self.then, self.words = "", then, (doing, done)
+        self.proc = QProcess(self)
+        env = self.proc.processEnvironment()
+        for k, v in os.environ.items():
+            env.insert(k, v)
+        if root:
+            if ASKPASS.exists():
+                env.insert("SUDO_ASKPASS", str(ASKPASS))
+                args = ["sudo", "-A"] + args
+            else:
+                args = [("pkexec" if have("pkexec") else "sudo")] + args
+        self.proc.setProcessEnvironment(env)
+        self.proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.proc.readyReadStandardOutput.connect(self._read)
+        self.proc.finished.connect(lambda c, _s: self._done(c))
+        self.proc.errorOccurred.connect(lambda e: self._done(127) if e == QProcess.ProcessError.FailedToStart else None)
+        self.started.emit(doing)
+        self.line.emit(f"\n{datetime.now():%H:%M:%S}  {doing}\n$ " + " ".join(args))
+        self.proc.start(args[0], args[1:])
+        return True
+
+    def _read(self):
+        s = bytes(self.proc.readAllStandardOutput()).decode(errors="replace")
+        self.text += s
+        for row in re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", s).splitlines():
+            self.line.emit("  " + row.rsplit("\r", 1)[-1])
+
+    def _done(self, code):
+        if code == 0:
+            says = self.words[1]
+        elif code == 127:
+            says = "That command is not installed."
+        else:
+            says = next((m for r, m in MEANS if re.search(r, self.text, re.I)), "It did not finish. Details has the reason.")
+        then, self.then = self.then, None
+        if code == 0 and then:
+            QTimer.singleShot(0, then)      # the next step reports for both
+            return
+        self.finished.emit(code, says)

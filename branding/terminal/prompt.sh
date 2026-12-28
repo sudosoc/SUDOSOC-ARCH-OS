@@ -13,10 +13,12 @@ __sudosoc_prompt() {
         git diff --quiet --ignore-submodules HEAD 2>/dev/null || dirty='*'
         branch="  \[\e[38;2;127;163;216m\]${branch//\\/}${dirty}"
     fi
-    local who='' tip='❯'
+    local who='' tip='❯' edge='▌'
+    # The bare console has neither character and shows a box instead.
+    [ "$TERM" = linux ] && { tip='>'; edge='|'; }
     [ -n "${SSH_CONNECTION:-}" ] && who='\[\e[38;2;143;147;155m\]\u@\h '
     [ "$EUID" -eq 0 ] && tip='#'
-    PS1="${bar}▌${who}\[\e[1;38;2;230;226;218m\]\w\[\e[0m\]${branch}  \[\e[38;2;210;51;63m\]${tip}\[\e[0m\] "
+    PS1="${bar}${edge}${who}\[\e[1;38;2;230;226;218m\]\w\[\e[0m\]${branch}  \[\e[38;2;210;51;63m\]${tip}\[\e[0m\] "
 }
 case "${PROMPT_COMMAND:-}" in
     *__sudosoc_prompt*) ;;

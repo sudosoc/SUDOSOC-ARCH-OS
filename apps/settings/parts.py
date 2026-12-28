@@ -1,0 +1,305 @@
+"""The pieces the pages are built from."""
+from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPolygonF
+from PyQt6.QtWidgets import (QAbstractItemView, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+                             QPushButton, QSizePolicy, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
+
+from sudosoc_skin import PAL, Card, head_font, muted, plate_path
+
+TONE = {"ok": "success", "warn": "warning", "bad": "error", "off": "muted", "": "text"}
+
+
+def picture(name, size):
+    w = QLabel()
+    w.setPixmap(QIcon.fromTheme(name).pixmap(QSize(size, size)))
+    w.setFixedSize(size, size)
+    return w
+
+
+def button(text, act, main=False, icon=None):
+    b = QPushButton(text)
+    b.setDefault(main)
+    b.setAutoDefault(False)
+    if icon:
+        b.setIcon(QIcon.fromTheme(icon))
+    b.clicked.connect(lambda: act())
+    return b
+
+
+class Page(QWidget):
+    """A page knows its name, its picture and what can be found on it."""
+    title, icon, about, words = "", "", "", ""
+
+    def __init__(self, app):
+        super().__init__()
+        self.app, self.runner = app, app.runner
+        self.v = QVBoxLayout(self)
+        self.v.setContentsMargins(0, 0, 0, 0)
+        self.v.setSpacing(16)
+        self.build()
+        self.v.addStretch(1)
+
+    def build(self):
+        pass
+
+    def shown(self):
+        """Called whenever the page comes to the front."""
+
+    def card(self, title="", subtitle=""):
+        c = Card(title, subtitle)
+        self.v.addWidget(c)
+        return c
+
+
+class Tap(QFrame):
+    """Something you can click that is not a button: a plate that lights up."""
+    clicked = pyqtSignal()
+
+    def __init__(self, height):
+        super().__init__()
+        self.setFixedHeight(height)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton and self.rect().contains(e.position().toPoint()):
+            self.clicked.emit()
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit()
+        else:
+            super().keyPressEvent(e)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        hot = self.underMouse() or self.hasFocus()
+        f = QColor(PAL["deep" if hot else "surface2"])
+        f.setAlphaF(.55 if hot else .5)
+        p.setBrush(f)
+        p.setPen(QPen(QColor(PAL["line" if hot else "border"]), 1.2))
+        p.drawPolygon(plate_path(self.width(), self.height(), 10))
+        p.end()
+
+
+class Tile(Tap):
+    """Picture, name, and a line on what it is for."""
+
+    def __init__(self, icon, name, line, act):
+        super().__init__(72)
+        h = QHBoxLayout(self)
+        h.setContentsMargins(14, 8, 12, 8)
+        h.setSpacing(12)
+        h.addWidget(picture(icon, 40))
+        v = QVBoxLayout()
+        v.setSpacing(1)
+        v.addStretch(1)
+        t = QLabel(name)
+        t.setFont(head_font(11))
+        v.addWidget(t)
+        s = muted(line, 12)
+        v.addWidget(s)
+        v.addStretch(1)
+        h.addLayout(v, 1)
+        self.clicked.connect(lambda: act())
+        self.setAccessibleName(name)
+
+
+class Status(Tap):
+    """One fact about the system: a picture, what it is, how it stands."""
+
+    def __init__(self, icon, name, act):
+        super().__init__(92)
+        h = QHBoxLayout(self)
+        h.setContentsMargins(16, 10, 14, 10)
+        h.setSpacing(14)
+        h.addWidget(picture(icon, 48))
+        v = QVBoxLayout()
+        v.setSpacing(0)
+        v.addStretch(1)
+        v.addWidget(muted(name, 12))
+        self.value = QLabel("...")
+        self.value.setFont(head_font(13))
+        v.addWidget(self.value)
+        self.note = muted("", 12)
+        v.addWidget(self.note)
+        v.addStretch(1)
+        h.addLayout(v, 1)
+        self.clicked.connect(lambda: act())
+        self.setAccessibleName(name)
+
+    def set(self, value, note="", tone=""):
+        self.value.setText(value)
+        self.value.setStyleSheet(f"color:{PAL[TONE[tone]]};")
+        self.note.setText(note)
+
+
+class Row(QWidget):
+    """A check: how it went, what it is, what was found, and the way to fix it."""
+
+    def __init__(self, name):
+        super().__init__()
+        h = QHBoxLayout(self)
+        h.setContentsMargins(0, 5, 0, 5)
+        h.setSpacing(14)
+        self.dot = Dot()
+        h.addWidget(self.dot)
+        v = QVBoxLayout()
+        v.setSpacing(0)
+        t = QLabel(name)
+        t.setFont(head_font(11))
+        v.addWidget(t)
+        self.says = muted("Checking...", 13)
+        self.says.setWordWrap(True)
+        v.addWidget(self.says)
+        h.addLayout(v, 1)
+        self.fix = QPushButton()
+        self.fix.setAutoDefault(False)
+        self.fix.hide()
+        h.addWidget(self.fix)
+        self._act = None
+        self.fix.clicked.connect(lambda: self._act and self._act())
+
+    def set(self, tone, says, fix=None, act=None):
+        self.dot.set(tone)
+        self.says.setText(says)
+        self._act = act
+        self.fix.setVisible(bool(fix))
+        self.fix.setText(fix or "")
+
+
+class Dot(QWidget):
+    """A tick, a slash or a cross, so the colour is not the only sign."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(26, 26)
+        self.tone = "off"
+
+    def set(self, tone):
+        self.tone = tone
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        c = QColor(PAL[TONE[self.tone]])
+        f = QColor(c)
+        f.setAlphaF(.22)
+        p.setBrush(f)
+        p.setPen(QPen(c, 1.2))
+        p.drawPolygon(plate_path(26, 26, 6))
+        p.setPen(QPen(c, 2.4))
+        P = QPointF
+        if self.tone == "ok":
+            p.drawPolyline(QPolygonF([P(7, 13.5), P(11.5, 18), P(19, 9)]))
+        elif self.tone == "bad":
+            p.drawLine(P(8.5, 8.5), P(17.5, 17.5))
+            p.drawLine(P(17.5, 8.5), P(8.5, 17.5))
+        elif self.tone == "warn":
+            p.drawLine(P(13, 7), P(13, 14.5))
+            p.drawPoint(P(13, 18.8))
+        else:
+            p.drawLine(P(8.5, 13), P(17.5, 13))
+        p.end()
+
+
+def rule():
+    f = QFrame()
+    f.setFixedHeight(1)
+    f.setStyleSheet(f"background:{PAL['border']};border:none;")
+    return f
+
+
+def grid(widgets, cols, gap=10):
+    g = QGridLayout()
+    g.setSpacing(gap)
+    for i, w in enumerate(widgets):
+        g.addWidget(w, i // cols, i % cols)
+    for c in range(cols):
+        g.setColumnStretch(c, 1)
+    return g
+
+
+def table(rows):
+    # Padding with spaces does not work: rich text folds a run of them into one.
+    w = QLabel("<table cellpadding='4'>" + "".join(
+        f"<tr><td style='color:{PAL['muted']}; padding-right:30px'>{k}</td><td>{v or '-'}</td></tr>" for k, v in rows) + "</table>")
+    w.setTextFormat(Qt.TextFormat.RichText)
+    w.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    return w
+
+
+class TileArt(QStyledItemDelegate):
+    """Pictures in a grid: a cut plate, a name, and the red edge on the
+    one that is in use."""
+
+    def __init__(self, size, draw):
+        super().__init__()
+        self.size, self.draw = size, draw
+
+    def sizeHint(self, *_):
+        return QSize(self.size.width() + 14, self.size.height() + 44)
+
+    def paint(self, p, o, ix):
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.size.width(), self.size.height()
+        p.translate(o.rect.x() + 6, o.rect.y() + 6)
+        poly = plate_path(w, h, 12)
+        clip = QPainterPath()
+        clip.addPolygon(poly)
+        p.save()
+        p.setClipPath(clip)
+        self.draw(p, w, h, ix.data(Qt.ItemDataRole.UserRole))
+        p.restore()
+        on = bool(o.state & QStyle.StateFlag.State_Selected)
+        hot = bool(o.state & QStyle.StateFlag.State_MouseOver)
+        p.setPen(QPen(QColor(PAL["line"] if on else PAL["muted"] if hot else PAL["border"]), 2.4 if on else 1.2))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPolygon(poly)
+        p.setPen(QColor(PAL["text"] if on or hot else PAL["muted"]))
+        p.setFont(head_font(10.5))
+        p.drawText(QRectF(2, h + 6, w, 24), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, ix.data())
+        p.restore()
+
+
+class Tiles(QListWidget):
+    """A list that lays its tiles out in as many columns as fit, and is
+    exactly as tall as that needs - the page scrolls, not the grid."""
+
+    def __init__(self, size, draw):
+        super().__init__()
+        self.setViewMode(QListWidget.ViewMode.IconMode)
+        self.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.setMovement(QListWidget.Movement.Static)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setMouseTracking(True)
+        self.setStyleSheet("QListWidget{background:transparent;}")
+        self.art = TileArt(size, draw)
+        self.setItemDelegate(self.art)
+
+    def put(self, key, label, on=False):
+        it = QListWidgetItem(label)
+        it.setData(Qt.ItemDataRole.UserRole, key)
+        self.addItem(it)
+        if on:
+            self.setCurrentItem(it)
+
+    def picked(self):
+        it = self.currentItem()
+        return it.data(Qt.ItemDataRole.UserRole) if it else None
+
+    def wheelEvent(self, e):
+        e.ignore()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        s = self.art.sizeHint()
+        cols = max(1, (self.viewport().width() - 1) // s.width())
+        self.setFixedHeight(s.height() * -(-self.count() // cols) + 6)

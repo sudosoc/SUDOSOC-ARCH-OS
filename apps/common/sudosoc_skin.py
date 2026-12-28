@@ -1,0 +1,187 @@
+"""
+What SUDOSOC's own windows share: the palette, the plate and the header.
+
+Buttons, fields and lists are left to the system style, which already
+draws them the SUDOSOC way; without it (on GNOME, say) Qt's Fusion is
+dressed in the same colours.
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPalette, QPen, QPixmap, QPolygonF
+from PyQt6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QSizePolicy, QStyleFactory, QVBoxLayout, QWidget
+
+STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "sudosoc"
+THEME_DIRS = [Path("/usr/share/sudosoc/themes"), Path.home() / ".local/share/sudosoc/themes",
+              Path(__file__).resolve().parents[1].parent / "themes"]
+for _d in (Path("/usr/lib/sudosoc/identity"), Path(__file__).resolve().parents[1].parent / "branding/identity"):
+    if _d.is_dir():
+        sys.path.insert(0, str(_d))
+        break
+from core import DEFAULT, load  # noqa: E402
+
+HEAD, BODY, MONO = "Chakra Petch", "IBM Plex Sans Arabic", "JetBrains Mono"
+
+
+def themes():
+    out = {}
+    for d in reversed(THEME_DIRS):
+        for f in sorted(d.glob("*.json")) if d.is_dir() else ():
+            try:
+                t = load(f)
+                out[t["id"]] = t
+            except (OSError, ValueError, KeyError):
+                continue
+    return out
+
+
+def current():
+    f = STATE / "theme"
+    return f.read_text().strip() if f.exists() else ""
+
+
+def palette():
+    t = themes().get(current()) or themes().get("sudosoc")
+    return dict(t["colors"]) if t else dict(DEFAULT, line="#CA2C38", deep="#16305A", hot="#D21F2A", onhover="#FFFFFF")
+
+
+PAL = palette()
+
+
+def head_font(size, weight=QFont.Weight.DemiBold):
+    f = QFont(HEAD)
+    f.setPointSizeF(size)
+    f.setWeight(weight)
+    return f
+
+
+def dress(app):
+    """Colours for Qt, and the system style where it is installed."""
+    if "kvantum" in (k.lower() for k in QStyleFactory.keys()) and Path("/usr/share/Kvantum/SUDOSOC").is_dir():
+        app.setStyle("kvantum")
+    else:
+        app.setStyle("Fusion")
+        p, R, c = QPalette(), QPalette.ColorRole, PAL
+        for r, k in ((R.Window, "surface"), (R.WindowText, "text"), (R.Base, "bg"), (R.AlternateBase, "surface"), (R.Text, "text"),
+                     (R.Button, "surface2"), (R.ButtonText, "text"), (R.Highlight, "deep"), (R.PlaceholderText, "muted"),
+                     (R.ToolTipBase, "bg"), (R.ToolTipText, "text"), (R.Link, "link")):
+            p.setColor(r, QColor(c[k]))
+        p.setColor(R.HighlightedText, QColor("#FFFFFF"))
+        app.setPalette(p)
+    f = QFont(BODY)
+    f.setPointSizeF(10.5)
+    app.setFont(f)
+
+
+def plate_path(w, h, k, o=.5):
+    return QPolygonF([QPointF(*p) for p in ((k, o), (w - o, o), (w - o, h - k), (w - k, h - o), (o, h - o), (o, k), (k, o))])
+
+
+class Plate(QFrame):
+    """A card with two cut corners."""
+
+    def __init__(self, cut=12, fill="surface2", line="border", parent=None):
+        super().__init__(parent)
+        self.cut, self.fill, self.line, self.mix = cut, fill, line, .55
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        f = QColor(PAL[self.fill])
+        f.setAlphaF(self.mix)
+        p.setBrush(f)
+        e = QColor(PAL[self.line])
+        e.setAlphaF(.7)
+        p.setPen(QPen(e, 1))
+        w, h, k = self.width(), self.height(), self.cut
+        p.drawPolygon(plate_path(w, h, k))
+        p.setPen(QPen(QColor(PAL["line"]), 1.6))
+        p.drawLine(QPointF(.5, k), QPointF(k, .5))
+        p.drawLine(QPointF(w - k, h - .5), QPointF(w - .5, h - k))
+        p.end()
+
+
+class Card(Plate):
+    def __init__(self, title="", subtitle=""):
+        super().__init__(14)
+        self.v = QVBoxLayout(self)
+        self.v.setContentsMargins(22, 18, 22, 18)
+        self.v.setSpacing(10)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        if title:
+            t = QLabel(title)
+            t.setFont(head_font(13.5))
+            self.v.addWidget(t)
+        if subtitle:
+            s = muted(subtitle)
+            s.setWordWrap(True)
+            self.v.addWidget(s)
+
+    def add(self, w):
+        self.v.addWidget(w)
+        return w
+
+    def row(self, *widgets):
+        h = QHBoxLayout()
+        h.setSpacing(8)
+        for w in widgets:
+            h.addWidget(w)
+        h.addStretch(1)
+        self.v.addLayout(h)
+        return h
+
+
+def muted(text="", size=None):
+    w = QLabel(text)
+    w.setStyleSheet(f"color:{PAL['muted']};" + (f"font-size:{size}px;" if size else ""))
+    return w
+
+
+class Mark(QLabel):
+    def __init__(self, h=34):
+        super().__init__()
+        self.setFixedSize(h, h)
+        for f in (Path("/usr/share/sudosoc/logo.svg"), Path("/usr/share/icons/hicolor/scalable/apps/sudosoc.svg")):
+            if f.exists():
+                r = self.devicePixelRatioF()
+                px = QIcon(str(f)).pixmap(int(h * r), int(h * r))
+                px.setDevicePixelRatio(1)
+                self.setPixmap(px.scaled(h, h, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+                break
+
+
+class Header(QWidget):
+    """Mark, name, and whatever the window puts on the right."""
+
+    def __init__(self, title, subtitle=""):
+        super().__init__()
+        self.h = QHBoxLayout(self)
+        self.h.setContentsMargins(22, 14, 22, 14)
+        self.h.setSpacing(12)
+        self.h.addWidget(Mark(36))
+        v = QVBoxLayout()
+        v.setSpacing(0)
+        t = QLabel(title)
+        t.setFont(head_font(16))
+        v.addWidget(t)
+        if subtitle:
+            v.addWidget(muted(subtitle, 12))
+        self.h.addLayout(v)
+        self.h.setStretch(1, 1)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor(PAL["bg"]))
+        p.fillRect(0, self.height() - 1, self.width(), 1, QColor(PAL["border"]))
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        h, w = self.height(), 90
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(PAL["line"]))
+        p.drawPolygon(QPolygonF([QPointF(22, h - 3), QPointF(22 + w, h - 3), QPointF(22 + w - 3, h), QPointF(19, h)]))
+        p.end()
+
+
+LOG_STYLE = f"QPlainTextEdit {{ font-family:'{MONO}'; font-size:12px; color:{PAL['muted']}; }}"

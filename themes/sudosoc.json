@@ -4,6 +4,7 @@
   "description": "Black, dark blood red, dark blue, two greys and off-white. The house palette.",
   "dark": true,
   "wallpaper": "blood-moon",
+  "desktop": "crest",
   "splash": "eclipse",
   "colors": {
     "bg": "#0A0B0D",
