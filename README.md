@@ -38,9 +38,25 @@ without nested virtualisation.
 
 ## Install
 
+### On a fresh Arch install with no user account yet
+
+`install.sh` refuses to run as root, because `makepkg` will not build AUR
+packages as root. Run the bootstrap once as root first — it installs sudo and
+git, adds the VM guest tools when you are in a virtual machine, creates a
+wheel user and clones the project into its home:
+
 ```bash
-git clone <your-repo-url> sudosoc-arch-os
-cd sudosoc-arch-os
+curl -sL https://raw.githubusercontent.com/sudosoc/SUDOSOC-ARCH-OS/main/bootstrap.sh | bash
+passwd sudosoc
+su - sudosoc
+cd ~/SUDOSOC-ARCH-OS && ./install.sh
+```
+
+### If you already have a user with sudo
+
+```bash
+git clone https://github.com/sudosoc/SUDOSOC-ARCH-OS.git
+cd SUDOSOC-ARCH-OS
 chmod +x install.sh
 ./install.sh
 ```
@@ -112,6 +128,7 @@ compare it against blackarch.org before running it.
 ## Layout
 
 ```
+bootstrap.sh                root-side first step: sudo, git, guest tools, user
 install.sh                  orchestrator; parses options, asks, runs the modules
 lib/
   common.sh                 logging, prompts, package helpers
