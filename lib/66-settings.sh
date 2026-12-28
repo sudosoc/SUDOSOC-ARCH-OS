@@ -12,6 +12,7 @@ step_settings() {
     _settings_deps
     _settings_themes
     _settings_splash
+    _settings_plasma
     _settings_tools
     _settings_app
     _settings_first_theme
@@ -54,6 +55,26 @@ _settings_splash() {
         name="$(basename "$d")"
         run sudo install -d -m 755 "/usr/share/sudosoc/splash/assets/$name"
         run_sh "sudo install -m 644 '$d'*.png '/usr/share/sudosoc/splash/assets/$name/'"
+    done
+}
+
+# The Plasma identity: style, window decoration, startup splash, icons and
+# wallpaper packages. A colour scheme on its own leaves Breeze's shapes,
+# Breeze's icons and Breeze's splash in place - which is most of what you
+# actually see.
+_settings_plasma() {
+    log "Plasma identity..."
+    run sudo install -d -m 755 /usr/lib/sudosoc
+    run sudo install -m 755 "$SUDOSOC_ROOT/branding/plasma/gen-plasma.py" \
+        /usr/lib/sudosoc/gen-plasma.py
+
+    # Wallpapers have to live where the generator expects them before the
+    # packages that point at them are built.
+    run sudo install -d -m 755 /usr/share/sudosoc/wallpapers
+    local wp
+    for wp in "$SUDOSOC_ROOT"/branding/wallpapers/*.png; do
+        [[ -f "$wp" ]] || continue
+        run sudo install -m 644 "$wp" /usr/share/sudosoc/wallpapers/
     done
 }
 

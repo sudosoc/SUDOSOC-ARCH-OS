@@ -280,11 +280,33 @@ def apply_theme(t, quiet=False):
             main.parent.mkdir(parents=True, exist_ok=True)
             main.write_text(line + "\n" + existing)
 
-    # Live-apply to a running Plasma session where there is one.
+    # Live-apply to a running Plasma session where there is one. A colour
+    # scheme on its own only repaints Breeze; the Plasma style, the icons
+    # and the window decoration are what make the desktop look like
+    # something else, so all of them are set here.
     if shutil.which("plasma-apply-colorscheme"):
         run(["plasma-apply-colorscheme", slug])
-    if shutil.which("plasma-apply-desktoptheme"):
-        run(["plasma-apply-desktoptheme", "breeze-dark" if t["dark"] else "breeze"])
+    if shutil.which("plasma-apply-desktoptheme") and \
+            Path("/usr/share/plasma/desktoptheme/sudosoc").is_dir():
+        run(["plasma-apply-desktoptheme", "sudosoc"])
+    if shutil.which("kwriteconfig6"):
+        for args in (
+            ["--file", "kdeglobals", "--group", "Icons",
+             "--key", "Theme", "SUDOSOC"],
+            ["--file", "kwinrc", "--group", "org.kde.kdecoration2",
+             "--key", "library", "org.kde.kwin.aurorae"],
+            ["--file", "kwinrc", "--group", "org.kde.kdecoration2",
+             "--key", "theme", "__aurorae__svg__SUDOSOC"],
+            ["--file", "ksplashrc", "--group", "KSplash",
+             "--key", "Theme", "com.sudosoc.arch"],
+            ["--file", "ksplashrc", "--group", "KSplash",
+             "--key", "Engine", "KSplashQML"],
+        ):
+            run(["kwriteconfig6"] + args)
+        # Tell the running session to pick the changes up rather than
+        # making the user log out to see them.
+        run(["qdbus", "org.kde.KWin", "/KWin", "reconfigure"])
+        run(["plasma-apply-lookandfeel", "-a", "com.sudosoc.arch"])
 
     STATE.mkdir(parents=True, exist_ok=True)
     CURRENT.write_text(t["id"] + "\n")
@@ -297,10 +319,40 @@ def apply_theme(t, quiet=False):
               + t["id"])
 
 
+def _install_wallpaper_images():
+    """The generator writes a wallpaper package's metadata; the image has to
+    be put inside it or Plasma lists an entry that shows nothing."""
+    src = Path("/usr/share/sudosoc/wallpapers")
+    if not src.is_dir():
+        return
+    for pkg in Path("/usr/share/wallpapers").glob("SUDOSOC-*"):
+        name = pkg.name.replace("SUDOSOC-", "")
+        img = src / f"sudosoc-{name}.png"
+        if not img.exists():
+            continue
+        dest = pkg / "contents/images"
+        dest.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(img, dest / "2560x1440.png")
+        shutil.copy2(img, pkg / "contents/screenshot.png")
+
+
 def apply_system(t):
     """The parts that live outside the home directory and need root."""
     if os.geteuid() != 0:
         os.execvp("sudo", ["sudo", "-E", sys.argv[0], "system", t["id"]])
+
+    # The Plasma layers - style, decoration, splash, icons, wallpapers -
+    # are regenerated from this palette, so a theme switch changes the
+    # shape of the desktop and not only its colours.
+    gen = Path("/usr/lib/sudosoc/gen-plasma.py")
+    if gen.exists():
+        src = None
+        for d in THEME_DIRS:
+            if (d / f"{t['id']}.json").exists():
+                src = d / f"{t['id']}.json"
+        if src:
+            run([sys.executable, str(gen), str(src), "/usr/share"], quiet=False)
+            _install_wallpaper_images()
 
     sddm = Path("/usr/share/sddm/themes/sudosoc/theme.conf")
     if sddm.parent.is_dir():
