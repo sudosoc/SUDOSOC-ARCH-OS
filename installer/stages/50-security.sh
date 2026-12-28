@@ -114,70 +114,77 @@ _security_core_tools() {
 }
 
 _security_install_arsenal() {
+    [[ "${_ARSENAL_DONE:-0}" == "1" ]] && return 0
+    _ARSENAL_DONE=1
     step "SUDOSOC Arsenal"
 
     log "GUI dependencies..."
-    pac_install python-pyqt6 python-pyqt6-sip qt6-svg
+    # The catalogue of programs with their pictures, and what reads those.
+    pac_install python-pyqt6 python-pyqt6-sip qt6-svg kimageformats libjxl archlinux-appstream-data
     install_identity_code
+    install_common_code
 
     local src="$SUDOSOC_ROOT/apps/arsenal"
-    [[ -d "$src" ]] || { warn "No apps/arsenal directory - skipped."; return 0; }
-
     log "Copying Arsenal..."
-    run sudo install -d -m 755 /usr/lib/sudosoc
-    run sudo install -m 644 "$src/arsenal.py"   /usr/lib/sudosoc/arsenal.py
-    run sudo install -m 644 "$src/catalog.json" /usr/lib/sudosoc/catalog.json
-    run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/askpass.py" /usr/lib/sudosoc/sudosoc-askpass
-
-    write_root_file /usr/local/bin/sudosoc-arsenal <<'EOF'
-#!/usr/bin/env bash
-# SUDOSOC OS - launch Arsenal.
-#
-# Detached by default: a desktop application should not hold the terminal
-# you started it from, and closing that terminal should not take the window
-# with it. Output goes to a log instead of the screen. Pass --debug to keep
-# it in the foreground when you need to see a traceback.
-set -uo pipefail
-
-APP=/usr/lib/sudosoc/arsenal.py
-
-if [[ "${1:-}" == "--debug" ]]; then
-    shift
-    exec python3 "$APP" "$@"
-fi
-
-log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/sudosoc"
-mkdir -p "$log_dir"
-log="$log_dir/arsenal.log"
-
-setsid python3 "$APP" "$@" >>"$log" 2>&1 </dev/null &
-pid=$!
-disown "$pid" 2>/dev/null || true
-
-# If it dies immediately, say so rather than exiting silently on a failure.
-sleep 0.6
-if ! kill -0 "$pid" 2>/dev/null; then
-    echo "Arsenal exited at once. Last lines of $log:" >&2
-    tail -n 15 "$log" >&2
-    exit 1
-fi
-EOF
-    run sudo chmod 755 /usr/local/bin/sudosoc-arsenal
+    run sudo install -d -m 755 /usr/lib/sudosoc/arsenal
+    run_sh "sudo install -m 644 '$src'/*.py '$src/catalog.json' /usr/lib/sudosoc/arsenal/"
+    local old
+    for old in /usr/lib/sudosoc/arsenal.py /usr/lib/sudosoc/catalog.json; do
+        [[ -e "$old" ]] && run sudo rm -- "$old"
+    done
+    install_window_command arsenal /usr/lib/sudosoc/arsenal/arsenal.py
 
     write_root_file /usr/share/applications/sudosoc-arsenal.desktop <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=SUDOSOC Arsenal
-Name[ar]=ترسانة SUDOSOC
-Comment=Browse, install and remove security tools
-Comment[ar]=تصفّح وثبّت وامسح أدوات الأمن
-Exec=/usr/local/bin/sudosoc-arsenal
+Name=Arsenal
+Name[ar]=الترسانة
+GenericName=Programs and tools
+GenericName[ar]=برامج وأدوات
+Comment=Find, install and remove programs and security tools
+Comment[ar]=دوّر على البرامج وأدوات الأمن ونصّبها وامسحها
+Exec=sudosoc-arsenal %u
 Icon=sudosoc-arsenal
 StartupWMClass=sudosoc-arsenal
 Terminal=false
 Categories=System;Security;PackageManager;
-Keywords=security;pentest;tools;blackarch;أدوات;أمن;
+Keywords=software;store;programs;apps;install;discover;flathub;aur;security;pentest;tools;blackarch;برامج;أدوات;أمن;
+MimeType=application/vnd.flatpak.ref;x-scheme-handler/appstream;x-scheme-handler/flatpak+https;
 EOF
-
+    _security_one_store
     ok "Arsenal installed - run it from the menu or with: sudosoc-arsenal"
+}
+
+# Discover does a part of what Arsenal does, and finds none of the security
+# tools. It stays installed, because Plasma's packages ask for it, but it
+# leaves the menu, and whatever asks for it gets Arsenal. Everything is under
+# /usr/local, so removing these files brings Discover back.
+_security_one_store() {
+    log "One place for programs..."
+    pac_install flatpak || true
+    if have_cmd flatpak; then
+        run_sh "sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo" \
+            || warn "Flathub could not be added. Arsenal offers it again on its first page."
+        # About a minute; without it Flathub's programs appear later.
+        run_sh "sudo flatpak update --appstream flathub >/dev/null 2>&1" || true
+    fi
+    run sudo install -d -m 755 /usr/local/share/applications
+    write_root_file /usr/local/bin/plasma-discover <<'EOF'
+#!/usr/bin/env bash
+# Sends Discover's requests to Arsenal; /usr/bin/plasma-discover is untouched.
+for a in "$@"; do case "$a" in *update*|*Update*) exec sudosoc-settings Updates ;; -*) ;; *) exec sudosoc-arsenal "$a" ;; esac; done
+exec sudosoc-arsenal
+EOF
+    run sudo chmod 755 /usr/local/bin/plasma-discover
+    local n
+    for n in org.kde.discover org.kde.discover.urlhandler org.kde.discover.flatpak org.kde.discover.appstreampreview; do
+        write_root_file "/usr/local/share/applications/$n.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Arsenal
+Exec=sudosoc-arsenal %u
+Icon=sudosoc-arsenal
+NoDisplay=true
+EOF
+    done
 }

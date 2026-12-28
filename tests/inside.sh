@@ -36,7 +36,7 @@ windows-installed)
     t "Windows writes there" bash -c "timeout 120 wine cmd /c 'echo hello>S:\\back.txt'; grep -q hello ~/Shared/back.txt"
     t "An .exe has its opener" bash -c 'has "$@"' _ sudosoc-wine-exe xdg-mime query default application/vnd.microsoft.portable-executable ;;
 security-installed)
-    t "Arsenal knows its tools" python3 -c 'import json,subprocess; json.load(open("/usr/lib/sudosoc/catalog.json"))'
+    t "Arsenal knows its tools" python3 -c 'import sys; sys.path.insert(0, "/usr/lib/sudosoc/arsenal"); import store; s = store.Store("/usr/lib/sudosoc/arsenal/catalog.json"); r = [i.name[0] for i in s.search("metasploit")]; print(r, len(s.tools)); assert "Metasploit" in r and "blackarch" in {k for t in s.tools for k in t.src}'
     t "nmap runs" nmap --version
     t "Locked mode" sudo sudosoc-mode locked
     t "Lab mode" sudo sudosoc-mode lab ;;

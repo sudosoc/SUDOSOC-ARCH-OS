@@ -45,6 +45,12 @@ if grep -F '[--]' install.log | grep -vE "$allowed"; then echo "^ these should h
 echo "== installed"; as bash tests/inside.sh "$group" installed || bad=1
 docker restart -t 60 "$box" >/dev/null; settle
 echo "== after a restart"; as bash tests/inside.sh "$group" rebooted || bad=1
+if [[ "$group" == desktop ]] && compgen -G '/dev/dri/*' >/dev/null; then
+    echo "== a real session"
+    docker exec "$box" pacman -S --noconfirm --needed wayland plasma-wayland-protocols gcc spectacle >/dev/null
+    as bash tests/session.sh /home/tester/pictures || bad=1
+    docker cp "$box:/home/tester/pictures" . >/dev/null || true
+fi
 docker exec "$box" systemctl --failed --no-legend --plain || true
 (( bad )) && echo "$group: something is wrong" || echo "$group: all good"
 exit $bad

@@ -3,7 +3,7 @@ import json
 from PyQt6.QtWidgets import QCheckBox, QLabel, QMessageBox, QVBoxLayout, QWidget
 
 import system
-from parts import Page, Row, Tile, button, grid, rule, table
+from parts import Page, Row, Tile, button, grid, table
 from sudosoc_skin import PAL, head_font, muted
 
 
@@ -14,6 +14,7 @@ class Updates(Page):
     def build(self):
         self.box = c = self.card()
         self.state = c.add(Row("Packages"))
+        self.others = c.add(Row("Flathub and the AUR"))
         self.back = c.add(Row("A way back"))
         self.list = None
         self.go = button("Update everything", self.update_all, True)
@@ -40,11 +41,12 @@ class Updates(Page):
 
     def ready(self, *_):
         p = self.plan
-        self.go.setEnabled(bool(p.get("packages")) and not p.get("locked") and p.get("free_gb", 0) >= 3 and (self.news.isHidden() or self.read.isChecked()))
+        self.go.setEnabled(bool(p.get("packages") or p.get("flatpaks")) and not p.get("locked") and p.get("free_gb", 0) >= 3 and (self.news.isHidden() or self.read.isChecked()))
 
     def shown(self):
         self.state.set("off", "Checking...")
         self.back.set("off", "Checking...")
+        self.others.set("off", "Checking...")
         self.own.set("ok", system.version())
         self.plan = {}
         self.ready()
@@ -73,7 +75,10 @@ class Updates(Page):
             big = sum(r["heavy"] for r in rows)
             self.state.set("warn", f"{len(rows)} waiting" + (f", {big} of them important" if big else "") + f". Last update: {p['last']}.")
             self.list = table([(r["name"], f"{r['old']}  &rarr;  {r['new']}") for r in rows[:10]] + ([("and more", f"{len(rows) - 10} others")] if len(rows) > 10 else []))
-            self.box.v.insertWidget(2, self.list)
+            self.box.v.insertWidget(3, self.list)
+        box, aur = p.get("flatpaks") or [], p.get("aur") or []
+        says = ([f"{len(box)} from Flathub, updated with the rest"] if box else []) + ([f"{len(aur)} from the AUR, which you look at yourself"] if aur else [])
+        self.others.set("warn" if says else "ok", ". ".join(says) + "." if says else "Nothing waiting.", *(("Look in a terminal", lambda: self.app.terminal("yay -Sua || paru -Sua")) if aur else ()))
         self.back.set(*(("ok", "A snapshot is taken first.") if p["snapshots"] else ("warn", "Snapshots are off, so a bad update cannot be undone.", "Turn on", lambda: self.app.go("Snapshots"))))
         while self.nv.count():
             self.nv.takeAt(0).widget().deleteLater()
@@ -97,7 +102,7 @@ class Updates(Page):
         self.ready()
 
     def update_all(self):
-        n = len(self.plan.get("packages") or ())
+        n = len(self.plan.get("packages") or ()) + len(self.plan.get("flatpaks") or ())
         if QMessageBox.question(self, "Update everything", f"Install {n} updates now?\nKeep the computer on until it finishes.") == QMessageBox.StandardButton.Yes:
             self.app.details(True)
             self.runner.run(["sudosoc-update", "--apply", "--news-read"], "Updating. Keep the computer on...", "Updated. Details says if anything is left to do.", root=True)

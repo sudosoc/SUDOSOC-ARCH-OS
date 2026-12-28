@@ -17,7 +17,7 @@ class About(Page):
         c = self.card("Where to go")
         run = self.runner.run
         web = lambda u: (lambda: run(["xdg-open", u], "Opening the browser...", "Opened in the browser."))
-        c.row(button("Project on GitHub", web("https://github.com/sudosoc/SUDOSOC-ARCH-OS")), button("sudosoc.com", web("https://sudosoc.com")), button("Hardware details", lambda: run(["kinfocenter"], "Info Center is open.", "Closed.")))
+        c.row(button("Project on GitHub", web("https://github.com/sudosoc/SUDOSOC-ARCH-OS")), button("sudosoc.com", web("https://sudosoc.com")), button("Hardware details", lambda: self.app.go("Hardware")))
         c = self.card("Made with")
         t = QLabel("Based on Arch Linux; not an official Arch Linux project. The desktop is KDE Plasma. Windows programs run through Wine, Android through Waydroid. "
                    "Small glyphs are Material Symbols by Google (Apache 2.0). Fonts are Chakra Petch, IBM Plex Sans Arabic and JetBrains Mono (SIL OFL).")

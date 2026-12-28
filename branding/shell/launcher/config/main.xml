@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="pinned" type="StringList"><default></default></entry>
+    <entry name="hidden" type="StringList"><default></default></entry>
+    <entry name="rail" type="StringList"><label>Entries of the left column that are switched off</label><default></default></entry>
+    <entry name="start" type="String"><default>all</default></entry>
+    <entry name="icon" type="Int"><default>48</default><min>32</min><max>80</max></entry>
+  </group>
+</kcfg>

@@ -79,6 +79,11 @@ MEANS = [
     (r"unable to lock database", "Another package manager is running. Close it and try again."),
     (r"failed to synchronize|could not resolve host|Failed to connect|failed retrieving file", "The download servers could not be reached. Check the network."),
     (r"not enough free disk space|No space left", "There is not enough free disk space."),
+    (r"required by|breaks dependency", "Something else needs it, so it stays. Details names what."),
+    (r"One or more PGP signatures could not be verified|unknown public key", "Its author's key is not known here. Install it from a terminal, where you can be asked about the key."),
+    (r"A failure occurred in|error making", "It could not be built. Details has the reason."),
+    (r"Automatic time synchronization is enabled|NTP not supported", "The automatic clock did not let go. Try again."),
+    (r"target not found", "It is no longer on offer. Refresh the list."),
     (r"conflicting files", "Some files already exist and belong to nobody. Details has the list."),
 ]
 
@@ -105,9 +110,10 @@ class Runner(QObject):
         env = self.proc.processEnvironment()
         for k, v in os.environ.items():
             env.insert(k, v)
+        if ASKPASS.exists():                # also for a program that calls sudo itself
+            env.insert("SUDO_ASKPASS", str(ASKPASS))
         if root:
             if ASKPASS.exists():
-                env.insert("SUDO_ASKPASS", str(ASKPASS))
                 args = ["sudo", "-A"] + args
             else:
                 args = [("pkexec" if have("pkexec") else "sudo")] + args

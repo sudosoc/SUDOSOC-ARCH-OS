@@ -353,6 +353,39 @@ _cmdline_sdboot_add() {
     fi
 }
 
+# What our windows share, and the password prompt.
+install_common_code() {
+    run sudo install -d -m 755 /usr/lib/sudosoc
+    run_sh "sudo install -m 755 '$SUDOSOC_ROOT'/apps/common/*.py /usr/lib/sudosoc/"
+    run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/askpass.py" /usr/lib/sudosoc/sudosoc-askpass
+}
+
+# install_window_command NAME FILE - a command that starts one of our windows.
+# Detached: a window should not hold the terminal it was started from, nor go
+# when that closes. What it prints goes to a log; --debug keeps it in front.
+install_window_command() {
+    write_root_file "/usr/local/bin/sudosoc-$1" <<EOS
+#!/usr/bin/env bash
+APP=$2 NAME=$1
+EOS
+    [[ "${DRY_RUN:-0}" == "1" ]] && return 0
+    sudo tee -a "/usr/local/bin/sudosoc-$1" >/dev/null <<'EOS'
+if [[ "${1:-}" == "--debug" ]]; then shift; exec python3 "$APP" "$@"; fi
+log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/sudosoc"; mkdir -p "$log_dir"
+log="$log_dir/$NAME.log"
+setsid python3 "$APP" "$@" >>"$log" 2>&1 </dev/null &
+pid=$!; disown "$pid" 2>/dev/null || true
+sleep 0.6
+# Exiting at once is also what it does after handing what you asked for to a
+# window that is already open; only a failure is worth a word.
+if ! kill -0 "$pid" 2>/dev/null && ! wait "$pid"; then
+    echo "It exited at once. Last lines of $log:" >&2
+    tail -n 15 "$log" >&2; exit 1
+fi
+EOS
+    run sudo chmod 755 "/usr/local/bin/sudosoc-$1"
+}
+
 # ---------------------------------------------------------------------------
 # The identity: the drawing code, the palettes and what our own windows share.
 # Two stages need it - Arsenal and the settings stage - and either can be run

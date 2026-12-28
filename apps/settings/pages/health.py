@@ -5,11 +5,15 @@ import system
 from parts import Page, Row, button, rule
 
 
+# Plasma reads the files in this folder when you log in.
+FORCE = Path.home() / ".config/plasma-workspace/env/sudosoc-animations.sh"
+
+
 class Health(Page):
     title, icon, about = "Health", "utilities-system-monitor", "What could go wrong, whether it has, and how to put it right"
-    words = "diagnostics doctor services failed disk clock time zone repair check problems"
+    words = "diagnostics doctor graphics acceleration animations services failed disk clock time zone repair check problems"
     CHECKS = (("services", "Services"), ("disk", "Disk space"), ("clock", "Clock and time zone"), ("network", "Network"),
-              ("pacnew", "Configuration files"), ("lock", "Package manager"), ("kernel", "Running kernel"), ("look", "SUDOSOC files"))
+              ("pacnew", "Configuration files"), ("lock", "Package manager"), ("kernel", "Running kernel"), ("draw", "Graphics"), ("look", "SUDOSOC files"))
 
     def build(self):
         c = self.card()
@@ -66,9 +70,32 @@ class Health(Page):
         system.probe(["pgrep", "-x", "pacman"], lock)
         system.probe(["uname", "-r"], lambda c, o: r["kernel"].set(*(("ok", o + ".") if Path("/usr/lib/modules", o).is_dir() else ("warn", f"{o} was replaced by an update. New devices will not work until you restart."))))
 
+        def draw(c, o):
+            o = o.replace("\\n", "\n")
+            card = next((x.split(":", 1)[1].strip() for x in o.splitlines() if x.startswith("OpenGL renderer string")), "")
+            forced = FORCE.exists()
+            if c or "Compositing" not in o:
+                r["draw"].set("off", "The window manager did not say.")
+            elif "OpenGL" in o and card and not any(x in card.lower() for x in ("llvmpipe", "softpipe", "swrast")):
+                r["draw"].set("ok", f"Drawn by {card}.")
+            elif forced:
+                r["draw"].set("warn", "Drawn by the processor, with animations on because you asked. If windows feel slow, stop them.", "Stop them", lambda: self.force(False))
+            else:
+                r["draw"].set("warn", "Drawn by the processor: no 3D acceleration reaches this system. Window animations are off because of that, and Look > Motion offers only None. In a virtual machine, turn on its 3D setting.", "Show them anyway", lambda: self.force(True))
+        system.probe(["busctl", "--user", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "supportInformation"], draw)
+
         need = {"icons": "icons/SUDOSOC/index.theme", "menus": "Kvantum/SUDOSOC/SUDOSOC.svg", "panels": "plasma/desktoptheme/sudosoc/metadata.json", "window frames": "aurorae/themes/SUDOSOC/decoration.svg", "desktop": "plasma/shells/com.sudosoc.desktop/metadata.json"}
         gone = [n for n, p in need.items() if not Path("/usr/share", p).exists()]
         r["look"].set(*(("bad", "Missing: " + ", ".join(gone) + ".", "Draw again", self.redraw) if gone else ("ok", f"Complete. Version {system.version()}.")))
+
+    def force(self, on):
+        if on:
+            FORCE.parent.mkdir(parents=True, exist_ok=True)
+            FORCE.write_text("# Written by Settings > System > Health.\nexport KWIN_EFFECTS_FORCE_ANIMATIONS=1\n")
+        else:
+            FORCE.unlink(missing_ok=True)
+        self.app.say("Log out and back in for it to apply.", "ok")
+        self.shown()
 
     def redraw(self):
         import sudosoc_skin as skin

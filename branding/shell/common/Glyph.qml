@@ -12,6 +12,13 @@ Item {
     property real weight: 1.7
     implicitWidth: 24; implicitHeight: 24
     readonly property var paths: ({
+        "plus":    "M12,3.5 V20.5 M3.5,12 H20.5",
+        "tick":    "M4,12.5 L10,18.5 L20.5,6",
+        "edit":    "M4,20 L5.2,15 L16,4.2 L19.8,8 L9,18.8 Z M13.6,6.6 L17.4,10.4",
+        "left":    "M15,4 L7,12 L15,20",
+        "right":   "M9,4 L17,12 L9,20",
+        "pin":     "M8,3.5 H16 L15,10 L18,13.5 H6 L9,10 Z M12,13.5 V21",
+        "eye":     "M2.5,12 L7,7 H17 L21.5,12 L17,17 H7 Z M10,12 L12,10 L14,12 L12,14 Z",
         "power":   "M12,3 V12 M7,6 L4,10.5 V15 L8,20 H16 L20,15 V10.5 L17,6",
         "restart": "M19,8 L16,4.5 H8.5 L4,9 V15 L8.5,19.5 H15.5 L20,15 V12.5 M19.5,3 V8.5 H14",
         "sleep":   "M10,3.5 L5,8 V15.5 L9.5,20 H16 L20.5,15.5 L14.5,14 L10,9.5 Z",

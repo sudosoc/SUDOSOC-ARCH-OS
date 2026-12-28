@@ -4,6 +4,7 @@ sudosoc-update - update the whole system without walking into anything.
 
   sudosoc-update               read the news, see the list, update
   sudosoc-update --plan        only show what would happen (--json for programs)
+  sudosoc-update --notify      a notice on the desktop if anything is waiting
   sudosoc-update --apply       do it without questions; stops with code 3 when
                                there is news to read, unless --news-read
 
@@ -66,9 +67,38 @@ def waiting():
     return [{"name": x[0], "old": x[1], "new": x[3], "heavy": bool(HEAVY.match(x[0]))} for x in rows if len(x) > 3]
 
 
+def boxed():
+    """Flathub programs with an update waiting."""
+    if not shutil.which("flatpak"):
+        return []
+    r = subprocess.run(["flatpak", "remote-ls", "--updates", "--app", "--columns=application"], capture_output=True, text=True)
+    return [x.strip() for x in r.stdout.splitlines() if "." in x]
+
+
+def built():
+    """AUR packages with an update waiting. They are not updated here: each is
+    a script, and has to be looked at."""
+    h = next((h for h in ("yay", "paru") if shutil.which(h)), None)
+    if not h or os.geteuid() == 0:
+        return []
+    r = subprocess.run([h, "-Qua"], capture_output=True, text=True)
+    return [x.split()[0] for x in r.stdout.splitlines() if "->" in x]
+
+
+def notify():
+    n = len(waiting() or ()) + len(boxed()) + len(built())
+    if not n:
+        return 0
+    r = subprocess.run(["notify-send", "-a", "SUDOSOC OS", "-i", "system-software-update", "-A", "open=See them", "Updates",
+                        f"{n} waiting. The news is read and a snapshot taken before anything changes."], capture_output=True, text=True)
+    if "open" in r.stdout:
+        subprocess.Popen(["sudosoc-settings", "Updates"], start_new_session=True)
+    return 0
+
+
 def plan():
     since = last_upgrade()
-    p = {"last": f"{since:%d %b %Y}", "days": (datetime.now(timezone.utc) - since).days, "news": [], "news_ok": True, "packages": waiting()}
+    p = {"last": f"{since:%d %b %Y}", "days": (datetime.now(timezone.utc) - since).days, "news": [], "news_ok": True, "packages": waiting(), "flatpaks": boxed(), "aur": built()}
     try:
         p["news"] = news(since)
     except (OSError, ET.ParseError, ValueError):
@@ -86,6 +116,10 @@ def show(p):
     else:
         big = [x["name"] for x in p["packages"] if x["heavy"]]
         print(f"{len(p['packages'])} updates waiting. Last full update: {p['last']}." + (f"\nImportant ones: {', '.join(big)}." if big else ""))
+    if p["flatpaks"]:
+        print(f"{len(p['flatpaks'])} from Flathub: {', '.join(p['flatpaks'][:8])}")
+    if p["aur"]:
+        print(f"{len(p['aur'])} from the AUR, to look at yourself with  yay -Sua:  {', '.join(p['aur'][:8])}")
     if not p["news_ok"]:
         print("\nThe Arch news could not be read. Look at https://archlinux.org/news/ before going on.")
     for n in p["news"]:
@@ -117,9 +151,11 @@ def after():
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for f in ("--plan", "--json", "--apply", "--news-read"):
+    for f in ("--plan", "--json", "--apply", "--news-read", "--notify"):
         a.add_argument(f, action="store_true")
     a = a.parse_args()
+    if a.notify:
+        return notify()
     p = plan()
     if a.json:
         print(json.dumps(p))
@@ -128,6 +164,8 @@ def main():
     if a.plan:
         return 0
     if p["packages"] == []:
+        if p["flatpaks"]:
+            return run(["flatpak", "update", "-y", "--noninteractive"])
         return 0
     if p["locked"]:
         print("\nAnother package manager is running, or one was cut short. Settings > System > Health can tell which.")
@@ -159,6 +197,8 @@ def main():
         print("\npacman stopped, and nothing was half installed: it checks everything before it changes anything."
               + ("\nIt probably had a question. Run  sudosoc update  in a terminal to answer it." if a.apply else ""))
         return code
+    if p["flatpaks"]:
+        run(["flatpak", "update", "-y", "--noninteractive"])
     after()
     return 0
 

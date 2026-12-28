@@ -97,6 +97,15 @@ def setting(file, *path):
 
 # --------------------------------------------------------------- terminal
 
+def under_white(colour):
+    """The colour, darkened until white letters can be read on it."""
+    def light(h):
+        return sum(w * ((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 for w, i in ((.2126, 1), (.7152, 3), (.0722, 5)))
+    while 1.05 / (light(colour) + .05) < 4.6:
+        colour = mix(colour, "#000000", .08)
+    return colour
+
+
 def konsole_colours(t):
     c = t["colors"]
     white = "#FFFFFF" if t["dark"] else "#000000"
@@ -141,6 +150,9 @@ def apply(t):
     same = CURRENT.exists() and CURRENT.read_text().strip() == t["id"]
     write(DATA / f"konsole/{slug}.colorscheme", konsole_colours(t))
     write(DATA / "konsole/SUDOSOC.profile", konsole_profile(t))
+    # the shell prompt: accent, deep, link, line, text, muted
+    write(STATE / "prompt", "".join(";".join(str(int(v[i:i + 2], 16)) for i in (1, 3, 5)) + "\n"
+                                    for v in (under_white(c["accent"]), under_white(c["deep"]), c["link"], c["line"], c["text"], c["muted"])))
     css = "".join(f"@define-color {k} {v};\n" for k, v in {
         "accent_color": c["line"], "accent_bg_color": c["accent"], "accent_fg_color": "#FFFFFF",
         "window_bg_color": c["surface"], "window_fg_color": c["text"], "view_bg_color": c["bg"], "view_fg_color": c["text"],
@@ -211,6 +223,8 @@ def apply(t):
     # The desktop has to be started again to change its layout or to let go
     # of drawings it has cached.
     restart_desktop()
+    if not first:
+        quiet("sudosoc-dock", "upgrade")
     done(t)
     if first:
         print("  Log out and back in once, so every program starts with the new look.")

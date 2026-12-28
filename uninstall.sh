@@ -59,6 +59,16 @@ FILES=(
     /usr/local/bin/sudosoc-snapshot
     /usr/local/bin/sudosoc-update
     /usr/local/bin/sudosoc-share
+    /usr/local/bin/sudosoc-dock
+    /usr/local/bin/plasma-discover
+    /usr/local/share/applications/org.kde.discover.desktop
+    /usr/local/share/applications/org.kde.discover.urlhandler.desktop
+    /usr/local/share/applications/org.kde.discover.flatpak.desktop
+    /usr/local/share/applications/org.kde.discover.appstreampreview.desktop
+    /etc/systemd/user/sudosoc-updates.service
+    /etc/systemd/user/sudosoc-updates.timer
+    /etc/systemd/user/timers.target.wants/sudosoc-updates.timer
+    /usr/share/plasma/plasmoids/com.sudosoc.dockadd
     /usr/local/bin/sudosoc-open
     /usr/local/bin/sudosoc-inspect
     /usr/local/bin/sudosoc-welcome

@@ -1,0 +1,29 @@
+# Entries left out of the menu because something here already does the job, or
+# because they are tools for developers of the desktop itself. The programs
+# stay installed and still open the files they are for. The installer puts a
+# copy marked NoDisplay in /usr/local/share/applications; deleting that file
+# brings an entry back.
+#
+# Settings > Hardware has every one of its pages
+org.kde.kinfocenter
+# Settings > Look sets the style; this would undo the theme
+kvantummanager
+# Kate opens the same files
+org.kde.kwrite
+# KSystemLog shows the same journal
+org.kde.kjournaldbrowser
+# for when a program crashed; it opens by itself then
+org.kde.drkonqi.coredump.gui
+# Qt's own developer tools
+assistant
+designer
+linguist
+qdbusviewer
+# pieces of libraries
+lstopo
+avahi-discover
+bssh
+bvnc
+qv4l2
+qvidcap
+cmake-gui

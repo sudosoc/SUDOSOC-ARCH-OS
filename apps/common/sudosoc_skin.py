@@ -5,14 +5,14 @@ Buttons, fields and lists are left to the system style, which already
 draws them the SUDOSOC way; without it (on GNOME, say) Qt's Fusion is
 dressed in the same colours.
 """
-import json
 import os
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QPointF, Qt
-from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPalette, QPen, QPixmap, QPolygonF
-from PyQt6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QSizePolicy, QStyleFactory, QVBoxLayout, QWidget
+from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer
+from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPalette, QPen, QPolygonF
+from PyQt6.QtNetwork import QLocalServer, QLocalSocket
+from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QStyleFactory, QVBoxLayout, QWidget
 
 STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "sudosoc"
 THEME_DIRS = [Path("/usr/share/sudosoc/themes"), Path.home() / ".local/share/sudosoc/themes",
@@ -185,3 +185,67 @@ class Header(QWidget):
 
 
 LOG_STYLE = f"QPlainTextEdit {{ font-family:'{MONO}'; font-size:12px; color:{PAL['muted']}; }}"
+
+
+class Pulse(QWidget):
+    """A red slash that travels while something is running."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedHeight(3)
+        self.at, self.t = 0, QTimer(self)
+        self.t.setInterval(30)
+        self.t.timeout.connect(self.step)
+
+    def run(self, on):
+        self.t.start() if on else self.t.stop()
+        self.update()
+
+    def step(self):
+        self.at = (self.at + .012) % 1.25
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor(PAL["border"]) if self.t.isActive() else QColor(PAL["surface2"]))
+        if self.t.isActive():
+            w = self.width()
+            p.fillRect(QRectF((self.at - .25) * w, 0, w * .25, 3), QColor(PAL["line"]))
+        p.end()
+
+
+# ---------------------------------------------- one window of each program
+
+def handed_over(name, want):
+    """If a window of this program is open, give it the request; True then."""
+    s = QLocalSocket()
+    s.connectToServer(f"sudosoc-{name}-{os.getuid()}")
+    if not s.waitForConnected(300):
+        return False
+    s.write((os.environ.get("XDG_ACTIVATION_TOKEN", "") + "\n" + (want or ".")).encode())
+    s.waitForBytesWritten(500)
+    return True
+
+
+def listen(name, window, go):
+    """Take requests from later starts: go(what was asked for)."""
+    full = f"sudosoc-{name}-{os.getuid()}"
+    QLocalServer.removeServer(full)
+    server = QLocalServer(window)
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+
+    def asked():
+        c = server.nextPendingConnection()
+
+        def got():
+            token, _, want = bytes(c.readAll()).decode(errors="replace").partition("\n")
+            if token:
+                os.environ["XDG_ACTIVATION_TOKEN"] = token
+            if want.strip(" .\n"):
+                go(want.strip())
+            window.showNormal() if window.isMinimized() else window.show()
+            window.raise_()
+            window.activateWindow()
+        c.readyRead.connect(got)
+    server.newConnection.connect(asked)
+    server.listen(full)

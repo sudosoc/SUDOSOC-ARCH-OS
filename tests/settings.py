@@ -1,4 +1,5 @@
 """Open every page, press nothing, and see that nothing falls over."""
+import json
 import os
 import re
 import sys
@@ -27,9 +28,11 @@ for s, t in titles:
         failed.append(f"{t.title} does not open")
     settle()
 # whatever a button leads to has to exist
+from pages import SECTIONS as PAGES  # noqa: E402
 for f in (ROOT / "apps/settings").rglob("*.py"):
     for n in re.findall(r'\bgo\("([^"]+)"\)', f.read_text()):
-        if not n.startswith("kcm_") and not w.resolve(n):
+        # Sections made of Plasma's panels alone are not here without Plasma.
+        if not n.startswith("kcm_") and not w.resolve(n) and n not in {x.title for x in PAGES}:
             failed.append(f"{f.name}: leads to {n}, which does not exist")
 for text, first in (("wallp", "Wallpapers"), ("undo", "Snapshots"), ("exe", "Windows")):
     w.find.setText(text)
@@ -44,8 +47,46 @@ for i in range(v.stack.count()):
     v.go(i)
     settle()
 import arsenal  # noqa: E402
-for key in set(re.findall(r'\b_\("(\w+)"\)', Path(arsenal.__file__).read_text())) - set(arsenal.TR):
-    failed.append(f"Arsenal has no text for {key}")
+import store  # noqa: E402
+for f in (ROOT / "apps/arsenal").glob("*.py"):
+    for key in set(re.findall(r'\b(?:_|w|words)\("(\w+)"\)', f.read_text())) - set(arsenal.TR):
+        failed.append(f"{f.name}: Arsenal has no text for {key}")
+for key in [k for k, *_ in store.KINDS] + ["t_" + s for s in store.ORDER] + [s[0] for s in arsenal.FRONT]:
+    if key not in arsenal.TR:
+        failed.append(f"Arsenal has no text for {key}")
+# a small world of packages, so the window has something to show
+store.out = lambda *a, **k: {("pacman", "-Q"): "nmap 7.9-1\nfirefox 1-1\n", ("pacman", "-Ss", ""): "extra/nmap 7.9-2 [installed]\n    Port scanner\nextra/firefox 1-1\n    Browser\nblackarch/amass 1-1\n    Maps\nextra/foo-lib 1-1\n    Scans ports too\n"}.get(a, "")
+store.stamp = lambda: [store.FORMAT]
+store.INDEX = out / "programs.json"
+row = {"id": "org.mozilla.firefox", "name": ["Firefox", ""], "about": ["Browser", "متصفح"], "text": ["<p>x</p>", ""], "icon": "", "shots": [], "keys": "web", "cats": ["Network"], "by": "Mozilla", "web": "", "licence": "MPL", "run": "firefox.desktop"}
+store.INDEX.write_text(json.dumps({"stamp": [store.FORMAT], "rows": [{**row, "repo": "firefox"}, {**row, "flathub": "org.mozilla.firefox", "flatver": "1"}]}))
+a = arsenal.Arsenal()
+a.show()
+fox = a.store.search("firefox")
+if len(fox) != 1 or set(fox[0].src) != {"repo", "flathub"}:
+    failed.append(f"Firefox from two places is {len(fox)} entries: {[i.src for i in fox]}")
+if [i.name[0] for i in a.store.search("port scan")][:2] != ["Nmap", "foo-lib"]:
+    failed.append(f"Searching descriptions: {[i.name[0] for i in a.store.search('port scan')]}")
+if a.store.by_pkg["amass"].best() != "blackarch":
+    failed.append("A BlackArch tool is not known as one")
+for lang in range(2):
+    for where in ("home", "installed", "recon", "internet", "?firefox"):
+        a.go(where)
+        settle()
+    a.look(fox[0])
+    settle()
+    while a.past:
+        a.back()
+        settle(3)
+    a.flip()
+# what the start menu's Settings entry leads to
+every = {t.title for s in PAGES for t in (*s.tabs, *(x for _, ts in s.groups for x in ts))} | {s.title for s in PAGES}
+for n in re.findall(r'go: "([^"]+)"', (ROOT / "branding/shell/launcher/settings.js").read_text()):
+    if n not in every:
+        failed.append(f"The start menu leads to {n}, which does not exist")
+import dock  # noqa: E402
+if dock.quote('a "b" $c 5%') != '"a \\"b\\" \\$c 5%%"':
+    failed.append(f"The dock quotes wrongly: {dock.quote(chr(34))}")
 for line, hot in (("curl x | sh", 1), ("chmod u+s /usr/bin/x", 1), ("cat /etc/shadow", 1), ("install -Dm755 a b", 0), ("make DESTDIR=$pkgdir install", 0)):
     if bool(arsenal.WATCH.search(line)) != bool(hot):
         failed.append(f"Arsenal misjudges: {line}")
@@ -74,5 +115,5 @@ for cmd, want in ((["sh", "-c", "echo sudo: no password was provided; exit 1"], 
     q.exec()
     if not says or want not in says[-1][1]:
         failed.append(f"{cmd[0]}: expected '{want}', got {says[-1:]}")
-print("\n".join(failed) or f"{len(titles)} pages of ours, Welcome, Inspect and Open with", flush=True)
+print("\n".join(failed) or f"{len(titles)} pages of ours, Arsenal in both languages, Welcome, Inspect and Open with", flush=True)
 os._exit(bool(failed))

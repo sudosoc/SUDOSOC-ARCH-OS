@@ -9,6 +9,7 @@
 #   sudosoc mode [lab|locked]  protection
 #   sudosoc run <file.exe>     a Windows program
 #   sudosoc android ...        start, stop, apps
+#   sudosoc dock ...           what is on the dock, and how it hides
 #   sudosoc splash [style]     the boot splash
 #   sudosoc update             update every package, after reading the news
 #   sudosoc snapshot ...       create, restore <name>, setup
@@ -77,6 +78,7 @@ case "$cmd" in
     mode)              pass hardening sudosoc-mode "$@" ;;
     run)               pass windows sudosoc-run-exe "$@" ;;
     android)           pass android sudosoc-android "$@" ;;
+    dock)              pass settings sudosoc-dock "$@" ;;
     splash)            pass settings build-splash "$@" ;;
     update)            pass recovery sudosoc-update "$@" ;;
     snapshot)          pass recovery sudosoc-snapshot "$@" ;;
@@ -87,6 +89,6 @@ case "$cmd" in
     doctor)            pass settings sudosoc-doctor "$@" ;;
     upgrade)           upgrade "$@" ;;
     version|--version) version ;;
-    help|-h|--help)    sed -n '3,21p' "$0" | sed 's/^# \{0,1\}//' ;;
+    help|-h|--help)    sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//' ;;
     *) echo "Unknown command: $cmd   (try: sudosoc help)" >&2; exit 2 ;;
 esac

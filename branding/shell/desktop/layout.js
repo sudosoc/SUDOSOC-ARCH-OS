@@ -59,6 +59,7 @@ for (var s = 0; s < wanted; ++s) {
         tasks.writeConfig("launchers", side.launchers.join(","));
         tasks.writeConfig("fill", false);
         tasks.writeConfig("iconSpacing", 1);
+        safeAdd(dock, "com.sudosoc.dockadd");
     }
 }
 

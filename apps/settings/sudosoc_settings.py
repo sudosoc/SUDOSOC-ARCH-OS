@@ -5,16 +5,16 @@ SUDOSOC Settings - the one place the system is configured from.
   sudosoc-settings [tab, section, or panel name]
 
 Our own pages and Plasma's panels in one window: sections down the side,
-tabs across the top. Our pages drive the commands a terminal has, so the two
+tabs across the top and, where there are many, a second row under them.
+Our pages drive the commands a terminal has, so the two
 cannot disagree. A second start hands its request to the window that is
 already open.
 
-  system.py   asking the machine and telling it, never waiting
-  parts.py    cards, tiles, rows
   panels.py   Plasma's panels, loaded into this window
   pages/      the list of sections, and one file per page of ours
+  ../common   what Arsenal uses too: system.py asks the machine and tells it,
+              never waiting; parts.py is cards, tiles and rows
 """
-import os
 import shlex
 import sys
 from pathlib import Path
@@ -22,9 +22,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent / "common")]
 
-from PyQt6.QtCore import QProcess, QRectF, QSize, Qt, QTimer  # noqa: E402
-from PyQt6.QtGui import QColor, QIcon, QKeySequence, QPainter, QShortcut  # noqa: E402
-from PyQt6.QtNetwork import QLocalServer, QLocalSocket  # noqa: E402
+from PyQt6.QtCore import QProcess, QSize, Qt, QTimer  # noqa: E402
+from PyQt6.QtGui import QIcon, QKeySequence, QShortcut  # noqa: E402
 from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,  # noqa: E402
                              QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget, QTabBar, QVBoxLayout, QWidget)
 
@@ -32,33 +31,6 @@ import sudosoc_skin as skin  # noqa: E402
 
 APP = "Settings"
 KEY = Qt.ItemDataRole.UserRole
-
-
-class Pulse(QWidget):
-    """A red slash that travels while something is running."""
-
-    def __init__(self):
-        super().__init__()
-        self.setFixedHeight(3)
-        self.at, self.t = 0, QTimer(self)
-        self.t.setInterval(30)
-        self.t.timeout.connect(self.step)
-
-    def run(self, on):
-        self.t.start() if on else self.t.stop()
-        self.update()
-
-    def step(self):
-        self.at = (self.at + .012) % 1.25
-        self.update()
-
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.fillRect(self.rect(), QColor(skin.PAL["border"]) if self.t.isActive() else QColor(skin.PAL["surface2"]))
-        if self.t.isActive():
-            w = self.width()
-            p.fillRect(QRectF((self.at - .25) * w, 0, w * .25, 3), QColor(skin.PAL["line"]))
-        p.end()
 
 
 class Settings(QWidget):
@@ -217,6 +189,25 @@ class Settings(QWidget):
         self.tabs.currentChanged.connect(self._tab)
         hv.addWidget(self.tabs)
         v.addWidget(head)
+        # The second row, for sections whose tabs come in groups.
+        P = skin.PAL
+        self.subs = QTabBar()
+        self.subs.setDrawBase(False)
+        self.subs.setExpanding(False)
+        self.subs.setUsesScrollButtons(True)
+        self.subs.setElideMode(Qt.TextElideMode.ElideNone)
+        self.subs.setFont(skin.head_font(10))
+        self.subs.setStyleSheet(
+            f"QTabBar{{background:transparent;}} QTabBar::tab{{padding:6px 14px;margin:0 6px 0 0;color:{P['muted']};background:transparent;border:1px solid {P['border']};}}"
+            f"QTabBar::tab:hover{{color:{P['text']};border-color:{P['muted']};}} QTabBar::tab:selected{{color:#FFFFFF;background:{P['deep']};border-color:{P['deep']};border-left:3px solid {P['line']};}}")
+        self.subs.currentChanged.connect(self._sub)
+        self.sub_row = QWidget()
+        self.sub_row.setObjectName("subrow")
+        self.sub_row.setStyleSheet(f"QWidget#subrow{{border-bottom:1px solid {P['border']};}}")
+        sv = QHBoxLayout(self.sub_row)
+        sv.setContentsMargins(24, 10, 24, 10)
+        sv.addWidget(self.subs, 1)
+        v.addWidget(self.sub_row)
         self.stack = QStackedWidget()
         v.addWidget(self.stack, 1)
         return w
@@ -224,26 +215,68 @@ class Settings(QWidget):
     def section(self, name):
         return next(s for s in self.sections if s.title == name)
 
+    @staticmethod
+    def group(s, t):
+        """Which group of its section a tab is in: (its number, its tabs)."""
+        return next(((i, ts) for i, (_, ts) in enumerate(s.groups) if t in ts), (0, s.tabs))
+
     def _tab(self, i):
         s = self.section(self.here[0])
-        if 0 <= i < len(s.tabs) and s.tabs[i].title != self.here[1] and not self.go(s.tabs[i].title, s.title):
-            self.tabs.blockSignals(True)
-            self.tabs.setCurrentIndex([t.title for t in s.tabs].index(self.here[1]))
-            self.tabs.blockSignals(False)
+        if s.groups:
+            if 0 <= i < len(s.groups):
+                name, ts = s.groups[i]
+                t = next((t for t in ts if t.title == self.last.get((s.title, name))), ts[0])
+                self._try(s, t)
+        elif 0 <= i < len(s.tabs):
+            self._try(s, s.tabs[i])
+
+    def _sub(self, i):
+        s = self.section(self.here[0])
+        ts = self.group(s, self.current())[1]
+        if 0 <= i < len(ts):
+            self._try(s, ts[i])
+
+    def current(self):
+        s = self.section(self.here[0])
+        return next(t for t in s.tabs if t.title == self.here[1])
+
+    def _try(self, s, t):
+        if t.title != self.here[1] and not self.go(t.title, s.title):
+            self._rows(s, self.current(), False)        # stayed: put the bars back
+
+    def _rows(self, s, t, fresh):
+        """Both rows of tabs, showing where we are."""
+        i, ts = self.group(s, t)
+        top = [n for n, _ in s.groups] or [x.title for x in s.tabs]
+        for bar, names, at in ((self.tabs, top, i if s.groups else ts.index(t)), (self.subs, [x.title for x in ts] if s.groups else [], ts.index(t) if s.groups else -1)):
+            bar.blockSignals(True)
+            if fresh or [bar.tabText(k) for k in range(bar.count())] != names:
+                while bar.count():
+                    bar.removeTab(0)
+                for n in names:
+                    bar.addTab(n)
+            bar.setCurrentIndex(at)
+            bar.blockSignals(False)
+        self.tabs.setVisible(len(top) > 1)
+        self.sub_row.setVisible(self.subs.count() > 1)
 
     def step(self, d):
-        if self.tabs.count():
-            self.tabs.setCurrentIndex((self.tabs.currentIndex() + d) % self.tabs.count())
+        s = self.section(self.here[0])
+        at = s.tabs.index(self.current())
+        self._try(s, s.tabs[(at + d) % len(s.tabs)])
 
     def resolve(self, name, section=None):
         """(section, tab) for a tab, a section or a panel name."""
         n = name.lower().removeprefix("systemsettings:").strip("/").removesuffix(".desktop").removesuffix("_x11")
         spots = [(s, t) for s in self.sections for t in s.tabs if section in (None, s.title)]
-        for test in (lambda s, t: isinstance(t, self.K) and t.kcm.lower() == n, lambda s, t: t.title.lower() == n):
+        for test in (lambda s, t: (t.kcm if isinstance(t, self.K) else getattr(t, "stands_for", "")).lower() == n, lambda s, t: t.title.lower() == n):
             for s, t in spots:
                 if test(s, t):
                     return s, t
         for s in self.sections:
+            for name, ts in s.groups:
+                if name.lower() == n:
+                    return s, ts[0]
             if s.title.lower() == n and s.tabs:
                 last = self.last.get(s.title)
                 return s, next((t for t in s.tabs if t.title == last), s.tabs[0])
@@ -300,17 +333,12 @@ class Settings(QWidget):
         fresh = s.title != self.here[0]
         self.here = (s.title, t.title)
         self.last[s.title] = t.title
-        self.tabs.blockSignals(True)
+        if s.groups:
+            self.last[(s.title, s.groups[self.group(s, t)[0]][0])] = t.title
         if fresh:
-            while self.tabs.count():
-                self.tabs.removeTab(0)
-            for x in s.tabs:
-                self.tabs.addTab(x.title)
-            self.tabs.setVisible(len(s.tabs) > 1)
             self.h_icon.setPixmap(QIcon.fromTheme(s.icon).pixmap(QSize(44, 44)))
             self.h_title.setText(s.title)
-        self.tabs.setCurrentIndex([x.title for x in s.tabs].index(t.title))
-        self.tabs.blockSignals(False)
+        self._rows(s, t, fresh)
         self.h_about.setText(s.about if isinstance(t, self.K) else t.about)
         page, w = self._built(s, t)
         self.stack.setCurrentWidget(w)
@@ -336,7 +364,7 @@ class Settings(QWidget):
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
-        self.pulse = Pulse()
+        self.pulse = skin.Pulse()
         v.addWidget(self.pulse)
         bar = QWidget()
         bar.setObjectName("bar")
@@ -396,36 +424,13 @@ class Settings(QWidget):
 def main():
     want = next((a for a in sys.argv[1:] if not a.startswith("-")), "")
     app = QApplication(sys.argv[:1])
-    name = f"sudosoc-settings-{os.getuid()}"
-    s = QLocalSocket()
-    s.connectToServer(name)
-    if s.waitForConnected(300):                # a window is open: hand it over
-        s.write((os.environ.get("XDG_ACTIVATION_TOKEN", "") + "\n" + (want or ".")).encode())
-        s.waitForBytesWritten(500)
+    if skin.handed_over("settings", want):
         return 0
     app.setApplicationName(APP)
     app.setDesktopFileName("sudosoc-settings")
     skin.dress(app)
     w = Settings()
-    QLocalServer.removeServer(name)
-    server = QLocalServer(w)
-    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
-
-    def asked():
-        c = server.nextPendingConnection()
-
-        def got():
-            token, _, page = bytes(c.readAll()).decode(errors="replace").partition("\n")
-            if token:
-                os.environ["XDG_ACTIVATION_TOKEN"] = token
-            if page.strip(" .\n"):
-                w.go(page.strip())
-            w.showNormal() if w.isMinimized() else w.show()
-            w.raise_()
-            w.activateWindow()
-        c.readyRead.connect(got)
-    server.newConnection.connect(asked)
-    server.listen(name)
+    skin.listen("settings", w, w.go)
     if want and not w.go(want):
         w.find.setText(want)
     w.show()

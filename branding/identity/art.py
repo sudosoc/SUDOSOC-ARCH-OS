@@ -487,6 +487,9 @@ def frame(k):
 def desktops(k):
     return "".join(k.r(4 + i % 2 * 29, 8 + i // 2 * 25, 27, 22, "M", 4) + k.r(6 + i % 2 * 29, 10 + i // 2 * 25, 23, 18, "R" if i == 0 else "S", 3) for i in range(4))
 
+def dockbar(k):
+    return k.screen("") + k.r(14, 33, 36, 10, "K", 3, stroke="#FFFFFF55", w=1) + "".join(k.r(17 + i * 8, 35, 6, 6, t, 1.5) for i, t in enumerate("RBMM"))
+
 def activities(k):
     return "".join(k.r(x, y, 34, 34, t, 7, stroke="#0A0B0D", w=1.6) for x, y, t in ((25, 4, "K"), (15, 14, "B"), (5, 25, "R")))
 
@@ -608,7 +611,7 @@ PREFS = {
     defaults: "preferences-desktop-default-applications", filetype: "preferences-desktop-filetype-association", startup: "preferences-system-startup", logout: "preferences-system-login system-log-out",
     service: "preferences-system-services preferences-system-session-services", splash: "preferences-system-splash", theme: "preferences-desktop-theme preferences-desktop-theme-global preferences-desktop-plasma-theme preferences-desktop-plasma", frame: "preferences-desktop-theme-windowdecorations",
     icons_: "preferences-desktop-icons", pointer: "preferences-desktop-cursors", wallpaper: "preferences-desktop-wallpaper", wand: "preferences-desktop-effects preferences-desktop-animations", windows_: "preferences-system-windows preferences-system-windows-actions preferences-system-windows-behavior preferences-system-windows-move",
-    desktops: "preferences-desktop-virtual", activities: "preferences-desktop-activities", tabbox: "preferences-system-tabbox", edges: "preferences-desktop-gestures-screenedges", feedback: "preferences-desktop-feedback", tools: "preferences-desktop-peripherals", shield: "preferences-security preferences-security-apparmor security-high-app",
+    dockbar: "preferences-desktop-taskbar", desktops: "preferences-desktop-virtual", activities: "preferences-desktop-activities", tabbox: "preferences-system-tabbox", edges: "preferences-desktop-gestures-screenedges", feedback: "preferences-desktop-feedback", tools: "preferences-desktop-peripherals", shield: "preferences-security preferences-security-apparmor security-high-app",
     spell: "tools-check-spelling", link_phone: "preferences-kde-connect kdeconnect", container: "preferences-virtualization-container", tower: "preferences-virtualization-vm", privacy: "preferences-desktop-privacy", printer: "preferences-devices-printer", cpu: "preferences-devices-cpu",
     scanner: "preferences-devices-scanner", headphones: "preferences-desktop-multimedia", database: "preferences-system-backup",
 }

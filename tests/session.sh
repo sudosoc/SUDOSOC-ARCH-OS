@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# A real Wayland session on an installed system: KWin, the desktop, and a
+# pointer that is moved. Runs inside the machine tests/full.sh made, as the
+# ordinary user, and needs a render device (vkms or vgem will do).
+#   session.sh <folder for pictures>
+set -uo pipefail
+out="$1"; mkdir -p "$out"; here="$(cd "$(dirname "$0")" && pwd)"
+if [[ -z "${INNER:-}" ]]; then exec env INNER=1 dbus-run-session -- bash "$here/session.sh" "$out"; fi
+export XDG_RUNTIME_DIR="/tmp/run-$UID" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_MENU_PREFIX=plasma- \
+    WAYLAND_DISPLAY=wayland-test LIBGL_ALWAYS_SOFTWARE=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 QT_FORCE_STDERR_LOGGING=1
+mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; mkdir -p ~/.local/state/sudosoc; touch ~/.local/state/sudosoc/welcomed
+bad=0; say() { if (( $1 )); then echo "  [x]  $2"; bad=1; else echo "  [ok] $2"; fi; }
+
+p=/usr/share/plasma-wayland-protocols/fake-input.xml
+wayland-scanner client-header $p /tmp/fake-input.h && wayland-scanner private-code $p /tmp/fake-input.c \
+    && cc -I/tmp "$here/pointer.c" /tmp/fake-input.c -lwayland-client -o /tmp/pointer || { echo "  [x]  The pointer did not build"; exit 1; }
+
+env -u WAYLAND_DISPLAY kwin_wayland --virtual --width 1906 --height 1053 --socket wayland-test --no-lockscreen >"$out/kwin.log" 2>&1 &
+for _ in $(seq 40); do [[ -S "$XDG_RUNTIME_DIR/wayland-test" ]] && break; sleep .5; done
+sleep 2; pgrep -x kwin_wayland >/dev/null; say $? "KWin runs"; (( bad )) && { tail -20 "$out/kwin.log"; exit 1; }
+export QT_QPA_PLATFORM=wayland
+dbus-update-activation-environment --all; kbuildsycoca6 >/dev/null 2>&1
+/usr/lib/kactivitymanagerd >/dev/null 2>&1 & kded6 >/dev/null 2>&1 & sleep 1
+plasmashell >"$out/plasmashell.log" 2>&1 &
+sleep 20
+shot() { spectacle -b -n -f -o "$out/$1.png" >/dev/null 2>&1; for _ in $(seq 20); do [[ -s "$out/$1.png" ]] && return; sleep .3; done; }
+# How much of the dock's place on the screen differs between two pictures.
+differs() { python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat; a, b = (Image.open(f).convert("L").crop((620, 985, 1290, 1050)) for f in sys.argv[1:3]); sys.exit(ImageStat.Stat(ImageChops.difference(a, b)).mean[0] < 3)' "$out/$1.png" "$out/$2.png"; }
+
+/tmp/pointer 953 400; shot 1-desktop
+sudosoc-dock >"$out/dock.txt"; say $? "The dock answers"
+sudosoc-dock hide auto; sleep 3; shot 2-hidden; differs 1-desktop 2-hidden; say $? "The dock hides"
+# Down to the edge and no further than a virtual machine would let it: three
+# pixels short of the last row.
+/tmp/pointer 953 900 953 1000 953 1049; sleep 1.5; shot 3-called; differs 2-hidden 3-called; say $? "Near the bottom edge, in the middle, it comes up"
+/tmp/pointer 953 700 953 400; sleep 3; shot 4-left; differs 3-called 4-left; say $? "It goes again when the pointer leaves"
+/tmp/pointer 200 1000 200 1052; sleep 1.5; shot 5-corner; ! differs 4-left 5-corner; say $? "The corner does not call it"
+sudosoc-dock hide behind; /tmp/pointer 953 400; sleep 1
+/tmp/pointer 28 16 click; sleep 4; shot 6-menu; /tmp/pointer 110 372 click; sleep 2; shot 7-menu-settings; /tmp/pointer 953 1000 click; sleep 1
+sudosoc-settings "Window behaviour"; sleep 8; shot 8-settings; pkill -f sudosoc_settings.py
+sudosoc-arsenal wireshark; sleep 9; shot 9-arsenal; pkill -f arsenal.py
+grep -E "com\.sudosoc.*(Error|not (defined|a )|Unable|Cannot)" "$out/plasmashell.log" | grep -v "Binding loop" | sort -u | head; say $(( ${PIPESTATUS[0]} == 0 )) "Our widgets report no errors"
+pkill plasmashell; pkill kwin_wayland
+exit $bad

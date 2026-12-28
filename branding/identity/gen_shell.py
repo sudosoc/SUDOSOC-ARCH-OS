@@ -138,8 +138,21 @@ Theme=com.sudosoc.arch
         **{"X-Plasma-API-Minimum-Version": "6.0", "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]}))
     common(src, ap / "contents/ui", c, ())
     shutil.copy(src / "launcher/main.qml", ap / "contents/ui")
+    shutil.copy(src / "launcher/settings.js", ap / "contents/ui")
+    (ap / "contents/config").mkdir(parents=True, exist_ok=True)
+    shutil.copy(src / "launcher/config/main.xml", ap / "contents/config")
     write(ap / "contents/images/mark.svg", mark_svg(c, 512))
     write(ap / "contents/images/wordmark.svg", word_svg(c))
+
+    # the end of the dock
+    da = root / "plasma/plasmoids/com.sudosoc.dockadd"
+    write(da / "metadata.json", meta(
+        "com.sudosoc.dockadd", "Change the dock", "Plasma/Applet",
+        plugin={"Icon": "preferences-desktop-taskbar", "Category": "Windows and Tasks", "Description": "Adds programs, folders and actions to the dock"},
+        **{"X-Plasma-API-Minimum-Version": "6.0"}))
+    common(src, da / "contents/ui", c, ())
+    for f in (src / "dockadd").glob("*.qml"):
+        shutil.copy(f, da / "contents/ui")
 
     # the login screen
     sd = root / "sddm/themes/sudosoc"

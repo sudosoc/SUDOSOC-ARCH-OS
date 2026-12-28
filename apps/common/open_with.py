@@ -28,6 +28,13 @@ DIRS = [Path(d) / "applications" for d in [os.environ.get("XDG_DATA_HOME", str(P
 KEY = Qt.ItemDataRole.UserRole
 
 
+def here(e):
+    """Whether an entry is meant for this desktop."""
+    now = set((os.environ.get("XDG_CURRENT_DESKTOP") or "KDE").split(":"))
+    only, never = ({x for x in e.get(k, "").split(";") if x} for k in ("OnlyShowIn", "NotShowIn"))
+    return (not only or bool(only & now)) and not never & now
+
+
 def programs():
     """id -> (name, exec, icon, mimes, hidden), the user's own files first."""
     out = {}
@@ -45,7 +52,7 @@ def programs():
                 continue
             if e.get("Type") != "Application" or e.get("Hidden") == "true" or not e.get("Exec"):
                 continue
-            out[i] = (e.get("Name", i), e["Exec"], e.get("Icon", ""), {m for m in e.get("MimeType", "").split(";") if m}, e.get("NoDisplay") == "true", e.get("Terminal") == "true")
+            out[i] = (e.get("Name", i), e["Exec"], e.get("Icon", ""), {m for m in e.get("MimeType", "").split(";") if m}, e.get("NoDisplay") == "true" or not here(e), e.get("Terminal") == "true")
     return out
 
 

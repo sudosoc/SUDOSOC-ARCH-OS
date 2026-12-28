@@ -10,6 +10,8 @@ from pathlib import Path
 
 from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QProcess, Qt, QTimer
+from PyQt6.QtQml import QQmlExpression, qmlContext
+from PyQt6.QtQuickWidgets import QQuickWidget
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 import sudosoc_skin as skin
@@ -93,6 +95,34 @@ def _burnt():
 BURNT = _burnt()
 
 
+# Two faults in how Plasma's panels lay themselves out here, put right from
+# outside. A form keeps the width it was given while it was still empty, so
+# long lines run out of their card (Kirigami 6.33); and a number box puts its
+# text against its left edge under any style but Breeze.
+FORM = """(() => {
+    if (typeof __maxTextLabelWidth !== "number" || typeof __assignedWidthForLabels !== "number" || typeof entries !== "object") return;
+    let w = 0;
+    for (const e of entries) w = Math.max(w, e && e.visible ? e.implicitWidth || 0 : 0);
+    Layout.minimumWidth = parent && parent.parent && parent.parent.__collapsed ? 0 : Math.ceil(w + __assignedWidthForLabels);
+})()"""
+NUMBER = "if (leftPadding < 4) { const w = implicitWidth; leftPadding = 9; implicitWidth = w + 9 }"
+
+
+def tidy(w):
+    for q in ([w] if isinstance(w, QQuickWidget) else []) + w.findChildren(QQuickWidget):
+        todo = [q.rootObject()] if q.rootObject() else []
+        while todo:
+            i = todo.pop()
+            todo += i.childItems()
+            kind = i.metaObject().className()
+            code = FORM if kind.startswith("FormGroup") else NUMBER if kind.startswith("SpinBox") else None
+            if code and qmlContext(i):
+                e = QQmlExpression(qmlContext(i), i, code)
+                e.evaluate()
+                if e.hasError() and os.environ.get("SUDOSOC_DEBUG"):
+                    print(kind, e.error().toString())
+
+
 class Panel(QWidget):
     """One of Plasma's panels with Apply, Reset and Defaults under it."""
 
@@ -141,13 +171,23 @@ class Panel(QWidget):
         w.show()
         for x in [w, *w.findChildren(QWidget)]:
             x.installEventFilter(self)
+        self.look = QTimer(self, singleShot=True, interval=60)
+        self.look.timeout.connect(lambda: tidy(self.body))
+        for ms in (0, 250, 900, 2500):
+            QTimer.singleShot(ms, self.look.start)
         n = BRIDGE.kcm_buttons(self.p)          # 1 help, 2 defaults, 4 apply
         self.b_def.setVisible(bool(n & 2))
         self.b_save.setVisible(bool(n & 4))
         self.b_reset.setVisible(bool(n & 4))
-        self.bar.setVisible(bool(n & 6))
+        # Info Center's panels only show things, whatever they claim.
+        self.bar.setVisible(bool(n & 6) and "kinfocenter" not in FILES[self.kcm].parts)
         # Still standing after it has drawn itself: it can be trusted.
         QTimer.singleShot(3000, lambda: MARK.unlink(missing_ok=True))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.p:
+            self.look.start()
 
     def eventFilter(self, _, e):
         if e.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.KeyPress, QEvent.Type.Wheel, QEvent.Type.TouchBegin):

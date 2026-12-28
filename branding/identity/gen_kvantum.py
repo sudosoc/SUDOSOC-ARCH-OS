@@ -76,12 +76,14 @@ def svg(c):
     s.element("dial", 60, 60, f'<circle cx="30" cy="30" r="27" fill="{s2}" stroke="{bd}" stroke-width="2"/>')
     s.element("dial-handle", 10, 10, f'<path d="M5,0 L10,5 L5,10 L0,5 Z" fill="{ln}"/>')
     s.element("dial-notches", 60, 60, f'<circle cx="30" cy="30" r="29" fill="none" stroke="{bd}"/>')
-    # scroll bars
-    for st, f in (("normal", bd), ("focused", mu), ("pressed", ln)):
-        s.box(f"scrollbarslider-{st}", 3, f, None, 3)
-        s.box(f"ss-{st}", 3, f, None, 3)
+    # scroll bars: wide enough to hit without aiming, a track that shows how
+    # far there is to go, and a handle that lights up under the pointer
+    track = mix(bg, s2, .55)
+    for st, f in (("normal", mix(bd, mu, .45)), ("focused", mix(mu, tx, .3)), ("pressed", ln)):
+        for n in ("scrollbarslider", "ss"):
+            s.box(f"{n}-{st}", 5, f, None, 0, edge={"left": (track, 3), "right": (track, 3)})
         s.element(f"grip-{st}", 12, 12, "")
-    s.box("scrollbargroove-normal", 3, None, None, 0)
+    s.box("scrollbargroove-normal", 3, track, None, 0)
     s.box("toolbar-normal", 4, None, None, 0, edge={"bottom": (mix(bd, sf, .45), 1)})
     s.element("toolbar-handle", 6, 20, f'<path d="M2,2 V18 M5,2 V18" stroke="{bd}"/>')
     s.element("toolbar-separator", 6, 20, f'<path d="M4,3 L2,17" stroke="{bd}"/>')
@@ -163,8 +165,8 @@ menu_shadow_depth=0
 tooltip_shadow_depth=0
 spread_menuitems=true
 splitter_width=5
-scroll_width=9
-scroll_min_extent=40
+scroll_width=15
+scroll_min_extent=64
 scroll_arrows=false
 scrollbar_in_view=false
 transient_scrollbar=false
@@ -300,9 +302,12 @@ interior.element=lineedit
 {fr(6)}{tm(1, 3)}min_height=+0.4font
 
 [ComboBox]
-{P}
+{P}{fr(6)}{tm(1, 4)}min_height=+0.2font
+
 [DropDownButton]
-{P}
+{P}indicator.element=arrow-down
+indicator.size=11
+
 [IndicatorArrow]
 {P}
 [ToolboxTab]
@@ -375,12 +380,12 @@ indicator.element=splitter-grip
 indicator.size=22
 
 [Scrollbar]
-{P}indicator.size=9
+{P}indicator.size=11
 
 [ScrollbarSlider]
 {P}frame.element=scrollbarslider
 interior.element=scrollbarslider
-{fr(3)}indicator.element=grip
+{fr(5)}indicator.element=grip
 indicator.size=10
 
 [ScrollbarTransientSlider]

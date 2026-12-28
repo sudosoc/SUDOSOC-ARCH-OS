@@ -20,6 +20,7 @@ step_settings() {
     _settings_panels
     _settings_extras
     _settings_arsenal
+    _settings_one_of_each
     _settings_apply
 
     ok "Settings installed - open it from the menu or: sudosoc-settings"
@@ -110,27 +111,9 @@ _settings_app() {
     run sudo install -d -m 755 /usr/lib/sudosoc/settings/pages
     run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/apps/settings/*.py /usr/lib/sudosoc/settings/"
     run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/apps/settings/pages/*.py /usr/lib/sudosoc/settings/pages/"
-    run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/askpass.py" /usr/lib/sudosoc/sudosoc-askpass
+    install_common_code
 
-    # Detached, for the same reason Arsenal is: a settings window that
-    # holds a terminal open until you close it is not a system app.
-    write_root_file /usr/local/bin/sudosoc-settings <<'EOS'
-#!/usr/bin/env bash
-APP=/usr/lib/sudosoc/settings/sudosoc_settings.py
-if [[ "${1:-}" == "--debug" ]]; then shift; exec python3 "$APP" "$@"; fi
-log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/sudosoc"; mkdir -p "$log_dir"
-log="$log_dir/settings.log"
-setsid python3 "$APP" "$@" >>"$log" 2>&1 </dev/null &
-pid=$!; disown "$pid" 2>/dev/null || true
-sleep 0.6
-# Exiting at once is also what it does after handing the page you asked for
-# to a window that is already open; only a failure is worth a word.
-if ! kill -0 "$pid" 2>/dev/null && ! wait "$pid"; then
-    echo "Settings exited at once. Last lines of $log:" >&2
-    tail -n 15 "$log" >&2; exit 1
-fi
-EOS
-    run sudo chmod 755 /usr/local/bin/sudosoc-settings
+    install_window_command settings /usr/lib/sudosoc/settings/sudosoc_settings.py
 
     write_root_file /usr/share/applications/sudosoc-settings.desktop <<'EOS'
 [Desktop Entry]
@@ -209,7 +192,9 @@ EOS
 
 _settings_extras() {
     log "Right-click menus, open-with, inspect, shared folder, welcome..."
-    run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/open_with.py" /usr/local/bin/sudosoc-open
+    # One file each, used both as a command and by our windows.
+    run sudo ln -sf /usr/lib/sudosoc/open_with.py /usr/local/bin/sudosoc-open
+    run sudo ln -sf /usr/lib/sudosoc/dock.py /usr/local/bin/sudosoc-dock
     run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/inspect_file.py" /usr/local/bin/sudosoc-inspect
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-share" /usr/local/bin/sudosoc-share
     run sudo install -d -m 755 /usr/lib/sudosoc/welcome /usr/share/kio/servicemenus /usr/share/templates
@@ -239,11 +224,46 @@ OnlyShowIn=KDE;
 EOS
 }
 
-# Arsenal wears the same skin, so where it is already installed it is
-# brought up to date with it.
-_settings_arsenal() {
-    [[ -x /usr/local/bin/sudosoc-arsenal ]] || return 0
-    _security_install_arsenal
+# Every desktop needs a place to get programs, security tools or not.
+_settings_arsenal() { _security_install_arsenal; }
+
+# Two entries that do the same thing are one too many: see hidden.txt.
+_settings_one_of_each() {
+    log "Taking doubles out of the menu..."
+    local n src to=/usr/local/share/applications
+    run sudo install -d -m 755 "$to"
+    while read -r n; do
+        [[ -n "$n" && "$n" != \#* ]] || continue
+        src="/usr/share/applications/$n.desktop"
+        [[ -f "$src" && ! -e "$to/$n.desktop" ]] || continue
+        run_sh "{ sed '/^NoDisplay=/d; s/^\\[Desktop Entry\\]\$/&\\nNoDisplay=true\\nX-SUDOSOC-Hidden=true/' '$src'; } | sudo tee '$to/$n.desktop' >/dev/null"
+    done <"$SUDOSOC_ROOT/branding/menus/hidden.txt"
+
+    # Discover's own notice about updates would lead back to Discover. Ours
+    # comes once a day, says how many, and opens Settings.
+    write_root_file /etc/systemd/user/sudosoc-updates.service <<'EOS'
+[Unit]
+Description=Say when updates are waiting
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/sudosoc-update --notify
+Nice=15
+EOS
+    write_root_file /etc/systemd/user/sudosoc-updates.timer <<'EOS'
+[Unit]
+Description=Look for updates once a day
+[Timer]
+OnStartupSec=10min
+OnUnitActiveSec=1d
+RandomizedDelaySec=20min
+[Install]
+WantedBy=timers.target
+EOS
+    run sudo systemctl --global enable sudosoc-updates.timer || true
+    if [[ "${DRY_RUN:-0}" != "1" && -f /etc/xdg/autostart/org.kde.discover.notifier.desktop ]]; then
+        mkdir -p "$HOME/.config/autostart"
+        printf '[Desktop Entry]\nType=Application\nName=Discover notifier\nHidden=true\n' >"$HOME/.config/autostart/org.kde.discover.notifier.desktop"
+    fi
 }
 
 _settings_apply() {
