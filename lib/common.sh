@@ -240,11 +240,17 @@ finish_logging() {
     # tee runs in its own process; without this the shell can exit out from
     # under it and lose the closing lines.
     sleep 0.3
-    sudo tee -a "$SUDOSOC_SYS_LOG" <"$SUDOSOC_LOG" >/dev/null 2>&1 \
-        && sudo chmod 640 "$SUDOSOC_SYS_LOG" 2>/dev/null
+    local copied=0
+    if sudo tee -a "$SUDOSOC_SYS_LOG" <"$SUDOSOC_LOG" >/dev/null 2>&1; then
+        copied=1
+        sudo chmod 640 "$SUDOSOC_SYS_LOG" 2>/dev/null
+    fi
     printf '\n  %sLog:%s %s\n' "$C_LIGHTGRAY" "$C_RESET" "$SUDOSOC_LOG"
-    [[ -r "$SUDOSOC_SYS_LOG" ]] && \
-        printf '  %s   %s %s\n' "$C_LIGHTGRAY" "$C_RESET" "$SUDOSOC_SYS_LOG"
+    # Go by whether the copy worked, not by whether this user can read the
+    # result: the file is root-owned 0640, so -r is false for the very
+    # person who just wrote it.
+    [[ "$copied" == "1" ]] && \
+        printf '  %s    %s %s\n' "$C_LIGHTGRAY" "$C_RESET" "$SUDOSOC_SYS_LOG"
     return 0
 }
 
@@ -265,4 +271,84 @@ clear_stages() {
 
 stages_done_count() {
     [[ -r "$SUDOSOC_STAGES_FILE" ]] && grep -c . "$SUDOSOC_STAGES_FILE" 2>/dev/null || echo 0
+}
+
+# ---------------------------------------------------------------------------
+# Kernel command line
+#
+# Both the hardening stage (lsm= for AppArmor) and branding (splash for
+# Plymouth) have to put parameters in front of the kernel, and getting the
+# boot loader wrong is the one mistake here that costs you a working
+# machine. One implementation, backed up before it writes, idempotent, and
+# honest when it cannot tell what the boot loader is.
+# ---------------------------------------------------------------------------
+
+# kernel_cmdline_add "<params>" "<marker>"
+#   params  what to append
+#   marker  a string that is already there if this was done before
+kernel_cmdline_add() {
+    local params="$1" marker="$2"
+
+    if [[ -r /proc/cmdline ]] && grep -qw -- "$marker" /proc/cmdline; then
+        ok "Already on the kernel command line: $marker"
+        return 0
+    fi
+
+    if [[ -f /etc/default/grub ]] && have_cmd grub-mkconfig; then
+        _cmdline_grub_add "$params" "$marker"
+    elif have_cmd bootctl && sudo bootctl is-installed >/dev/null 2>&1; then
+        _cmdline_sdboot_add "$params" "$marker"
+    else
+        warn "Could not tell which boot loader this is."
+        warn "Add this to the kernel command line by hand, then reboot:"
+        printf '    %s%s%s\n' "$C_DIM" "$params" "$C_RESET"
+        return 1
+    fi
+}
+
+_cmdline_grub_add() {
+    local params="$1" marker="$2"
+    if grep -q -- "$marker" /etc/default/grub 2>/dev/null; then
+        ok "GRUB already carries: $marker"
+        return 0
+    fi
+    run sudo cp -n /etc/default/grub /etc/default/grub.sudosoc-backup || true
+    run_sh "sudo sed -i 's|^\\(GRUB_CMDLINE_LINUX_DEFAULT=\"[^\"]*\\)\"|\\1 $params\"|' /etc/default/grub"
+    if ! grep -q -- "$marker" /etc/default/grub 2>/dev/null; then
+        warn "The GRUB edit did not take - leaving /etc/default/grub alone."
+        return 1
+    fi
+    run sudo grub-mkconfig -o /boot/grub/grub.cfg || {
+        warn "grub-mkconfig failed - restoring the file it had."
+        run sudo cp /etc/default/grub.sudosoc-backup /etc/default/grub
+        return 1
+    }
+    ok "GRUB updated - takes effect after the next reboot."
+}
+
+_cmdline_sdboot_add() {
+    local params="$1" marker="$2" entry changed=0
+    shopt -s nullglob
+    for entry in /boot/loader/entries/*.conf /efi/loader/entries/*.conf; do
+        grep -q '^options' "$entry" 2>/dev/null || continue
+        grep -q -- "$marker" "$entry" 2>/dev/null && continue
+        run sudo cp -n "$entry" "${entry}.sudosoc-backup" || true
+        run_sh "sudo sed -i 's|^options \\(.*\\)\$|options \\1 $params|' '$entry'"
+        changed=$((changed + 1))
+    done
+    shopt -u nullglob
+
+    if [[ -f /etc/kernel/cmdline ]] && ! grep -q -- "$marker" /etc/kernel/cmdline; then
+        run sudo cp -n /etc/kernel/cmdline /etc/kernel/cmdline.sudosoc-backup || true
+        run_sh "sudo sed -i 's|\$| $params|' /etc/kernel/cmdline"
+        changed=$((changed + 1))
+    fi
+
+    if [[ "$changed" -gt 0 ]]; then
+        ok "systemd-boot updated ($changed entries) - takes effect after a reboot."
+    else
+        warn "No systemd-boot entry could be updated. Add by hand and reboot:"
+        printf '    %s%s%s\n' "$C_DIM" "$params" "$C_RESET"
+        return 1
+    fi
 }

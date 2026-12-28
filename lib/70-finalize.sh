@@ -46,6 +46,12 @@ step_finalize() {
         _check "VMware guest tools" systemctl is-enabled vmtoolsd.service
     fi
 
+    if ! skipped branding; then
+        [[ "${DESKTOP:-none}" == "kde" ]] && _check "login screen theme" \
+            test -f /usr/share/sddm/themes/sudosoc/Main.qml
+        _check "boot splash" test -f /usr/share/plymouth/themes/sudosoc/sudosoc.plymouth
+    fi
+
     [[ "${DESKTOP:-none}" != "none" ]] && _check "display manager" \
         bash -c 'systemctl is-enabled sddm.service || systemctl is-enabled gdm.service'
 

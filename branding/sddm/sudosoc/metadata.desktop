@@ -1,0 +1,15 @@
+[SddmGreeterTheme]
+Name=SUDOSOC
+Description=SUDOSOC ARCH OS login screen
+Author=SUDOSOC
+Copyright=SUDOSOC
+License=MIT
+Type=sddm-theme
+Version=1.0
+Website=https://github.com/sudosoc/SUDOSOC-ARCH-OS
+Screenshot=background.png
+MainScript=Main.qml
+ConfigFile=theme.conf
+TranslationsDirectory=
+Theme-Id=sudosoc
+Theme-API=2.0

@@ -687,57 +687,5 @@ SUDOSOC_AUDIT_CMDLINE="audit=1 audit_backlog_limit=8192"
 
 _harden_kernel_cmdline() {
     log "Kernel command line (AppArmor + audit)..."
-
-    if [[ -r /proc/cmdline ]] && grep -q "apparmor" /proc/cmdline; then
-        ok "AppArmor is already on the kernel command line."
-        return 0
-    fi
-
-    if [[ -f /etc/default/grub ]] && have_cmd grub-mkconfig; then
-        _cmdline_grub
-    elif have_cmd bootctl && sudo bootctl is-installed >/dev/null 2>&1; then
-        _cmdline_systemd_boot
-    else
-        warn "Could not tell which boot loader this is."
-        warn "Add these to the kernel command line by hand, then reboot:"
-        printf '    %s%s %s%s\n' "$C_DIM" "$SUDOSOC_LSM" "$SUDOSOC_AUDIT_CMDLINE" "$C_RESET"
-        return 0
-    fi
-}
-
-_cmdline_grub() {
-    if grep -q "$SUDOSOC_LSM" /etc/default/grub 2>/dev/null; then
-        ok "GRUB already carries the lsm parameter."
-        return 0
-    fi
-    run sudo cp -n /etc/default/grub /etc/default/grub.sudosoc-backup
-    run_sh "sudo sed -i 's|^\\(GRUB_CMDLINE_LINUX_DEFAULT=\"[^\"]*\\)\"|\\1 $SUDOSOC_LSM $SUDOSOC_AUDIT_CMDLINE\"|' /etc/default/grub"
-    run sudo grub-mkconfig -o /boot/grub/grub.cfg
-    ok "GRUB updated - AppArmor comes up after the next reboot."
-}
-
-_cmdline_systemd_boot() {
-    local entry changed=0
-    shopt -s nullglob
-    for entry in /boot/loader/entries/*.conf /efi/loader/entries/*.conf; do
-        grep -q '^options' "$entry" 2>/dev/null || continue
-        grep -q "apparmor" "$entry" 2>/dev/null && continue
-        run sudo cp -n "$entry" "${entry}.sudosoc-backup"
-        run_sh "sudo sed -i 's|^options \\(.*\\)$|options \\1 $SUDOSOC_LSM $SUDOSOC_AUDIT_CMDLINE|' '$entry'"
-        changed=$((changed + 1))
-    done
-    shopt -u nullglob
-
-    if [[ -f /etc/kernel/cmdline ]] && ! grep -q apparmor /etc/kernel/cmdline; then
-        run sudo cp -n /etc/kernel/cmdline /etc/kernel/cmdline.sudosoc-backup
-        run_sh "sudo sed -i 's|\$| $SUDOSOC_LSM $SUDOSOC_AUDIT_CMDLINE|' /etc/kernel/cmdline"
-        changed=$((changed + 1))
-    fi
-
-    if [[ "$changed" -gt 0 ]]; then
-        ok "systemd-boot updated ($changed entries) - reboot to bring AppArmor up."
-    else
-        warn "No systemd-boot entry could be updated. Add by hand and reboot:"
-        printf '    %s%s %s%s\n' "$C_DIM" "$SUDOSOC_LSM" "$SUDOSOC_AUDIT_CMDLINE" "$C_RESET"
-    fi
+    kernel_cmdline_add "$SUDOSOC_LSM $SUDOSOC_AUDIT_CMDLINE" "apparmor" || true
 }

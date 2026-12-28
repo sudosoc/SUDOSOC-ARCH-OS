@@ -56,6 +56,11 @@ FILES=(
     /usr/share/applications/sudosoc-run-exe.desktop
     /usr/share/applications/sudosoc-android-apk.desktop
     /etc/sudosoc
+    /usr/share/sddm/themes/sudosoc
+    /etc/sddm.conf.d/10-sudosoc.conf
+    /usr/share/plymouth/themes/sudosoc
+    /etc/skel/.local/share/color-schemes/SUDOSOC.colors
+    /etc/skel/.config/fastfetch
     /etc/systemd/system/sudosoc-mode.service
     /etc/sysctl.d/90-sudosoc-baseline.conf
     /etc/sysctl.d/95-sudosoc-mode.conf
@@ -77,6 +82,7 @@ BACKUPS=(
     /etc/kernel/cmdline
     /etc/audit/auditd.conf
     /etc/pacman.d/mirrorlist
+    /etc/mkinitcpio.conf
 )
 
 SERVICES=(sudosoc-mode.service)
@@ -85,7 +91,7 @@ ZONES=(sudosoc-locked sudosoc-lab)
 PACKAGES=(
     wine wine-mono wine-gecko winetricks bottles
     waydroid python-pyclip
-    firewalld apparmor audit
+    firewalld apparmor audit plymouth
     nmap wireshark-qt masscan rustscan
     python-pyqt6 python-pyqt6-sip
 )
@@ -116,12 +122,23 @@ for b in "${BACKUPS[@]}"; do
     [[ -e "${b}.sudosoc-backup" ]] || continue
     FOUND=$((FOUND + 1))
     if [[ "$APPLY" == "1" ]]; then
-        sudo cp -- "${b}.sudosoc-backup" "$b" \
-            && sudo rm -f -- "${b}.sudosoc-backup" \
-            && gone "restored $b" \
-            || printf '  %s[!]%s could not restore %s\n' "$C_R" "$C_N" "$b"
+        if sudo cp -- "${b}.sudosoc-backup" "$b"; then
+            sudo rm -f -- "${b}.sudosoc-backup"
+            gone "restored $b"
+            # Putting mkinitcpio.conf back changes nothing until the
+            # initramfs is built from it, and a stale one still carries
+            # the plymouth hook.
+            if [[ "$b" == /etc/mkinitcpio.conf ]]; then
+                sudo mkinitcpio -P >/dev/null 2>&1 \
+                    && gone "rebuilt the initramfs" \
+                    || printf '  %s[!]%s mkinitcpio failed - DO NOT REBOOT until it succeeds\n' "$C_R" "$C_N"
+            fi
+        else
+            printf '  %s[!]%s could not restore %s\n' "$C_R" "$C_N" "$b"
+        fi
     else
         act "restore $b from ${b}.sudosoc-backup"
+        [[ "$b" == /etc/mkinitcpio.conf ]] && act "rebuild the initramfs"
     fi
 done
 

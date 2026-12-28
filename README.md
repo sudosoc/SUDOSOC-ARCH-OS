@@ -300,10 +300,55 @@ arsenal/
 branding/
   make-wallpapers.py        regenerates the wallpapers from the palette
   wallpapers/
+  sddm/sudosoc/             login screen: Main.qml, theme.conf, background
+  plymouth/sudosoc/         boot splash: script theme, logo, dots
 ```
 
 Each module is a function (`step_base`, `step_windows`, …) sourced by
 `install.sh`. Adding a stage means dropping in `lib/NN-name.sh` and calling it.
+
+## Look
+
+### Login screen
+
+A theme written for SDDM rather than a recoloured stock one: the wallpaper,
+the mark, and a password field that already has focus. The account picker only
+appears when there is more than one account, since on a single-user machine
+that row says nothing.
+
+It is selected through `/etc/sddm.conf.d/10-sudosoc.conf` rather than by editing
+`/etc/sddm.conf`, which the package owns and an update can replace. That also
+gives you the way out: if the greeter ever fails to draw, switch to a TTY with
+Ctrl+Alt+F2 and
+
+```
+sudo rm /etc/sddm.conf.d/10-sudosoc.conf
+```
+
+and SDDM is back to its default on the next start.
+
+### Boot splash
+
+A Plymouth script theme — the mark, five dots that fill, and a password prompt
+that works for an encrypted root.
+
+This is the only part of the installer that can stop a machine booting, because
+it edits `HOOKS` in `/etc/mkinitcpio.conf` and rebuilds the initramfs. So it
+backs the file up first, checks the edit landed, and if `mkinitcpio` fails it
+puts the original back and rebuilds again before returning — leaving you
+booting exactly as you did before, without the splash. If that second rebuild
+fails too it says so loudly and tells you not to reboot, which is the one
+message that matters at that point.
+
+The `plymouth` hook goes directly after whichever of `udev` or `systemd` the
+system uses; anywhere else and it has no screen to draw on. If `HOOKS` has
+neither, the file is left alone.
+
+### New accounts
+
+The colour scheme and the fastfetch configuration are copied into `/etc/skel`,
+so an account made later starts out looking the same. That matters for the ISO,
+where every account is a later one.
 
 ## Palette
 

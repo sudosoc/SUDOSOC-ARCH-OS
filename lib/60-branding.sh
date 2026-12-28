@@ -9,6 +9,9 @@ step_branding() {
     _branding_assets
     _branding_fastfetch
     _branding_kde_colors
+    _branding_sddm
+    _branding_plymouth
+    _branding_skel
 
     ok "Branding applied"
 }
@@ -181,4 +184,150 @@ inactiveBackground=10,10,10
 inactiveForeground=138,138,138
 EOF
     log "Enable it in: System Settings > Colors > SUDOSOC"
+}
+
+# ---------------------------------------------------------------------------
+# Login screen
+# ---------------------------------------------------------------------------
+
+_branding_sddm() {
+    local src="$SUDOSOC_ROOT/branding/sddm/sudosoc"
+    [[ -d "$src" ]] || return 0
+    have_cmd sddm || { log "SDDM is not installed - skipping the login theme."; return 0; }
+
+    log "SDDM theme..."
+    run sudo install -d -m 755 /usr/share/sddm/themes/sudosoc
+    local f
+    for f in "$src"/*; do
+        [[ -f "$f" ]] || continue
+        run sudo install -m 644 "$f" /usr/share/sddm/themes/sudosoc/
+    done
+
+    # A drop-in rather than /etc/sddm.conf: the package owns that file and
+    # an update can replace it, taking the theme choice with it.
+    write_root_file /etc/sddm.conf.d/10-sudosoc.conf <<'EOF'
+[Theme]
+Current=sudosoc
+
+[General]
+# Wayland greeter where the session supports it; SDDM falls back on its own.
+GreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell
+EOF
+    ok "Login screen set to the SUDOSOC theme."
+    # A greeter that will not draw leaves you with no way in from the
+    # desktop, so the way out belongs on screen now, not in a wiki page.
+    log "If the login screen ever fails to appear, switch to a TTY with"
+    log "Ctrl+Alt+F2 and run: sudo rm /etc/sddm.conf.d/10-sudosoc.conf"
+}
+
+# ---------------------------------------------------------------------------
+# Boot splash
+#
+# This is the one part of the whole installer that can stop the machine
+# booting, because it rebuilds the initramfs. Everything below is written
+# around that: back up first, verify the edit, rebuild, and if the rebuild
+# fails put the original back and rebuild again before returning.
+# ---------------------------------------------------------------------------
+
+_branding_plymouth() {
+    local src="$SUDOSOC_ROOT/branding/plymouth/sudosoc"
+    [[ -d "$src" ]] || return 0
+
+    log "Boot splash..."
+    pkg_installed plymouth || pac_install plymouth
+    have_cmd plymouth-set-default-theme || {
+        warn "Plymouth is unavailable - boot splash skipped."
+        return 0
+    }
+
+    run sudo install -d -m 755 /usr/share/plymouth/themes/sudosoc
+    local f
+    for f in "$src"/*; do
+        [[ -f "$f" ]] || continue
+        run sudo install -m 644 "$f" /usr/share/plymouth/themes/sudosoc/
+    done
+
+    _plymouth_hook || return 0
+    run sudo plymouth-set-default-theme sudosoc || warn "Could not select the theme."
+    kernel_cmdline_add "splash" "splash" || true
+    ok "Boot splash installed - you will see it from the next boot."
+}
+
+_plymouth_hook() {
+    local conf=/etc/mkinitcpio.conf
+
+    [[ -f "$conf" ]] || { warn "No $conf - boot splash skipped."; return 1; }
+
+    if grep -qE '^HOOKS=.*\bplymouth\b' "$conf"; then
+        ok "The plymouth hook is already in mkinitcpio.conf."
+        return 0
+    fi
+
+    if [[ "${DRY_RUN:-0}" == "1" ]]; then
+        printf '    %s$ add the plymouth hook to %s and run mkinitcpio -P%s\n' \
+            "$C_DIM" "$conf" "$C_RESET"
+        return 0
+    fi
+
+    run sudo cp -n "$conf" "${conf}.sudosoc-backup"
+
+    # plymouth goes directly after whichever of udev or systemd this system
+    # uses to set up devices; anywhere else and it has no screen to draw on.
+    if grep -qE '^HOOKS=.*\bsystemd\b' "$conf"; then
+        run_sh "sudo sed -i -E 's/^(HOOKS=.*)\\bsystemd\\b/\\1systemd plymouth/' '$conf'"
+    elif grep -qE '^HOOKS=.*\budev\b' "$conf"; then
+        run_sh "sudo sed -i -E 's/^(HOOKS=.*)\\budev\\b/\\1udev plymouth/' '$conf'"
+    else
+        warn "HOOKS has neither udev nor systemd - leaving mkinitcpio.conf alone."
+        return 1
+    fi
+
+    if ! grep -qE '^HOOKS=.*\bplymouth\b' "$conf"; then
+        warn "The edit did not take - restoring mkinitcpio.conf."
+        run sudo cp "${conf}.sudosoc-backup" "$conf"
+        return 1
+    fi
+
+    log "Rebuilding the initramfs..."
+    if sudo mkinitcpio -P; then
+        ok "initramfs rebuilt with the plymouth hook."
+        return 0
+    fi
+
+    # A broken initramfs is an unbootable machine, so this is not something
+    # to warn about and carry on from.
+    err "mkinitcpio failed. Putting back the configuration you had."
+    run sudo cp "${conf}.sudosoc-backup" "$conf"
+    if sudo mkinitcpio -P; then
+        warn "Restored and rebuilt. The boot splash was not installed, and"
+        warn "your system boots exactly as it did before."
+    else
+        err "The rebuild failed as well. DO NOT REBOOT yet."
+        err "Fix it first:  sudo mkinitcpio -P   and read what it says."
+    fi
+    return 1
+}
+
+# ---------------------------------------------------------------------------
+# Defaults for accounts made later
+# ---------------------------------------------------------------------------
+
+_branding_skel() {
+    [[ "${DRY_RUN:-0}" == "1" ]] && return 0
+    log "Defaults for new accounts..."
+
+    local f
+    for f in "$HOME/.local/share/color-schemes/SUDOSOC.colors"; do
+        [[ -f "$f" ]] || continue
+        run sudo install -d -m 755 /etc/skel/.local/share/color-schemes
+        run sudo install -m 644 "$f" /etc/skel/.local/share/color-schemes/
+    done
+
+    for f in "$HOME/.config/fastfetch/config.jsonc" \
+             "$HOME/.config/fastfetch/sudosoc.txt"; do
+        [[ -f "$f" ]] || continue
+        run sudo install -d -m 755 /etc/skel/.config/fastfetch
+        run sudo install -m 644 "$f" /etc/skel/.config/fastfetch/
+    done
+    return 0
 }
