@@ -203,3 +203,66 @@ write_root_file() {
     sudo install -d -m 755 "$(dirname "$path")"
     sudo tee "$path" >/dev/null
 }
+
+# ---------------------------------------------------------------------------
+# Install log and resume state
+#
+# Both live under the user's state directory, so none of this needs root to
+# work. A copy of the log is handed to /var/log at the end for the sake of
+# anyone looking at the machine rather than at your home directory.
+# ---------------------------------------------------------------------------
+
+SUDOSOC_STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/sudosoc"
+SUDOSOC_STAGES_FILE="$SUDOSOC_STATE_DIR/stages-done"
+SUDOSOC_SYS_LOG="/var/log/sudosoc-install.log"
+SUDOSOC_LOG=""
+
+start_logging() {
+    [[ "${DRY_RUN:-0}" == "1" ]] && return 0
+    mkdir -p "$SUDOSOC_STATE_DIR" 2>/dev/null || return 0
+    SUDOSOC_LOG="$SUDOSOC_STATE_DIR/install-$(date +%Y%m%d-%H%M%S).log"
+    : >"$SUDOSOC_LOG" 2>/dev/null || { SUDOSOC_LOG=""; return 0; }
+
+    # Colour stays on the terminal and is stripped from the file: escape
+    # codes make a log that is unpleasant to read and awkward to grep.
+    exec > >(tee >(sed -u 's/\x1b\[[0-9;]*[a-zA-Z]//g' >>"$SUDOSOC_LOG")) 2>&1
+
+    # A run that dies part way is exactly the run whose log matters, so
+    # close it on the way out however the script ends.
+    trap finish_logging EXIT
+}
+
+SUDOSOC_LOG_CLOSED=0
+
+finish_logging() {
+    [[ -z "$SUDOSOC_LOG" || "$SUDOSOC_LOG_CLOSED" == "1" ]] && return 0
+    SUDOSOC_LOG_CLOSED=1
+    # tee runs in its own process; without this the shell can exit out from
+    # under it and lose the closing lines.
+    sleep 0.3
+    sudo tee -a "$SUDOSOC_SYS_LOG" <"$SUDOSOC_LOG" >/dev/null 2>&1 \
+        && sudo chmod 640 "$SUDOSOC_SYS_LOG" 2>/dev/null
+    printf '\n  %sLog:%s %s\n' "$C_LIGHTGRAY" "$C_RESET" "$SUDOSOC_LOG"
+    [[ -r "$SUDOSOC_SYS_LOG" ]] && \
+        printf '  %s   %s %s\n' "$C_LIGHTGRAY" "$C_RESET" "$SUDOSOC_SYS_LOG"
+    return 0
+}
+
+stage_done() {
+    [[ -r "$SUDOSOC_STAGES_FILE" ]] && grep -qx "$1" "$SUDOSOC_STAGES_FILE" 2>/dev/null
+}
+
+mark_stage() {
+    mkdir -p "$SUDOSOC_STATE_DIR" 2>/dev/null || return 0
+    stage_done "$1" || echo "$1" >>"$SUDOSOC_STAGES_FILE" 2>/dev/null
+    return 0
+}
+
+clear_stages() {
+    : >"$SUDOSOC_STAGES_FILE" 2>/dev/null || true
+    return 0
+}
+
+stages_done_count() {
+    [[ -r "$SUDOSOC_STAGES_FILE" ]] && grep -c . "$SUDOSOC_STAGES_FILE" 2>/dev/null || echo 0
+}

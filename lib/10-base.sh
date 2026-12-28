@@ -17,6 +17,8 @@ step_base() {
     grep -qE '^\s*Color' /etc/pacman.conf 2>/dev/null \
         || run_sh "sudo sed -i 's/^#Color/Color/' /etc/pacman.conf"
 
+    _base_mirrors
+
     log "Refreshing package databases..."
     run sudo pacman -Syu --noconfirm
 
@@ -33,6 +35,31 @@ step_base() {
 
     _base_guest_tools
     detect_or_install_aur_helper
+}
+
+# Several gigabytes come down over the next hour, so a minute spent picking
+# mirrors pays for itself. Ranked by measured rate rather than by country:
+# the nearest mirror is often not the fastest, and Egypt has very few Arch
+# mirrors of its own, so a country filter here would narrow the list to
+# almost nothing.
+_base_mirrors() {
+    log "Ranking download mirrors..."
+
+    pkg_installed reflector || pac_install reflector
+    have_cmd reflector || { warn "reflector is unavailable - mirrors left alone."; return 0; }
+
+    run sudo cp -n /etc/pacman.d/mirrorlist /etc/pacman.d/mirrorlist.sudosoc-backup \
+        || true
+
+    if run sudo reflector --latest 40 --sort rate --number 20 \
+            --protocol https --age 12 \
+            --save /etc/pacman.d/mirrorlist; then
+        ok "Mirrors ranked by speed (the old list is at mirrorlist.sudosoc-backup)."
+    else
+        warn "reflector failed - restoring the mirror list you had."
+        run sudo cp /etc/pacman.d/mirrorlist.sudosoc-backup /etc/pacman.d/mirrorlist \
+            || warn "Could not restore it either - check /etc/pacman.d/mirrorlist."
+    fi
 }
 
 # Inside a VM, the guest tools are what give you a resizable screen and a

@@ -27,6 +27,7 @@ ASSUME_YES=0
 DRY_RUN=0
 SKIP=""
 ONLY=""
+RESTART=0
 export DESKTOP ANDROID ASSUME_YES DRY_RUN
 
 usage() {
@@ -42,6 +43,8 @@ Options:
                                       android security hardening branding
   --only=a,b,c                        run ONLY these stages (plus preflight),
                                       e.g. --only=security to redo one part
+  --restart                           ignore what an earlier run finished
+                                      and do every stage again
   --yes                               accept the default for every prompt
   --dry-run                           print every command, change nothing
   --help                              show this
@@ -58,6 +61,7 @@ for arg in "$@"; do
         --android=*) ANDROID="${arg#*=}" ;;
         --skip=*)    SKIP="${arg#*=}" ;;
         --only=*)    ONLY="${arg#*=}" ;;
+        --restart)   RESTART=1 ;;
         --yes|-y)    ASSUME_YES=1 ;;
         --dry-run)   DRY_RUN=1 ;;
         --help|-h)   usage; exit 0 ;;
@@ -83,12 +87,36 @@ _plan_line() {
     fi
 }
 
+# A stage that finished on an earlier run is not repeated, so an install cut
+# short by a dropped connection picks up where it stopped instead of starting
+# from the top. --only always runs what it names: asking for a stage by name
+# is a clear instruction to do it now, whatever happened before.
+run_stage() {
+    local name="$1"; shift
+    skipped "$name" && return 0
+    if [[ -z "$ONLY" && "$RESTART" != "1" ]] && stage_done "$name"; then
+        log "Finished on an earlier run, skipping: $name"
+        return 0
+    fi
+    "$@"
+    [[ "$DRY_RUN" == "1" ]] || mark_stage "$name"
+}
+
 main() {
+    start_logging
     banner
     printf '  %s%s%s %s\n' "$C_LIGHTGRAY" "version" "$C_RESET" "$SUDOSOC_VERSION"
     [[ "$DRY_RUN" == "1" ]] && warn "Dry run - nothing will actually change."
 
     step_preflight
+
+    if [[ "$RESTART" == "1" ]]; then
+        clear_stages
+        log "Starting over - earlier progress discarded."
+    elif [[ -z "$ONLY" ]] && (( $(stages_done_count) > 0 )); then
+        log "Picking up where an earlier run stopped ($(stages_done_count) stages already done)."
+        log "To do everything again: ./install.sh --restart"
+    fi
 
     # Ask everything up front, then run without stopping again.
     if ! skipped desktop && [[ -z "$DESKTOP" ]]; then
@@ -120,23 +148,26 @@ main() {
     local started
     started="$(date +%s)"
 
-    if skipped base; then
+    # Later stages need the AUR helper, so find it whenever base is not
+    # about to run - whether it was skipped or already done.
+    if skipped base || { [[ -z "$ONLY" && "$RESTART" != "1" ]] && stage_done base; }; then
         for _h in yay paru; do
             have_cmd "$_h" && { AUR_HELPER="$_h"; export AUR_HELPER; break; }
         done
-    else
-        step_base
     fi
-    skipped desktop  || step_desktop
-    skipped windows  || step_windows
-    skipped android  || step_android
-    skipped security  || step_security
-    skipped hardening || step_hardening
-    skipped branding  || step_branding
+
+    run_stage base      step_base
+    run_stage desktop   step_desktop
+    run_stage windows   step_windows
+    run_stage android   step_android
+    run_stage security  step_security
+    run_stage hardening step_hardening
+    run_stage branding  step_branding
     step_finalize
 
     local mins=$(( ($(date +%s) - started) / 60 ))
     ok "Finished in ${mins} minutes."
+    finish_logging
 }
 
 main "$@"

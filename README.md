@@ -91,9 +91,54 @@ Non-interactive:
 |---|---|
 | `--desktop=` | `kde` (default) · `gnome` · `hyprland` · `none` |
 | `--android=` | `gapps` · `vanilla` · `none` |
-| `--skip=` | comma list of `desktop,windows,android,security,branding` |
+| `--skip=` | comma list of `base,desktop,windows,android,security,hardening,branding` |
+| `--only=` | run only these stages, e.g. `--only=security` to redo one part |
+| `--restart` | ignore what an earlier run finished and do every stage again |
 | `--yes` | accept the default for every prompt |
 | `--dry-run` | print commands, change nothing |
+
+### If a run is interrupted
+
+Each stage that finishes is recorded, so running `./install.sh` again carries
+on from where it stopped rather than starting at the top — useful when a
+download dies an hour in. `--only=` always runs what it names whatever was
+recorded, since naming a stage is a clear instruction to do it now. `--restart`
+forgets the record and does everything again.
+
+### Logs
+
+Every run is written to `~/.local/state/sudosoc/install-<timestamp>.log` and
+appended to `/var/log/sudosoc-install.log`, colour codes stripped. The log is
+closed even when a run fails part way, which is the run whose log you want.
+
+### Mirrors
+
+`reflector` ranks the twenty fastest HTTPS mirrors by measured rate before
+anything is downloaded, with your original list kept at
+`/etc/pacman.d/mirrorlist.sudosoc-backup`. It is deliberately not filtered by
+country: Egypt has very few Arch mirrors of its own, and the nearest mirror is
+often not the fastest.
+
+## Uninstalling
+
+```
+./tools/uninstall.sh                    list what is there, remove nothing
+./tools/uninstall.sh --yes              remove it
+./tools/uninstall.sh --yes --packages   remove the packages too
+```
+
+It removes nothing unless asked. Files SUDOSOC created are deleted, originals
+it backed up are restored rather than merely abandoned, the firewall zones go
+and the default zone moves back to `public`, and the kernel parameters come
+off the boot loader.
+
+Packages stay unless you pass `--packages`, and that is the default on purpose:
+Wine, Waydroid, nmap and the rest are ordinary Arch packages that remain useful
+without SUDOSOC around them, and some have other things depending on them. Your
+Wine prefix and everything installed into it is never touched.
+
+`firewalld`, `auditd` and `apparmor` are left enabled. They are not ours to
+turn off — you may well have wanted them anyway.
 
 ## After installing
 
@@ -244,6 +289,9 @@ lib/
   55-hardening.sh           firewall, AppArmor, auditd, sysctl, lab/locked modes
   60-branding.sh            os-release, wallpapers, colours, fastfetch
   70-finalize.sh            verification and the closing summary
+tools/
+  doctor.sh                 one-command diagnostics
+  uninstall.sh              lists what it would remove; removes only with --yes
 arsenal/
   arsenal.py                the tool manager
   catalog.json              the curated catalogue
