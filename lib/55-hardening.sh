@@ -1,0 +1,617 @@
+#!/usr/bin/env bash
+#
+# SUDOSOC ARCH OS - system hardening
+#
+# Two modes, switched with:  sudosoc-mode lab | locked
+#
+#   locked  - the daily driver. Inbound traffic rejected, AppArmor
+#             enforcing, tool services stopped, kernel knobs tightened.
+#   lab     - working on a target. Inbound allowed from private networks
+#             so reverse shells and listeners work, AppArmor in complain
+#             mode so profiles do not block tools, tool services up,
+#             forwarding and ptrace open.
+#
+# Everything the mode touches is written through sudosoc-mode so that one
+# command is the only thing that has to be right, and a boot-time unit
+# re-applies whatever mode was last chosen.
+
+SUDOSOC_HARDEN_PKGS=(firewalld apparmor audit openssh)
+
+# Private ranges that count as "the lab" when lab mode is on. Traffic from
+# anywhere else still hits the locked zone.
+SUDOSOC_LAB_SOURCES=(10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16)
+
+step_hardening() {
+    step "System hardening"
+
+    _harden_packages
+    _harden_firewall
+    _harden_apparmor
+    _harden_audit
+    _harden_sysctl_baseline
+    _harden_ssh
+    _harden_mode_tool
+    _harden_kernel_cmdline
+
+    ok "Hardening installed - switch with: sudosoc-mode lab | locked"
+}
+
+# --------------------------------------------------------------------------
+# packages
+# --------------------------------------------------------------------------
+
+_harden_packages() {
+    log "Hardening packages..."
+    pac_install "${SUDOSOC_HARDEN_PKGS[@]}"
+}
+
+# --------------------------------------------------------------------------
+# firewalld
+#
+# Two zones. The interface lives in sudosoc-locked for good, so anything
+# arriving from outside a private range is rejected whatever the mode.
+# Switching to lab adds the private ranges as *sources* on sudosoc-lab;
+# firewalld matches a source before an interface, so LAN traffic lands in
+# the permissive zone and nothing else does.
+# --------------------------------------------------------------------------
+
+_harden_firewall() {
+    log "Firewall zones..."
+
+    if [[ "${DRY_RUN:-0}" == "1" ]]; then
+        printf '    %s$ firewall-cmd --permanent --new-zone=sudosoc-locked%s\n' \
+            "$C_DIM" "$C_RESET"
+        printf '    %s$ firewall-cmd --permanent --new-zone=sudosoc-lab%s\n' \
+            "$C_DIM" "$C_RESET"
+        enable_service firewalld.service
+        return 0
+    fi
+
+    enable_service firewalld.service
+    run sudo systemctl start firewalld.service || {
+        warn "firewalld would not start - skipping the zone setup."
+        return 0
+    }
+
+    local z
+    for z in sudosoc-locked sudosoc-lab; do
+        if ! sudo firewall-cmd --permanent --get-zones 2>/dev/null \
+                | tr ' ' '\n' | grep -qx "$z"; then
+            run sudo firewall-cmd --permanent --new-zone="$z"
+        fi
+    done
+
+    # REJECT rather than DROP: a refused connection is honest and makes
+    # your own troubleshooting far quicker than a silent black hole.
+    run sudo firewall-cmd --permanent --zone=sudosoc-locked --set-target=%%REJECT%%
+    run sudo firewall-cmd --permanent --zone=sudosoc-lab    --set-target=ACCEPT
+    run sudo firewall-cmd --permanent --set-default-zone=sudosoc-locked
+
+    run sudo firewall-cmd --reload || true
+    ok "Zones sudosoc-locked and sudosoc-lab are in place."
+}
+
+# --------------------------------------------------------------------------
+# AppArmor
+# --------------------------------------------------------------------------
+
+_harden_apparmor() {
+    log "AppArmor..."
+    enable_service apparmor.service
+}
+
+_apparmor_profiles() {
+    # Only the profile files themselves - not abstractions/, tunables/,
+    # local/ and the rest, which aa-enforce cannot take.
+    find /etc/apparmor.d -maxdepth 1 -type f 2>/dev/null || true
+}
+
+# --------------------------------------------------------------------------
+# auditd
+#
+# Rotation is set first: execve logging on a workstation is a lot of
+# records, and an audit log that fills the disk is a worse outcome than
+# one that rolls over.
+# --------------------------------------------------------------------------
+
+_harden_audit() {
+    log "Audit rules..."
+
+    if [[ -f /etc/audit/auditd.conf ]] && [[ "${DRY_RUN:-0}" != "1" ]]; then
+        run sudo cp -n /etc/audit/auditd.conf /etc/audit/auditd.conf.sudosoc-backup
+        run_sh "sudo sed -i \
+            -e 's/^max_log_file *=.*/max_log_file = 50/' \
+            -e 's/^num_logs *=.*/num_logs = 8/' \
+            -e 's/^max_log_file_action *=.*/max_log_file_action = ROTATE/' \
+            -e 's/^space_left_action *=.*/space_left_action = SYSLOG/' \
+            -e 's/^disk_full_action *=.*/disk_full_action = ROTATE/' \
+            /etc/audit/auditd.conf"
+    fi
+
+    write_root_file /etc/audit/rules.d/50-sudosoc-base.rules <<'EOF'
+## SUDOSOC ARCH OS - base audit rules.
+## Written by the installer. Mode-specific rules live in 60-sudosoc-mode.rules.
+
+-D
+-b 8192
+-f 1
+--backlog_wait_time 60000
+
+## Accounts and privilege
+-w /etc/passwd     -p wa -k identity
+-w /etc/group      -p wa -k identity
+-w /etc/shadow     -p wa -k identity
+-w /etc/gshadow    -p wa -k identity
+-w /etc/sudoers    -p wa -k identity
+-w /etc/sudoers.d/ -p wa -k identity
+
+## Logins
+-w /var/log/lastlog -p wa -k logins
+-w /var/run/faillock -p wa -k logins
+
+## Kernel modules
+-a always,exit -F arch=b64 -S init_module,finit_module,delete_module -k modules
+-w /usr/bin/kmod -p x -k modules
+
+## Changing who you are
+-a always,exit -F arch=b64 -S setuid,setgid,setreuid,setregid -F auid>=1000 -F auid!=unset -k privchange
+
+## Clock
+-a always,exit -F arch=b64 -S adjtimex,settimeofday,clock_settime -k time-change
+-w /etc/localtime -p wa -k time-change
+
+## Scheduled work and services
+-w /etc/systemd/ -p wa -k services
+-w /etc/cron.d/  -p wa -k services
+
+## Every command run by a real user - the record that makes an incident
+## reconstructable after the fact.
+-a always,exit -F arch=b64 -S execve -F auid>=1000 -F auid!=unset -k exec
+-a always,exit -F arch=b32 -S execve -F auid>=1000 -F auid!=unset -k exec
+EOF
+
+    enable_service auditd.service
+    ok "Audit rules written (login, privilege, modules, every command)."
+}
+
+# --------------------------------------------------------------------------
+# sysctl - the part that is true in both modes
+# --------------------------------------------------------------------------
+
+_harden_sysctl_baseline() {
+    log "Kernel settings..."
+
+    write_root_file /etc/sysctl.d/90-sudosoc-baseline.conf <<'EOF'
+# SUDOSOC ARCH OS - always on, in either mode.
+# Mode-dependent knobs are written by sudosoc-mode into 95-sudosoc-mode.conf.
+
+# Network
+net.ipv4.tcp_syncookies = 1
+net.ipv4.conf.all.accept_source_route = 0
+net.ipv4.conf.default.accept_source_route = 0
+net.ipv6.conf.all.accept_source_route = 0
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv4.conf.all.secure_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.default.send_redirects = 0
+net.ipv4.icmp_echo_ignore_broadcasts = 1
+net.ipv4.icmp_ignore_bogus_error_responses = 1
+net.ipv4.conf.all.log_martians = 1
+
+# Filesystem - stops the classic symlink and hardlink races in /tmp
+fs.protected_hardlinks = 1
+fs.protected_symlinks = 1
+fs.protected_fifos = 2
+fs.protected_regular = 2
+
+# Kernel
+kernel.dmesg_restrict = 1
+kernel.kexec_load_disabled = 1
+EOF
+
+    run sudo sysctl --system >/dev/null 2>&1 || true
+}
+
+# --------------------------------------------------------------------------
+# SSH - installed, hardened, and left switched off
+# --------------------------------------------------------------------------
+
+_harden_ssh() {
+    log "SSH (installed, not running)..."
+
+    write_root_file /etc/ssh/sshd_config.d/99-sudosoc.conf <<'EOF'
+# SUDOSOC ARCH OS - applies whenever you start sshd by hand.
+# The service is NOT enabled: start it with  sudo systemctl start sshd
+
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+PermitEmptyPasswords no
+MaxAuthTries 3
+LoginGraceTime 20
+X11Forwarding no
+ClientAliveInterval 300
+ClientAliveCountMax 2
+
+# Left on deliberately: pivoting through this host needs it.
+AllowTcpForwarding yes
+EOF
+
+    run sudo systemctl disable sshd.service >/dev/null 2>&1 || true
+    warn "sshd accepts keys only - add one before you ever start it."
+}
+
+# --------------------------------------------------------------------------
+# the mode tool
+# --------------------------------------------------------------------------
+
+_harden_mode_tool() {
+    log "Installing sudosoc-mode..."
+
+    write_root_file /etc/sudosoc/mode.conf <<'EOF'
+# SUDOSOC ARCH OS - what the mode switch is allowed to touch.
+# Edit, then run:  sudosoc-mode apply
+
+# Services started in lab mode and stopped in locked mode. Only ones that
+# are actually installed are touched.
+LAB_SERVICES="postgresql"
+
+# Unprivileged user namespaces.
+#
+# Left alone by default, and that is deliberate. Chrome's sandbox,
+# Flatpak, bubblewrap and Steam all need them, and locked mode is the
+# mode you live in - tightening this would break daily software rather
+# than attack tooling. Set to 1 if you would rather have the restriction
+# and can live without those.
+HARDEN_USERNS=0
+EOF
+
+    write_root_file /usr/local/bin/sudosoc-mode <<'SUDOSOC_MODE_EOF'
+#!/usr/bin/env bash
+#
+# sudosoc-mode - switch SUDOSOC ARCH OS between its two postures.
+#
+#   sudosoc-mode            show where things stand
+#   sudosoc-mode lab        open up for work against a target
+#   sudosoc-mode locked     daily driver
+#   sudosoc-mode apply      re-apply whatever is stored (used at boot)
+#
+set -uo pipefail
+
+STATE=/var/lib/sudosoc/mode
+CONF=/etc/sudosoc/mode.conf
+LAB_SOURCES=(10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16)
+
+LAB_SERVICES="postgresql"
+HARDEN_USERNS=0
+# shellcheck disable=SC1090
+[[ -r "$CONF" ]] && source "$CONF"
+
+G=$'\033[0;32m'; A=$'\033[0;33m'; R=$'\033[0;31m'; D=$'\033[2m'; N=$'\033[0m'
+
+say()  { printf '%s\n' "$*"; }
+good() { printf '  %s[ok]%s %s\n' "$G" "$N" "$*"; }
+note() { printf '  %s[--]%s %s\n' "$D" "$N" "$*"; }
+bad()  { printf '  %s[!]%s  %s\n' "$A" "$N" "$*" >&2; }
+
+need_root() {
+    [[ $EUID -eq 0 ]] && return 0
+    exec sudo -E "$0" "$@"
+}
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# ---------------------------------------------------------------- firewall
+
+apply_firewall() {
+    have firewall-cmd || { note "firewalld not installed - firewall unchanged."; return 0; }
+    systemctl is-active --quiet firewalld 2>/dev/null || {
+        bad "firewalld is not running - firewall unchanged."
+        return 0
+    }
+
+    local s
+    if [[ "$1" == "lab" ]]; then
+        for s in "${LAB_SOURCES[@]}"; do
+            firewall-cmd --permanent --zone=sudosoc-lab --add-source="$s" \
+                >/dev/null 2>&1
+        done
+        firewall-cmd --reload >/dev/null 2>&1
+        good "Firewall: inbound allowed from private networks."
+    else
+        for s in "${LAB_SOURCES[@]}"; do
+            firewall-cmd --permanent --zone=sudosoc-lab --remove-source="$s" \
+                >/dev/null 2>&1
+        done
+        firewall-cmd --reload >/dev/null 2>&1
+        good "Firewall: all inbound rejected."
+    fi
+}
+
+# ---------------------------------------------------------------- apparmor
+
+apply_apparmor() {
+    have aa-status || { note "AppArmor tools missing - profiles unchanged."; return 0; }
+    aa-status --enabled 2>/dev/null || {
+        note "AppArmor is not active in the kernel - profiles unchanged."
+        return 0
+    }
+
+    local profiles=()
+    mapfile -t profiles < <(find /etc/apparmor.d -maxdepth 1 -type f 2>/dev/null)
+    [[ ${#profiles[@]} -eq 0 ]] && { note "No AppArmor profiles to switch."; return 0; }
+
+    if [[ "$1" == "lab" ]]; then
+        aa-complain "${profiles[@]}" >/dev/null 2>&1
+        good "AppArmor: complain mode (${#profiles[@]} profiles) - logs, does not block."
+    else
+        aa-enforce "${profiles[@]}" >/dev/null 2>&1
+        good "AppArmor: enforcing (${#profiles[@]} profiles)."
+    fi
+}
+
+# ---------------------------------------------------------------- services
+
+apply_services() {
+    local svc started=0 stopped=0
+    for svc in $LAB_SERVICES; do
+        systemctl list-unit-files "${svc}.service" >/dev/null 2>&1 || continue
+        systemctl cat "${svc}.service" >/dev/null 2>&1 || continue
+        if [[ "$1" == "lab" ]]; then
+            systemctl start "${svc}.service" >/dev/null 2>&1 && started=$((started+1))
+        else
+            systemctl stop "${svc}.service" >/dev/null 2>&1 && stopped=$((stopped+1))
+        fi
+    done
+    if [[ "$1" == "lab" ]]; then
+        good "Tool services: $started started."
+    else
+        good "Tool services: $stopped stopped."
+    fi
+}
+
+# ------------------------------------------------------------------ sysctl
+
+sysctl_exists() { [[ -e "/proc/sys/${1//.//}" ]]; }
+
+apply_sysctl() {
+    local mode="$1" f=/etc/sysctl.d/95-sudosoc-mode.conf
+    local -a pairs=()
+
+    if [[ "$mode" == "lab" ]]; then
+        pairs=(
+            kernel.yama.ptrace_scope=0
+            net.ipv4.ip_forward=1
+            net.ipv4.conf.all.rp_filter=0
+            net.ipv4.conf.default.rp_filter=0
+            kernel.perf_event_paranoid=1
+            kernel.kptr_restrict=1
+        )
+        [[ "$HARDEN_USERNS" == "1" ]] && pairs+=(kernel.unprivileged_userns_clone=1)
+    else
+        pairs=(
+            kernel.yama.ptrace_scope=1
+            net.ipv4.ip_forward=0
+            net.ipv4.conf.all.rp_filter=1
+            net.ipv4.conf.default.rp_filter=1
+            kernel.perf_event_paranoid=3
+            kernel.kptr_restrict=2
+        )
+        [[ "$HARDEN_USERNS" == "1" ]] && pairs+=(kernel.unprivileged_userns_clone=0)
+    fi
+
+    # Only write knobs this kernel actually has, so a kernel without one
+    # of them does not turn every later sysctl run into an error.
+    {
+        echo "# Written by sudosoc-mode - rewritten on every switch, do not edit."
+        echo "# mode: $mode"
+        local p k
+        for p in "${pairs[@]}"; do
+            k="${p%%=*}"
+            sysctl_exists "$k" && echo "$p"
+        done
+    } >"$f"
+
+    sysctl -p "$f" >/dev/null 2>&1
+    good "Kernel knobs: $mode values applied."
+}
+
+# ------------------------------------------------------------------- audit
+
+apply_audit() {
+    local f=/etc/audit/rules.d/60-sudosoc-mode.rules
+    have auditctl || { note "auditd not installed - rules unchanged."; return 0; }
+
+    if [[ "$1" == "lab" ]]; then
+        cat >"$f" <<'EOF'
+## lab mode - extra detail while working on a target.
+-a always,exit -F arch=b64 -S ptrace -k ptrace
+-a always,exit -F arch=b64 -S mount,umount2 -k mount
+EOF
+    else
+        cat >"$f" <<'EOF'
+## locked mode - the base rules are enough.
+EOF
+    fi
+
+    if have augenrules; then
+        augenrules --load >/dev/null 2>&1 \
+            && good "Audit rules reloaded." \
+            || bad "Audit rules written but would not load - check: auditctl -l"
+    else
+        note "augenrules missing - rules take effect after a reboot."
+    fi
+}
+
+# -------------------------------------------------------------------- main
+
+set_mode() {
+    local mode="$1"
+    need_root "$@"
+    install -d -m 755 "$(dirname "$STATE")"
+    echo "$mode" >"$STATE"
+
+    say ""
+    say "Switching to ${mode} mode"
+    say ""
+    apply_firewall  "$mode"
+    apply_apparmor  "$mode"
+    apply_services  "$mode"
+    apply_sysctl    "$mode"
+    apply_audit     "$mode"
+    say ""
+    if [[ "$mode" == "lab" ]]; then
+        printf '  %sInbound is open to private networks. Switch back when you are done:%s\n' "$A" "$N"
+        printf '  %ssudosoc-mode locked%s\n\n' "$A" "$N"
+    fi
+}
+
+show_status() {
+    local mode="locked"
+    [[ -r "$STATE" ]] && mode="$(cat "$STATE")"
+
+    say ""
+    printf '  SUDOSOC mode: %s%s%s\n\n' "$G" "$mode" "$N"
+
+    if have firewall-cmd && systemctl is-active --quiet firewalld 2>/dev/null; then
+        printf '  firewall   %s\n' "$(firewall-cmd --get-default-zone 2>/dev/null)"
+        local src
+        src="$(firewall-cmd --zone=sudosoc-lab --list-sources 2>/dev/null)"
+        printf '  lab zone   %s\n' "${src:-(no sources - inbound rejected)}"
+    else
+        printf '  firewall   %snot running%s\n' "$R" "$N"
+    fi
+
+    if have aa-status && aa-status --enabled 2>/dev/null; then
+        printf '  apparmor   %s enforcing, %s complaining\n' \
+            "$(aa-status --enforced 2>/dev/null)" \
+            "$(aa-status --complaining 2>/dev/null)"
+    else
+        printf '  apparmor   %snot active in the kernel%s\n' "$A" "$N"
+    fi
+
+    if systemctl is-active --quiet auditd 2>/dev/null; then
+        printf '  auditd     running, %s rules\n' "$(auditctl -l 2>/dev/null | wc -l)"
+    else
+        printf '  auditd     %snot running%s\n' "$A" "$N"
+    fi
+
+    printf '  ptrace     %s\n' "$(sysctl -n kernel.yama.ptrace_scope 2>/dev/null || echo '?')"
+    printf '  forwarding %s\n' "$(sysctl -n net.ipv4.ip_forward 2>/dev/null || echo '?')"
+    printf '  sshd       %s\n' "$(systemctl is-active sshd 2>/dev/null || true)"
+    say ""
+}
+
+case "${1:-status}" in
+    lab)      set_mode lab ;;
+    locked)   set_mode locked ;;
+    apply)    m="locked"; [[ -r "$STATE" ]] && m="$(cat "$STATE")"; set_mode "$m" ;;
+    status|"") show_status ;;
+    -h|--help)
+        cat <<'EOF'
+sudosoc-mode - switch SUDOSOC ARCH OS between two postures
+
+  sudosoc-mode            show where things stand
+  sudosoc-mode locked     daily driver: inbound rejected, AppArmor
+                          enforcing, tool services down, kernel tight
+  sudosoc-mode lab        working a target: inbound open from private
+                          networks, AppArmor complaining, tool services
+                          up, forwarding and ptrace available
+  sudosoc-mode apply      re-apply the stored mode
+
+What it changes is listed in /etc/sudosoc/mode.conf
+EOF
+        ;;
+    *) echo "Unknown: $1  (try: sudosoc-mode --help)" >&2; exit 2 ;;
+esac
+SUDOSOC_MODE_EOF
+
+    run sudo chmod 755 /usr/local/bin/sudosoc-mode
+
+    # Re-apply the stored mode at boot, so a reboot never silently lands
+    # you in the wrong posture.
+    write_root_file /etc/systemd/system/sudosoc-mode.service <<'EOF'
+[Unit]
+Description=Apply the stored SUDOSOC mode
+After=firewalld.service auditd.service apparmor.service
+Wants=firewalld.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/sudosoc-mode apply
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    run sudo systemctl daemon-reload || true
+    enable_service sudosoc-mode.service
+}
+
+# --------------------------------------------------------------------------
+# kernel command line - AppArmor needs an lsm= parameter to come up at all
+# --------------------------------------------------------------------------
+
+SUDOSOC_LSM="lsm=landlock,lockdown,yama,integrity,apparmor,bpf"
+SUDOSOC_AUDIT_CMDLINE="audit=1 audit_backlog_limit=8192"
+
+_harden_kernel_cmdline() {
+    log "Kernel command line (AppArmor + audit)..."
+
+    if [[ -r /proc/cmdline ]] && grep -q "apparmor" /proc/cmdline; then
+        ok "AppArmor is already on the kernel command line."
+        return 0
+    fi
+
+    if [[ -f /etc/default/grub ]] && have_cmd grub-mkconfig; then
+        _cmdline_grub
+    elif have_cmd bootctl && sudo bootctl is-installed >/dev/null 2>&1; then
+        _cmdline_systemd_boot
+    else
+        warn "Could not tell which boot loader this is."
+        warn "Add these to the kernel command line by hand, then reboot:"
+        printf '    %s%s %s%s\n' "$C_DIM" "$SUDOSOC_LSM" "$SUDOSOC_AUDIT_CMDLINE" "$C_RESET"
+        return 0
+    fi
+}
+
+_cmdline_grub() {
+    if grep -q "$SUDOSOC_LSM" /etc/default/grub 2>/dev/null; then
+        ok "GRUB already carries the lsm parameter."
+        return 0
+    fi
+    run sudo cp -n /etc/default/grub /etc/default/grub.sudosoc-backup
+    run_sh "sudo sed -i 's|^\\(GRUB_CMDLINE_LINUX_DEFAULT=\"[^\"]*\\)\"|\\1 $SUDOSOC_LSM $SUDOSOC_AUDIT_CMDLINE\"|' /etc/default/grub"
+    run sudo grub-mkconfig -o /boot/grub/grub.cfg
+    ok "GRUB updated - AppArmor comes up after the next reboot."
+}
+
+_cmdline_systemd_boot() {
+    local entry changed=0
+    shopt -s nullglob
+    for entry in /boot/loader/entries/*.conf /efi/loader/entries/*.conf; do
+        grep -q '^options' "$entry" 2>/dev/null || continue
+        grep -q "apparmor" "$entry" 2>/dev/null && continue
+        run sudo cp -n "$entry" "${entry}.sudosoc-backup"
+        run_sh "sudo sed -i 's|^options \\(.*\\)$|options \\1 $SUDOSOC_LSM $SUDOSOC_AUDIT_CMDLINE|' '$entry'"
+        changed=$((changed + 1))
+    done
+    shopt -u nullglob
+
+    if [[ -f /etc/kernel/cmdline ]] && ! grep -q apparmor /etc/kernel/cmdline; then
+        run sudo cp -n /etc/kernel/cmdline /etc/kernel/cmdline.sudosoc-backup
+        run_sh "sudo sed -i 's|\$| $SUDOSOC_LSM $SUDOSOC_AUDIT_CMDLINE|' /etc/kernel/cmdline"
+        changed=$((changed + 1))
+    fi
+
+    if [[ "$changed" -gt 0 ]]; then
+        ok "systemd-boot updated ($changed entries) - reboot to bring AppArmor up."
+    else
+        warn "No systemd-boot entry could be updated. Add by hand and reboot:"
+        printf '    %s%s %s%s\n' "$C_DIM" "$SUDOSOC_LSM" "$SUDOSOC_AUDIT_CMDLINE" "$C_RESET"
+    fi
+}

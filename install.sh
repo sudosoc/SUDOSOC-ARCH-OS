@@ -16,7 +16,7 @@ SUDOSOC_VERSION="0.2.0"
 
 # shellcheck source=lib/common.sh
 source "$SUDOSOC_ROOT/lib/common.sh"
-for module in 00-preflight 10-base 20-desktop 30-windows 40-android 50-security 60-branding 70-finalize; do
+for module in 00-preflight 10-base 20-desktop 30-windows 40-android 50-security 55-hardening 60-branding 70-finalize; do
     # shellcheck disable=SC1090
     source "$SUDOSOC_ROOT/lib/${module}.sh"
 done
@@ -39,7 +39,7 @@ Options:
   --desktop=kde|gnome|hyprland|none   pick the desktop without being asked
   --android=gapps|vanilla|none        pick the Android image without being asked
   --skip=a,b,c                        skip stages: base desktop windows
-                                      android security branding
+                                      android security hardening branding
   --only=a,b,c                        run ONLY these stages (plus preflight),
                                       e.g. --only=security to redo one part
   --yes                               accept the default for every prompt
@@ -102,12 +102,13 @@ main() {
     skipped android || ask_android
 
     printf '\n%s%s%s\n' "$C_OFFWHITE$C_BOLD" "What will happen:" "$C_RESET"
-    _plan_line base "System update, multilib, AUR helper"
-    _plan_line desktop  "Desktop: ${DESKTOP:--}"
-    _plan_line windows  "Windows layer: Wine + Bottles + Proton-GE"
-    _plan_line android  "Android layer: Waydroid (${ANDROID:-none})"
-    _plan_line security "Security tools + the Arsenal manager"
-    _plan_line branding "SUDOSOC branding"
+    _plan_line base      "System update, multilib, AUR helper"
+    _plan_line desktop   "Desktop: ${DESKTOP:--}"
+    _plan_line windows   "Windows layer: Wine + Bottles + Proton-GE"
+    _plan_line android   "Android layer: Waydroid (${ANDROID:-none})"
+    _plan_line security  "Security tools + the Arsenal manager"
+    _plan_line hardening "Hardening: firewall, AppArmor, auditd, two modes"
+    _plan_line branding  "SUDOSOC branding"
 
     printf '\n%s%s%s\n\n' "$C_AMBER" \
         "This downloads several gigabytes and takes 30-90 minutes." "$C_RESET"
@@ -129,8 +130,9 @@ main() {
     skipped desktop  || step_desktop
     skipped windows  || step_windows
     skipped android  || step_android
-    skipped security || step_security
-    skipped branding || step_branding
+    skipped security  || step_security
+    skipped hardening || step_hardening
+    skipped branding  || step_branding
     step_finalize
 
     local mins=$(( ($(date +%s) - started) / 60 ))

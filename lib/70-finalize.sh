@@ -23,6 +23,21 @@ step_finalize() {
     fi
 
     _check "Arsenal"                           test -x /usr/local/bin/sudosoc-arsenal
+
+    if ! skipped hardening; then
+        _check "firewalld"                     systemctl is-enabled firewalld.service
+        _check "auditd"                        systemctl is-enabled auditd.service
+        _check "AppArmor package"              have_cmd aa-status
+        _check "sudosoc-mode command" test -x /usr/local/bin/sudosoc-mode
+        _check "mode applied at boot"          systemctl is-enabled sudosoc-mode.service
+        # Passes once the boot loader carries it, whether or not this
+        # kernel was booted with it yet - the reboot is in the summary.
+        _check "AppArmor on the kernel line" bash -c \
+            'grep -q apparmor /proc/cmdline ||
+             grep -rqs apparmor /etc/default/grub /boot/loader/entries \
+                                /efi/loader/entries /etc/kernel/cmdline'
+    fi
+
     _check "AUR helper"      have_cmd "${AUR_HELPER:-yay}"
     _check "nmap"                              have_cmd nmap
     _check "Wireshark"                         have_cmd wireshark
@@ -69,6 +84,7 @@ tools         core set + Arsenal
 ${C_LIGHTGRAY}sudosoc-arsenal${C_RESET}        security tool manager
 ${C_LIGHTGRAY}sudosoc-android${C_RESET}        control the Android layer
 ${C_LIGHTGRAY}sudosoc-run-exe <file>${C_RESET} run a Windows program
+${C_LIGHTGRAY}sudosoc-mode${C_RESET}           switch between lab and locked
 
   ${C_OFFWHITE}How to run things:${C_RESET}
 Windows program   double-click the .exe
