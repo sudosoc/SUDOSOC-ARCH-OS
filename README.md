@@ -117,6 +117,17 @@ sudosoc-android register       # prints the Android ID
 Paste it at <https://google.com/android/uncertified>, wait 10–20 minutes, then
 `sudosoc-android restart`.
 
+## When something does not work
+
+```bash
+bash tools/doctor.sh
+```
+
+Prints a short status for every layer -- Wayland session, binder devices,
+the Waydroid container and its properties, Wine, Arsenal, the BlackArch
+repo -- picks out the last real errors, and writes a full report (journal,
+Android logcat, dmesg, LXC config) to a file in /tmp you can share.
+
 ## SUDOSOC Arsenal
 
 A single window for every security tool on the system.
