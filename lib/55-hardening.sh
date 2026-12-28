@@ -379,16 +379,45 @@ apply_apparmor() {
         return 0
     }
 
+    # Profiles are not all at the top level - some ship in subdirectories -
+    # so this walks the tree and excludes the directories that hold things
+    # which are not profiles. A -maxdepth 1 listing silently leaves the
+    # nested ones enforcing, which in lab mode is the one outcome that
+    # must not happen: a profile you did not know about blocking a tool.
     local profiles=()
-    mapfile -t profiles < <(find /etc/apparmor.d -maxdepth 1 -type f 2>/dev/null)
+    mapfile -t profiles < <(find /etc/apparmor.d -type f \
+        -not -path '*/abstractions/*' \
+        -not -path '*/tunables/*' \
+        -not -path '*/local/*' \
+        -not -path '*/disable/*' \
+        -not -path '*/force-complain/*' \
+        -not -path '*/cache*' \
+        -not -name 'README*' \
+        -not -name '*.md' \
+        2>/dev/null)
     [[ ${#profiles[@]} -eq 0 ]] && { note "No AppArmor profiles to switch."; return 0; }
 
     if [[ "$1" == "lab" ]]; then
         aa-complain "${profiles[@]}" >/dev/null 2>&1
-        good "AppArmor: complain mode (${#profiles[@]} profiles) - logs, does not block."
     else
         aa-enforce "${profiles[@]}" >/dev/null 2>&1
-        good "AppArmor: enforcing (${#profiles[@]} profiles)."
+    fi
+
+    # Report what the kernel actually holds, not how many files were
+    # handed to the tool - the two differ, and the file count is the one
+    # that cannot tell you whether the switch worked.
+    local enf com
+    enf="$(aa-status --enforced 2>/dev/null)"
+    com="$(aa-status --complaining 2>/dev/null)"
+    if [[ "$1" == "lab" ]]; then
+        if [[ "${enf:-0}" -gt 0 ]]; then
+            bad "AppArmor: $com complaining, but $enf still enforcing."
+            bad "Those can still block a tool. See which: aa-status"
+        else
+            good "AppArmor: all $com profiles complaining - logs, does not block."
+        fi
+    else
+        good "AppArmor: $enf enforcing, $com complaining."
     fi
 }
 
