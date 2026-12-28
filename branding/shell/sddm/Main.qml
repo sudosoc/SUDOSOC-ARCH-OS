@@ -66,12 +66,13 @@ Item {
         }
     }
 
+    // It is simply there. It used to slide in from x: -width, and when the
+    // screen was resized after loading the binding came back and took the
+    // password box off the screen with it. Nothing you need in order to
+    // log in may depend on an animation.
     Blade {
         id: blade
         width: Math.max(540, parent.width * .37); height: parent.height
-        x: -width
-        Component.onCompleted: x = 0
-        Behavior on x { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
 
         Image { x: 56; y: 50; source: "images/lockup.svg"; sourceSize.height: 34 }
         ColumnLayout {
@@ -135,6 +136,16 @@ Item {
             SlantButton { glyph: "power"; label: "Shut down"; visible: sddm.canPowerOff; onClicked: sddm.powerOff() }
             SlantButton { glyph: "restart"; label: "Restart"; visible: sddm.canReboot; onClicked: sddm.reboot() }
             SlantButton { glyph: "sleep"; label: "Sleep"; visible: sddm.canSuspend; onClicked: sddm.suspend() }
+        }
+    }
+    // The installer reads this line: a theme that loads and shows no
+    // password box is as broken as one that does not load.
+    Timer {
+        interval: 1200; running: true
+        onTriggered: {
+            const a = secret.mapToItem(root, 0, 0), b = secret.mapToItem(root, secret.width, secret.height);
+            const seen = a.x >= 0 && a.y >= 0 && b.x <= root.width && b.y <= root.height;
+            console.warn("sudosoc-login: password box " + (seen ? "on screen" : "OFF SCREEN") + " at " + Math.round(a.x) + "," + Math.round(a.y) + " of " + root.width + "x" + root.height);
         }
     }
     Component.onCompleted: (typeName ? nameField : secret.input).forceActiveFocus()

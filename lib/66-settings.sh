@@ -226,8 +226,14 @@ _settings_login_loads() {
         tail -n 4 <<<"$out" | sed 's/^/      /'
         return 1
     fi
+    # The off-screen display is 800x800, unlike any monitor, which is the
+    # point: the theme once hid its password box on every size but 1920x1080.
+    if ! grep -q "sudosoc-login: password box on screen" <<<"$out"; then
+        warn "The login theme loaded, but its password box is not on the screen."
+        return 1
+    fi
     local bad
-    bad="$(grep -E "\.qml:[0-9]+|[Ff]allback|is not installed" <<<"$out" | grep -vE "Binding loop|qrc:/|propertyCache" || true)"
+    bad="$(grep -E "\.qml:[0-9]+|[Ff]allback|is not installed" <<<"$out" | grep -vE "Binding loop|qrc:/|propertyCache|sudosoc-login:" || true)"
     [[ -z "$bad" ]] && return 0
     head -n 5 <<<"$bad" | sed 's/^/      /'
     return 1
