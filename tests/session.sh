@@ -42,7 +42,8 @@ sudosoc-dock hide behind; /tmp/pointer 953 400; sleep 1
 sudosoc-settings "Window behaviour"; sleep 8; shot 8-settings; pkill -f sudosoc_settings.py
 sudosoc-arsenal wireshark; sleep 9; shot 9-arsenal; pkill -f arsenal.py
 sudosoc-terminal -w /usr/share; sleep 6; shot 10-terminal
-for p in $(pgrep -x bash); do readlink "/proc/$p/cwd"; done | grep -qx /usr/share; say $? "The terminal opens in the folder it was given"
+there="$(for p in $(pgrep -u "$UID" -x bash); do readlink "/proc/$p/cwd"; done)"      # some may have ended by now
+grep -qx /usr/share <<<"$there"; say $? "The terminal opens in the folder it was given"
 sudosoc-terminal --tab -e bash -c 'echo "$TERM $PWD $COLUMNS" >/tmp/term-ran; tty >>/tmp/term-ran; sleep 60'; sleep 3; grep -q /dev/pts /tmp/term-ran; say $? "A command runs in a tab of our terminal"
 sudosoc-terminal set scheme=crimson prompt=blocks; sleep 1.5; shot 11-terminal-crimson; sudosoc-terminal set reset
 sudosoc-terminal --drop; sleep 3; shot 12-terminal-drop
