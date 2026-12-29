@@ -78,7 +78,6 @@ class Terminal(QWidget):
         f.write_text(base.read_text().replace(f"Name={profile}\n", f"Name={name}\nDirectory={self.first}\n", 1))
         self.set(name)
         f.unlink()
-        self.now = ""
         self.wanted = profile
 
     def showEvent(self, e):
@@ -116,7 +115,8 @@ class Terminal(QWidget):
 
     def set(self, profile):
         self.wanted = profile
-        if self.part and profile != self.now:
+        # Until the shell runs, the profile that says where it starts stays.
+        if self.part and profile != self.now and (self.pid or not self.now):
             self.now = profile
             self.lib.term_profile(self.part, profile.encode())
 
@@ -136,6 +136,12 @@ class Terminal(QWidget):
         return b.value.decode(errors="replace") if self.part and f(self.part, b, len(b)) else ""
 
     def folder(self):
+        # Konsole asks only now and then, so a split just after a "cd" would
+        # open in the old place. A root shell does not tell; Konsole's guess then.
+        try:
+            return os.readlink(f"/proc/{self.pid}/cwd").removesuffix(" (deleted)") if self.pid else self.first
+        except OSError:
+            pass
         return (self._text(self.lib.term_folder) if self.pid else "") or self.first
 
     def running(self):

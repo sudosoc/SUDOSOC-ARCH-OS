@@ -19,6 +19,7 @@ Every window is in one process: a second start asks the first for a window.
 """
 import json
 import os
+import pwd
 import shlex
 import subprocess
 import sys
@@ -195,7 +196,8 @@ class Tab(QWidget):
             s.setStyleSheet(f"QSplitter::handle{{background:{c['border']};}}")
 
     def stirred(self, _pane):
-        if self.win.tab() is not self and not self.stir:
+        # A shell that redraws its line because the window changed is no news.
+        if self.win.tab() is not self and not self.stir and time.monotonic() > self.win.still:
             self.stir = True
             self.win.refresh()
 
@@ -312,6 +314,7 @@ class Window(QWidget):
         """tabs: [(folder, arguments, name)]"""
         super().__init__()
         self.app, self.is_drop, self.closing = app, drop, False
+        self.still = 0                      # until when output elsewhere means nothing
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setWindowIcon(QIcon.fromTheme("sudosoc-terminal"))
@@ -394,6 +397,7 @@ class Window(QWidget):
             self.stack.setCurrentIndex(i)
             t = self.tab()
             t.stir = False
+            self.still = time.monotonic() + 1.5
             for x in self.all():
                 for p in x.panes:
                     p.term.watch(x is not t)
@@ -481,6 +485,7 @@ class Window(QWidget):
         self.status.setVisible(s["bar"])
         self.status.set(chips=s["chips"], recording=self.app.journal())
         self.said.setStyleSheet(f"background:{c['surface2']};color:{c['text']};border:1px solid {c['border']};border-left:3px solid {c['line']};padding:9px 16px;")
+        self.still = time.monotonic() + 1.5
         for t in self.all():
             t.mark()
             for p in t.panes:
@@ -641,6 +646,10 @@ class Window(QWidget):
         if e.type() == e.Type.ActivationChange and self.isActiveWindow() and not self.box.isVisible() and self.tab() and not self.focusWidget():
             self.tab().focus.setFocus()
 
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.still = time.monotonic() + 1.5
+
     def closeEvent(self, e):
         panes = [p for t in self.all() for p in t.panes]
         if not self.closing and not self.sure(panes, "the window"):
@@ -671,6 +680,8 @@ class App:
                 f.unlink(missing_ok=True)
         os.environ["SUDOSOC_TERMINAL"] = "1"
         os.environ["COLORTERM"] = "truecolor"
+        if not os.environ.get("SHELL"):     # Konsole would complain in every tab
+            os.environ["SHELL"] = pwd.getpwuid(os.getuid()).pw_shell or "/bin/bash"
         config.write(self.s)
         self.recolour()
         self.runner = system.Runner()
@@ -859,6 +870,10 @@ class App:
             TABS.write_text(json.dumps([[t.focus.term.folder(), t.name] for t in w.all()]))
         if w in self.windows:
             self.windows.remove(w)
+        # The drop-down may be out of sight with something running in it, which
+        # Qt would not count as a window that is still open.
+        if not self.windows:
+            QTimer.singleShot(0, self.qt.quit)
 
     def remembered(self):
         if not self.s["restore"]:
@@ -993,6 +1008,7 @@ def main():
     qt = QApplication(sys.argv[:1])
     if skin.handed_over("terminal", json.dumps(r)):
         return 0
+    qt.setQuitOnLastWindowClosed(False)
     qt.setApplicationName(NAME)
     qt.setDesktopFileName("sudosoc-terminal")
     skin.dress(qt)
