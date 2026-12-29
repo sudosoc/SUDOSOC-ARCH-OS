@@ -154,6 +154,17 @@ Theme=com.sudosoc.arch
     for f in (src / "dockadd").glob("*.qml"):
         shutil.copy(f, da / "contents/ui")
 
+    # the lamp on the bar
+    la = root / "plasma/plasmoids/com.sudosoc.bar"
+    write(la / "metadata.json", meta(
+        "com.sudosoc.bar", "Locked or lab", "Plasma/Applet",
+        plugin={"Icon": "preferences-security", "Category": "System Information", "Description": "Says which mode the system is in and switches it, with the scope, the address, updates and load"},
+        **{"X-Plasma-API-Minimum-Version": "6.0"}))
+    common(src, la / "contents/ui", c, ())
+    shutil.copy(src / "bar/main.qml", la / "contents/ui")
+    (la / "contents/config").mkdir(parents=True, exist_ok=True)
+    shutil.copy(src / "bar/config/main.xml", la / "contents/config")
+
     # the login screen
     sd = root / "sddm/themes/sudosoc"
     common(src, sd, c, ("lockup",))

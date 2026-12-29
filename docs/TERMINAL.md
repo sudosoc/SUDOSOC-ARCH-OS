@@ -112,6 +112,12 @@ a switch for it, or put `SUDOSOC_GREETING=0` above the SUDOSOC line in `~/.bashr
 With it come a long history shared by all terminals and, for a command that is not
 installed, the name of the package that has it.
 
+## Konsole
+
+There is one terminal. The name Konsole, its command and its shortcut open ours,
+and the terminal panels inside Dolphin and Kate take the colours, font and prompt
+you set here. The original is still at `/usr/bin/konsole`.
+
 ## When it does not open
 
 The part between our window and Konsole is compiled on your machine, and again by

@@ -110,7 +110,7 @@ run_stage() {
 
 main() {
     start_logging
-    banner
+    [[ "${SUDOSOC_UPDATING:-0}" == "1" ]] || banner
     printf '  %s%s%s %s\n' "$C_LIGHTGRAY" "version" "$C_RESET" "$SUDOSOC_VERSION"
     [[ "$DRY_RUN" == "1" ]] && warn "Dry run - nothing will actually change."
 

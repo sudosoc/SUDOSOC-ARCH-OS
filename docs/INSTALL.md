@@ -87,21 +87,19 @@ often not the fastest.
 
 ## Updating
 
-Packages, with the news read and a snapshot taken first
-([how](RECOVERY.md)):
+Everything, SUDOSOC included ([how](RECOVERY.md)):
 
 ```
 sudosoc update
 ```
 
-SUDOSOC itself:
+One part of the installer again, for instance to add the security tools later:
 
 ```
-sudosoc upgrade                 # the desktop, the settings and the boot screens
-sudosoc upgrade security        # one stage by name
+sudosoc upgrade security
 ```
 
-It pulls the project folder and runs those stages again. It only moves forward:
+SUDOSOC is updated by pulling the project folder. It only moves forward:
 if you changed files in the folder, git refuses and nothing is overwritten.
 
 ## Uninstalling

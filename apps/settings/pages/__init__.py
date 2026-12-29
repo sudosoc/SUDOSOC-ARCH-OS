@@ -10,6 +10,7 @@ can be lost by being forgotten.
 from collections import namedtuple
 
 from .about import About
+from .bar import Bar
 from .boot import Boot
 from .clock import Clock
 from .dock import Dock
@@ -17,6 +18,7 @@ from .health import Health
 from .layers import Android, Windows
 from .look import Themes, Wallpapers
 from .overview import Overview
+from .picture import Picture
 from .security import Security
 from .shared import Shared
 from .snapshots import Snapshots
@@ -33,7 +35,7 @@ SECTIONS = (
         Themes, Wallpapers, Terminal, K("kcm_icons", "Icons"), K("kcm_cursortheme", "Pointer", "cursor mouse"), K("kcm_fonts", "Fonts", "text size"),
         K("kcm_animations", "Motion", "animation speed"), K("kcm_kwin_effects", "Effects", "blur wobbly"))),
     Section("Desktop", "preferences-desktop-virtual", "Windows, screens and what may interrupt you", (
-        Dock, K("kcm_kwinoptions", "Window behaviour", "behaviour focus titlebar moving"), K("kcm_kwin_virtualdesktops", "Workspaces", "virtual desktops"), K("kcm_kwinscreenedges", "Screen edges", "hot corners"),
+        Bar, Dock, K("kcm_kwinoptions", "Window behaviour", "behaviour focus titlebar moving"), K("kcm_kwin_virtualdesktops", "Workspaces", "virtual desktops"), K("kcm_kwinscreenedges", "Screen edges", "hot corners"),
         K("kcm_kwintabbox", "Task switcher", "alt tab"), K("kcm_notifications", "Notifications", "do not disturb popups"), K("kcm_plasmasearch", "Search", "krunner"),
         K("kcm_workspace", "Clicks", "feedback single double click"), K("kcm_activities", "Activities"))),
     Section("Display and sound", "preferences-desktop-display", "What you see and what you hear", (
@@ -50,7 +52,7 @@ SECTIONS = (
     Section("Protection", "preferences-security", "Who and what gets in", (
         Security, K("kcm_screenlocker", "Screen lock", "password timeout"), K("kcm_firewall", "Firewall"), K("kcm_kwallet5", "Passwords", "wallet"), K("kcm_recentFiles", "History", "recent files privacy"))),
     Section("Personal", "preferences-system-users", "People, language and time", (
-        K("kcm_users", "Users", "account picture password"), K("kcm_regionandlang", "Language", "region format"), Clock,
+        K("kcm_users", "Users", "account password"), Picture, K("kcm_regionandlang", "Language", "region format"), Clock,
         K("kcm_access", "Accessibility", "zoom reader sticky"), K("kcm_spellchecking", "Spelling"), K("kcmspellchecking", "Spelling"))),
     Section("Power and start", "preferences-system-power-management", "From switching on to going to sleep", (
         K("kcm_powerdevilprofilesconfig", "Power", "sleep battery lid suspend"), Boot, K("kcm_smserver", "Leaving", "session logout restore"), K("kcm_sddm", "Login options", "automatic login"))),

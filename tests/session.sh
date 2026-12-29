@@ -29,6 +29,9 @@ differs() { python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat
 
 /tmp/pointer 953 400; shot 1-desktop
 sudosoc-dock >"$out/dock.txt"; say $? "The dock answers"
+sudosoc-bar | grep -q "lamp *yes"; say $? "The lamp is on the bar"
+sudosoc-bar set clock=right && sudosoc-bar | grep -q "clock *right" && sudosoc-bar reset && sudosoc-bar | grep -q "clock *middle"; say $? "The bar can be changed"
+/tmp/pointer 1720 16 click; sleep 4; shot 1b-bar; /tmp/pointer 953 400 click; sleep 1
 sudosoc-dock hide auto; say $? "It takes a new way of hiding"; sleep 5; shot 2-hidden; differs 1-desktop 2-hidden; say $? "The dock hides"
 # Down to the edge and no further than a virtual machine would let it: three
 # pixels short of the last row.

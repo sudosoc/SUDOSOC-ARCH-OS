@@ -1,5 +1,29 @@
 # Changes
 
+## 0.8.0 - 2026-12-29
+
+**Added**
+- `sudosoc update` brings everything up to date in one go: Arch, Flathub, the
+  AUR and SUDOSOC. It shows what is waiting, asks whether you want a snapshot,
+  and at the end checks that the system is whole. `sudosoc upgrade` is the same.
+- A lamp on the top bar: Locked or Lab, and how long Lab has left. It opens to
+  the switch, the scope, your address, updates and the machine's load.
+  Middle-click switches.
+- Settings > Desktop > Bar, and `sudosoc bar`: height, hiding, where the clock
+  stands, and which pieces are shown.
+- 134 pictures for accounts, in eleven packs, and Settings > Personal > Picture
+  to choose one or to place a photo of your own.
+
+**Changed**
+- Konsole and the terminal are one. Its entry, its command, and the terminal
+  panels in Dolphin and Kate all follow what you set for ours.
+- `sudosoc upgrade <part>` runs one part of the installer again.
+- KDE's mascot is no longer among the account pictures.
+
+**Fixed**
+- Updating SUDOSOC did not renew `sudosoc-mode`, so `--for` could be missing.
+- The hardening stage no longer overwrites a `mode.conf` you have edited.
+
 ## 0.7.0 - 2026-12-29
 
 **Added**

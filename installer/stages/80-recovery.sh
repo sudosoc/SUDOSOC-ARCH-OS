@@ -11,7 +11,7 @@ step_recovery() {
     run sudo install -d -m 755 /var/lib/sudosoc
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-snapshot" /usr/local/bin/sudosoc-snapshot
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-update" /usr/local/bin/sudosoc-update
-    pac_install pacman-contrib python || true
+    pac_install pacman-contrib fakeroot python || true
     if [[ "$fs" == "btrfs" && "$(findmnt -no FSROOT / 2>/dev/null)" != "/" ]]; then
         log "btrfs: snapshots are instant and take no room until files change."
         pac_install btrfs-progs rsync

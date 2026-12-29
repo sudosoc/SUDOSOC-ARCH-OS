@@ -21,6 +21,7 @@ parses()  { local f; for f in "${scripts[@]}" bin/*.bash-completion branding/ter
 t "Shell scripts parse" parses
 if command -v shellcheck >/dev/null; then t "Shellcheck finds no errors" shellcheck -S error -x "${scripts[@]}"; else echo "  [ ]  shellcheck is not installed"; fi
 t "Python, data and links" python3 tests/static.py
+if python3 -c 'import PyQt6.QtSvg' 2>/dev/null; then t "Every account picture is drawn" env QT_QPA_PLATFORM=offscreen python3 branding/avatars/gen.py "$tmp/avatars" 64; fi
 t "Every theme can be drawn" python3 tests/draw.py "$tmp"
 if python3 -c 'import PyQt6.QtWidgets' 2>/dev/null; then t "Our windows open, page by page" env QT_QPA_PLATFORM=offscreen python3 tests/settings.py "$tmp"
     t "The terminal and its prompt" env QT_QPA_PLATFORM=offscreen python3 tests/terminal.py "$tmp"

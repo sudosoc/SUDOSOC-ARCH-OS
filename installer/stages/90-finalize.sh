@@ -107,7 +107,8 @@ step_finalize() {
         ok "All checks passed"
     fi
 
-    _finalize_summary
+    # sudosoc update says how it ended itself.
+    [[ "${SUDOSOC_UPDATING:-0}" == "1" ]] || _finalize_summary
 }
 
 _finalize_summary() {
@@ -130,9 +131,9 @@ ${C_LIGHTGRAY}sudosoc mode${C_RESET}           switch between lab and locked
 ${C_LIGHTGRAY}sudosoc theme${C_RESET}          change the look from a terminal
 ${C_LIGHTGRAY}sudosoc run <file>${C_RESET}     run a Windows program
 ${C_LIGHTGRAY}sudosoc android${C_RESET}        control the Android layer
-${C_LIGHTGRAY}sudosoc update${C_RESET}         update every package, news first, snapshot first
+${C_LIGHTGRAY}sudosoc update${C_RESET}         update everything, SUDOSOC too, and check it
 ${C_LIGHTGRAY}sudosoc snapshot${C_RESET}       a way back
-${C_LIGHTGRAY}sudosoc upgrade${C_RESET}        fetch and install the latest SUDOSOC
+${C_LIGHTGRAY}sudosoc upgrade <part>${C_RESET} one part of the installer again
 
   ${C_OFFWHITE}How to run things:${C_RESET}
 Windows program   double-click the .exe

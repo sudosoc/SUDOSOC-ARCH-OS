@@ -27,8 +27,8 @@ sudosoc arsenal wireshark
 
 The language button turns the window to Arabic and back.
 
-Updates are in **Settings > System > Updates**: Arch and Flathub together, and
-the AUR beside them, because those scripts are for you to look at. Once a day a
+Updates are in **Settings > System > Updates**: everything together, with
+the AUR only if you tick it, because those scripts are for you to look at. Once a day a
 notice says if anything is waiting. To stop it:
 `systemctl --user disable --now sudosoc-updates.timer`.
 

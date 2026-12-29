@@ -1,7 +1,7 @@
 _sudosoc() {
     local cur="${COMP_WORDS[COMP_CWORD]}" w=""
     if (( COMP_CWORD == 1 )); then
-        w="status settings arsenal dock terminal scope theme mode run android splash update snapshot open inspect share welcome doctor upgrade version help"
+        w="status settings arsenal dock bar terminal scope theme mode run android splash update snapshot open inspect share welcome doctor upgrade version help"
     else
         case "${COMP_WORDS[1]}" in
             settings) w="overview look themes wallpapers desktop display sound network keyboard shortcuts programs windows android shared mode users power boot updates snapshots health about" ;;
@@ -15,6 +15,8 @@ _sudosoc() {
             open|inspect) mapfile -t COMPREPLY < <(compgen -f -- "$cur"); return ;;
             mode) w="locked lab" ;;
             dock) w="add action remove order hide size desktop reset pick" ;;
+            bar) w="show hide set reset" ;;
+            update|upgrade) w="--plan --check --yes --snapshot --no-snapshot" ;;
             scope) w="set add off" ;;
             terminal) w="set get --drop --tab --customise" ;;
             android) w="start stop apps" ;;

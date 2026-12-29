@@ -31,10 +31,11 @@ removing are in [docs/INSTALL.md](docs/INSTALL.md).
 ```
 sudosoc                    how things stand
 sudosoc settings [page]    everything there is to set, in one window
-sudosoc update             read the Arch news, take a snapshot, update
+sudosoc update             everything: Arch, Flathub, the AUR and SUDOSOC
 sudosoc snapshot           a way back when an update breaks something
 sudosoc arsenal [words]    find programs and security tools, install, remove
 sudosoc dock               what is on the dock, and how it hides
+sudosoc bar                what the top bar shows, and where
 sudosoc theme set <id>     change everything on screen at once
 sudosoc mode lab|locked    open for testing, or closed for daily use
 sudosoc scope set <net>    the targets security tools may be aimed at
@@ -42,7 +43,7 @@ sudosoc terminal           the terminal, and how it looks
 sudosoc run <file.exe>     a Windows program
 sudosoc open <file>        open anything with Linux, Windows or Android
 sudosoc share              one folder all three can see
-sudosoc upgrade            fetch and install the latest SUDOSOC
+sudosoc upgrade <part>     one part of the installer again
 ```
 
 ## What this actually is

@@ -60,6 +60,10 @@ FILES=(
     /usr/local/bin/sudosoc-update
     /usr/local/bin/sudosoc-share
     /usr/local/bin/sudosoc-dock
+    /usr/local/bin/sudosoc-bar
+    /usr/local/bin/sudosoc-bar-state
+    /usr/local/bin/konsole
+    /usr/local/share/plasma/avatars
     /usr/local/bin/sudosoc-terminal
     /usr/local/bin/sudosoc-scope
     /usr/share/applications/sudosoc-terminal.desktop
@@ -73,6 +77,7 @@ FILES=(
     /etc/systemd/user/sudosoc-updates.timer
     /etc/systemd/user/timers.target.wants/sudosoc-updates.timer
     /usr/share/plasma/plasmoids/com.sudosoc.dockadd
+    /usr/share/plasma/plasmoids/com.sudosoc.bar
     /usr/local/bin/sudosoc-open
     /usr/local/bin/sudosoc-inspect
     /usr/local/bin/sudosoc-welcome

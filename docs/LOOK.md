@@ -21,6 +21,28 @@ Its menu sorts programs by where they came from: Linux, Windows or Android. It
 is its own Plasma shell package (`com.sudosoc.desktop`), so the panel layout you
 had before is not modified - `off` brings it back.
 
+## The top bar
+
+The lamp says how open the machine is: green and Locked, or amber and Lab with
+the time it has left. Click it for the switch, the scope, your address, updates
+and the machine's load; middle-click switches at once. **Settings > Desktop >
+Bar**, or:
+
+```
+sudosoc bar                             how it is
+sudosoc bar show address scope load     pieces beside the lamp
+sudosoc bar hide word                   only the light
+sudosoc bar set clock=right height=30 stay=auto
+sudosoc bar reset
+```
+
+## Account pictures
+
+**Settings > Personal > Picture** has eleven packs, and places a photo of your
+own in the circle. The pictures are drawn by `branding/avatars`; `packs.py` has
+one line for each. A folder of PNG files put in `/usr/local/share/plasma/avatars`
+becomes a pack of its own.
+
 ## Icons
 
 Every icon is a drawing of the thing it stands for: a printer is a printer.

@@ -245,7 +245,22 @@ PlasmoidItem {
                     Filter { icon: "sudosoc-settings"; key: "settings"; label: "Settings"; count: Settings.LIST.length }
                     Item { Layout.fillHeight: true }
                     KCoreAddons.KUser { id: me }
-                    Text { Layout.leftMargin: 14; Layout.fillWidth: true; text: me.fullName || me.loginName; elide: Text.ElideRight; color: Skin.text; font.family: Skin.head; font.pixelSize: 15; font.weight: Font.Medium }
+                    MouseArea {
+                        id: who
+                        Layout.fillWidth: true; implicitHeight: 48; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        Accessible.role: Accessible.Button; Accessible.name: "Change your picture"
+                        onClicked: { sh.run("sudosoc-settings Picture") }
+                        Rectangle { anchors.fill: parent; color: Skin.surface2; opacity: who.containsMouse ? .9 : 0 }
+                        // Read again each time the menu opens: a new picture has the old one's name.
+                        Kirigami.ShadowedImage {
+                            id: face
+                            x: 12; width: 34; height: 34; radius: 17; anchors.verticalCenter: parent.verticalCenter
+                            source: root.expanded ? me.faceIconUrl : ""; asynchronous: true; sourceSize: Qt.size(68, 68); fillMode: Image.PreserveAspectCrop
+                            color: Skin.deep; border { width: 1; color: who.containsMouse ? Skin.line : Skin.border }
+                        }
+                        Text { anchors.centerIn: face; visible: face.status !== Image.Ready; text: (me.fullName || me.loginName).charAt(0).toUpperCase(); color: Skin.text; font.family: Skin.head; font.pixelSize: 16; font.weight: Font.DemiBold }
+                        Text { anchors { left: face.right; leftMargin: 10; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } text: me.fullName || me.loginName; elide: Text.ElideRight; color: Skin.text; font.family: Skin.head; font.pixelSize: 15; font.weight: Font.Medium }
+                    }
                     MouseArea {
                         id: pencil
                         Layout.fillWidth: true; Layout.topMargin: 4; implicitHeight: 34; hoverEnabled: true

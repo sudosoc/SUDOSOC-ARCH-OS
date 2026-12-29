@@ -202,6 +202,7 @@ def apply(t):
     if not first:
         quiet("sudosoc-dock", "upgrade")
     done(t)
+    quiet("sudosoc-terminal", "sync")       # its own colours, if it has any, stay
     if first:
         print("  Log out and back in once, so every program starts with the new look.")
 

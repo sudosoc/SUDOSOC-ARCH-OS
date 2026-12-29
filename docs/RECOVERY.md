@@ -6,22 +6,31 @@ between that and a lost evening.
 
 ## Updating
 
-**Settings > System > Updates**, or:
+**Settings > System > Updates**, the Update button on the lamp in the top bar, or:
 
 ```
-sudosoc update --plan      what is waiting, and what Arch says about it
-sudosoc update             do it
+sudosoc update             look, ask, update, check
+sudosoc update --plan      only show what is waiting
+sudosoc update --check     only look whether the system is whole
 ```
 
-It works in this order:
+`sudosoc upgrade` is the same command. It covers the packages of Arch and
+BlackArch, Flathub, what you built from the AUR, and SUDOSOC itself, in this order:
 
-1. Reads the Arch news published since your last full update. If there is any,
-   it is shown, and nothing is installed until you say you have read it
-   (`--news-read`). With no answer from the site it says so instead of
-   pretending there was no news.
-2. Lists what will change, and points out the parts that need a restart.
-3. Takes a snapshot, if snapshots are on.
-4. Updates everything together. Arch does not support updating a part.
+1. Shows what is waiting, and the Arch news published since your last full
+   update. An entry marked `!!` may need something from you first. When the site
+   does not answer it says so instead of pretending there was no news.
+2. Asks whether to go on, whether you want a snapshot, and whether to build the
+   AUR packages.
+3. Renews the keyring, then updates every package together. Arch does not
+   support updating a part.
+4. Updates SUDOSOC last, so that it is fitted to the libraries that just came.
+5. Checks the system: packages missing something they need, services that
+   stopped, a boot image for every kernel, room on the disk, and whether a
+   restart is due. What it finds comes with the command that solves it.
+
+For a script: `--yes --snapshot` or `--yes --no-snapshot`. With news to read it
+stops with code 3, unless `--news-read` is given.
 
 Packages from the AUR are scripts written by anyone. Arsenal shows the script
 before it runs and marks the lines worth reading; the install button stays off

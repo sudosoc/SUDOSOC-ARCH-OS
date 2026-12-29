@@ -10,16 +10,19 @@
 #   sudosoc run <file.exe>     a Windows program
 #   sudosoc android ...        start, stop, apps
 #   sudosoc dock ...           what is on the dock, and how it hides
+#   sudosoc bar ...            the bar along the top
 #   sudosoc terminal ...       the terminal, and how it looks
 #   sudosoc scope ...          the targets security tools may be aimed at
 #   sudosoc splash [style]     the boot splash
-#   sudosoc update             update every package, after reading the news
+#   sudosoc update             everything: Arch, Flathub, the AUR and SUDOSOC,
+#                              with a snapshot if you want one, and a check after
 #   sudosoc snapshot ...       create, restore <name>, setup
 #   sudosoc open <file>        choose a Linux, Windows or Android program
 #   sudosoc inspect <file>     what a file really is
 #   sudosoc welcome            the first choices again
 #   sudosoc doctor             a full report, for when something is wrong
-#   sudosoc upgrade [stage]    fetch the latest SUDOSOC and install it
+#   sudosoc upgrade            the same as update
+#   sudosoc upgrade <part>     one part of the installer again: security, windows
 #   sudosoc version
 #
 set -uo pipefail
@@ -53,7 +56,8 @@ status() {
     printf '\n  %ssudosoc help%s lists the commands.\n\n' "$B" "$R"
 }
 
-upgrade() {
+# One stage of the installer again, from the latest version.
+stage() {
     local src; src="$(cat "$SHARE/source" 2>/dev/null)"
     [[ -n "$src" && -d "$src/.git" ]] || src="$HOME/SUDOSOC-ARCH-OS"
     if [[ ! -d "$src/.git" ]]; then
@@ -61,14 +65,12 @@ upgrade() {
         echo "  git clone https://github.com/sudosoc/SUDOSOC-ARCH-OS.git ~/SUDOSOC-ARCH-OS" >&2
         exit 1
     fi
-    echo "Installed: $(version)"
     # Fast-forward only: changes you made in the folder are never overwritten.
     if ! git -C "$src" pull --ff-only; then
         echo "Could not update $src. If you changed files there, commit or stash them first." >&2
         exit 1
     fi
-    echo "Latest:    $(cat "$src/VERSION")"
-    exec "$src/install.sh" --only="${1:-branding,cursors,settings,recovery}"
+    exec "$src/install.sh" --only="$1"
 }
 
 cmd="${1:-status}"; [[ $# -gt 0 ]] && shift
@@ -81,6 +83,7 @@ case "$cmd" in
     run)               pass windows sudosoc-run-exe "$@" ;;
     android)           pass android sudosoc-android "$@" ;;
     dock)              pass settings sudosoc-dock "$@" ;;
+    bar)               pass settings sudosoc-bar "$@" ;;
     terminal)          pass settings sudosoc-terminal "$@" ;;
     scope)             pass settings sudosoc-scope "$@" ;;
     splash)            pass settings build-splash "$@" ;;
@@ -91,8 +94,9 @@ case "$cmd" in
     share)             pass settings sudosoc-share "$@" ;;
     welcome)           pass settings sudosoc-welcome "$@" ;;
     doctor)            pass settings sudosoc-doctor "$@" ;;
-    upgrade)           upgrade "$@" ;;
+    # The same thing under both names, but for a part of the installer by name.
+    upgrade)           if [[ "${1:-}" == [a-z]* ]]; then stage "$1"; else pass recovery sudosoc-update "$@"; fi ;;
     version|--version) version ;;
-    help|-h|--help)    sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//' ;;
+    help|-h|--help)    sed -n '3,/^set -/{/^#/p}' "$0" | sed 's/^# \{0,1\}//' ;;
     *) echo "Unknown command: $cmd   (try: sudosoc help)" >&2; exit 2 ;;
 esac

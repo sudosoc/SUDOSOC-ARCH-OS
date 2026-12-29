@@ -710,6 +710,7 @@ class App:
         self.pal = config.palette(self.s)
         self.profile = config.konsole(self.pal, self.s)
         config.tell_shells(self.pal)
+        config.share(self.s)
 
     def take(self, s):
         """A new set of choices, from a panel or a key: shown now, written shortly."""
@@ -951,6 +952,8 @@ def request(a):
             r["tab"] = True
         elif x == "--drop":
             r["drop"], r["folder"] = True, HOME
+        elif x in ("-p", "--profile", "--layout", "--tabs-from-file", "-T", "--title", "--geometry") and a:
+            a.pop(0)                    # what Konsole and xterm take; nothing here to do with it
         elif x == "--customise":
             r["customise"] = True
         elif os.path.isdir(x):
@@ -970,6 +973,9 @@ def settings(a):
             can = config.CHOICES.get(k) or (list(config.CHIPS) if k == "chips" else [f"{config.LIMITS[k][0]} to {config.LIMITS[k][1]}"] if k in config.LIMITS else [])
             v = " ".join(s[k]) if isinstance(s[k], list) else {True: "yes", False: "no"}.get(s[k]) if isinstance(s[k], bool) else s[k]
             print(v if len(a) > 1 else f"  {k:10} {v!s:18} {', '.join(can)}".rstrip())
+        return 0
+    if a[0] == "sync":
+        config.share(s)
         return 0
     if len(a) > 1 and a[1] == "reset":
         config.write(config.DEFAULTS)
@@ -998,13 +1004,13 @@ def main():
     if a and a[0] in ("-h", "--help", "help"):
         print(__doc__.strip().split("\n\n  engine.py")[0])
         return 0
-    if a and a[0] in ("set", "get"):
+    if a and a[0] in ("set", "get", "sync"):
         return settings(a)
     r = request(a)
     if not engine.ready():
         # The bridge was not built: Konsole itself, rather than nothing.
         print("The terminal's bridge is missing, so this is plain Konsole. To build it: ./install.sh --only=settings", file=sys.stderr)
-        os.execvp("konsole", ["konsole", "--workdir", r["folder"]] + (["-e", *r["args"]] if r.get("args") else []))
+        os.execv("/usr/bin/konsole", ["konsole", "--workdir", r["folder"]] + (["-e", *r["args"]] if r.get("args") else []))
     qt = QApplication(sys.argv[:1])
     if skin.handed_over("terminal", json.dumps(r)):
         return 0

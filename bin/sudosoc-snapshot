@@ -335,6 +335,8 @@ case "${1:-list}" in
     auto)
         ready || exit 0
         [[ "${SUDOSOC_NO_SNAPSHOT:-}" == 1 ]] && exit 0
+        # An update that has already asked. Old ones were left by one cut short.
+        [[ -n "$(find /run/sudosoc-no-snapshot -mmin -180 2>/dev/null)" ]] && exit 0
         last="$(list | tail -1 | cut -f1)"
         if [[ -n $last ]]; then
             t="${last%_*} $(tr - : <<<"${last#*_}")"

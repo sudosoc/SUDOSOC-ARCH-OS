@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# One line of JSON for the widget on the bar. It runs every few seconds, so it
+# starts as few programs as it can.
+S="${XDG_STATE_HOME:-$HOME/.local/state}/sudosoc"
+one() { local v=''; [[ -r "$1" ]] && read -r v <"$1"; printf '%s' "$v"; }
+clean() { local v="${1//[^A-Za-z0-9 .:,\/_*-]/}"; printf '%s' "${v:0:${2:-80}}"; }
+num() { [[ "$1" =~ ^[0-9]+$ ]] && printf '%s' "$1" || printf 0; }
+
+mode="$(one /var/lib/sudosoc/mode)"; [[ "$mode" == locked || "$mode" == lab ]] || mode=''
+scope=''; [[ -r "$S/scope" ]] && scope="$(<"$S/scope")"; scope="${scope//$'\n'/, }"
+
+# The address others see: a VPN's if there is one.
+addr='' via='' vpn=false
+while read -r _ dev fam ip _; do
+    [[ "$fam" == inet ]] || continue
+    case "$dev" in
+        lo|docker*|br-*|veth*|virbr*|waydroid*|vmnet*) ;;
+        tun*|tap*|wg*|ppp*|tailscale*|proton*|nordlynx*|*mullvad*) addr="${ip%/*}" via="$dev" vpn=true; break ;;
+        *) [[ -n "$addr" ]] || { addr="${ip%/*}"; via="$dev"; } ;;
+    esac
+done < <(ip -o -4 addr show up 2>/dev/null)
+
+read -r _ a b c idle wait d e f _ </proc/stat
+total=$((a + b + c + idle + wait + d + e + f)) rest=$((idle + wait))
+while read -r k v _; do case "$k" in MemTotal:) mt=$v ;; MemAvailable:) ma=$v; break ;; esac; done </proc/meminfo
+read -r disk free < <(df -P / 2>/dev/null | { read -r _; read -r _ _ _ av pc _; echo "${pc%\%} $((av / 1048576))"; })
+
+printf '{"mode":"%s","until":%s,"scope":"%s","journal":%s,"address":"%s","via":"%s","vpn":%s,"total":%s,"idle":%s,"memory":%s,"used":%s,"disk":%s,"free":%s,"updates":%s,"release":"%s"}\n' \
+    "$mode" "$(num "$(one /var/lib/sudosoc/mode-until)")" "$(clean "$scope" 200)" "$([[ -e "$S/journal" ]] && echo true || echo false)" "$addr" "$(clean "$via")" "$vpn" \
+    "$total" "$rest" "$((mt / 1024))" "$(((mt - ma) / 1024))" "$(num "$disk")" "$(num "$free")" "$(num "$(one "$S/updates-waiting")")" "$(clean "$(one "$S/sudosoc-waiting")")"

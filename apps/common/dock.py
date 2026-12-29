@@ -104,15 +104,17 @@ def upgrade():
         if state():
             break
         time.sleep(1.5)
-    # Konsole's place goes to the terminal that took over from it, once: put
-    # back by hand after that, it stays.
-    mark, s = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "sudosoc/dock-terminal", state()
-    old, new = "applications:org.kde.konsole.desktop", "applications:sudosoc-terminal.desktop"
-    if s and not mark.exists():
-        if old in s["items"]:
-            put([new if x == old else x for x in s["items"]])
-        mark.parent.mkdir(parents=True, exist_ok=True)
-        mark.touch()
+    # Konsole and the terminal are one program now, so one place is enough:
+    # on the dock, and among what is pinned in the menu.
+    s, old, new = state(), "org.kde.konsole.desktop", "sudosoc-terminal.desktop"
+    if s and any(x.endswith(old) for x in s["items"]):
+        put(["applications:" + new if x.endswith(old) else x for x in s["items"]])
+    shell("""for(var i=0;i<P.length;++i){var m=P[i].widgets("com.sudosoc.launcher");for(var j=0;j<m.length;++j){m[j].currentConfigGroup=["General"];
+var l=m[j].readConfig("pinned",[]);if(typeof l=="string")l=l?l.split(","):[];var n=[],hit=false;
+for(var k=0;k<l.length;++k){var x=String(l[k]);if(x.indexOf("org.kde.konsole.desktop")>=0){x=x.replace("org.kde.konsole.desktop","sudosoc-terminal.desktop");hit=true}if(n.indexOf(x)<0)n.push(x)}
+if(hit){m[j].writeConfig("pinned",n);m[j].reloadConfig()}}}""")
+    import bar
+    bar.upgrade()
     return shell('if(D&&D.location=="bottom"&&!D.widgets("com.sudosoc.dockadd").length)D.addWidget("com.sudosoc.dockadd");print("ok")') == "ok"
 
 

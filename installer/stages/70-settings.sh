@@ -20,6 +20,8 @@ step_settings() {
     _settings_bridges
     _settings_panels
     _settings_terminal
+    _settings_layers
+    _settings_pictures
     _settings_extras
     _settings_arsenal
     _settings_one_of_each
@@ -33,7 +35,7 @@ _settings_deps() {
     pac_install python-pyqt6 python-pyqt6-sip python-cairocffi python-pillow \
                 qt6-svg qt6-declarative ttf-jetbrains-mono noto-fonts
     # Counting updates and finding fast mirrors, for the Updates page.
-    pac_install pacman-contrib reflector || true
+    pac_install pacman-contrib fakeroot reflector || true
     if [[ "${DESKTOP:-}" == "kde" ]] || pkg_installed plasma-workspace; then
         # kvantum draws menus and buttons, aurorae draws window frames.
         pac_install kvantum aurorae kdeplasma-addons
@@ -232,7 +234,7 @@ _settings_terminal() {
     # the background, and once a day after that.
     enable_service pkgfile-update.timer
     [[ "${DRY_RUN:-0}" == "1" ]] || (sudo pkgfile --update >/dev/null 2>&1 &)
-    install_window_command terminal "$lib/sudosoc_terminal.py" "set get help"
+    install_window_command terminal "$lib/sudosoc_terminal.py" "set get sync help"
     write_root_file /usr/share/applications/sudosoc-terminal.desktop <<'EOS'
 [Desktop Entry]
 Type=Application
@@ -286,12 +288,67 @@ EOS
     mkdir -p "$HOME/.config"
     printf 'sudosoc-terminal.desktop\n' >"$HOME/.config/xdg-terminals.list"
 
-    # Konsole's own entry is a second terminal in the menu; kept when ours is not there.
-    local hide=/usr/local/share/applications/org.kde.konsole.desktop
-    if (( built )) && [[ -f /usr/share/applications/org.kde.konsole.desktop && ! -e "$hide" ]]; then
-        run sudo install -d -m 755 "${hide%/*}"
-        run_sh "sed '/^NoDisplay=/d; /^X-KDE-Shortcuts=/d; s/^\\[Desktop Entry\\]\$/&\\nNoDisplay=true\\nX-SUDOSOC-Hidden=true/' /usr/share/applications/org.kde.konsole.desktop | sudo tee '$hide' >/dev/null"
+    # One terminal, whatever name it is asked for by. Konsole stays installed,
+    # because it is the engine, but its name and its entry lead to ours.
+    if (( built )); then
+        write_root_file /usr/local/share/applications/org.kde.konsole.desktop <<'EOS'
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Name[ar]=الطرفية
+Exec=sudosoc-terminal
+Icon=sudosoc-terminal
+StartupWMClass=sudosoc-terminal
+NoDisplay=true
+X-SUDOSOC-Hidden=true
+EOS
+        write_root_file /usr/local/bin/konsole <<'EOS'
+#!/bin/sh
+# Konsole is the engine of SUDOSOC Terminal, so this name opens the same
+# window. Konsole itself:  /usr/bin/konsole
+exec sudosoc-terminal "$@"
+EOS
+        run sudo chmod 755 /usr/local/bin/konsole
     fi
+}
+
+# The commands of the layers that are here. "sudosoc update" runs this stage and
+# not theirs, which would put packages on a machine that did without.
+_settings_layers() {
+    if [[ -x /usr/local/bin/sudosoc-mode ]]; then
+        _harden_mode_tool
+        run sudo chmod 755 /usr/local/bin/sudosoc-mode
+    fi
+    [[ -x /usr/local/bin/sudosoc-run-exe ]] && _windows_helper_script
+    [[ -x /usr/local/bin/sudosoc-android ]] && _android_helper_script
+    return 0
+}
+
+# Pictures for accounts, where Plasma's Users page looks for them too. They are
+# drawn on the machine, and only when the drawings have changed.
+_settings_pictures() {
+    log "Pictures for user accounts..."
+    local to=/usr/local/share/plasma/avatars src="$SUDOSOC_ROOT/branding/avatars" sum tmp
+    pac_install python-pyqt6 qt6-svg
+    [[ "${DRY_RUN:-0}" == "1" ]] && return 0
+    sum="$(cat "$src"/*.py | sha256sum | cut -c1-16)"
+    if [[ "$(cat "$to/.drawn" 2>/dev/null)" != "$sum" ]]; then
+        tmp="$(mktemp -d)"
+        if python3 "$src/gen.py" "$tmp"; then
+            sudo install -d -m 755 "$to"
+            sudo cp -r --no-preserve=ownership,mode "$tmp"/. "$to/"
+            echo "$sum" | sudo tee "$to/.drawn" >/dev/null
+        else
+            warn "The pictures could not be drawn. Plasma's own are still there."
+        fi
+        rm -r -- "$tmp"
+    fi
+    # KDE's mascot goes with KDE's look, which is not ours. pacman would bring it
+    # back with the next Plasma, so it is told not to; the photographs stay.
+    if ! grep -q '^NoExtract = usr/share/plasma/avatars/\*Kon' /etc/pacman.conf; then
+        sudo sed -i '0,/^\[options\]/s//&\n# SUDOSOC: accounts choose from our pictures, not from the mascot of KDE\nNoExtract = usr\/share\/plasma\/avatars\/*Konqi.png usr\/share\/plasma\/avatars\/Katie.png/' /etc/pacman.conf
+    fi
+    sudo find /usr/share/plasma/avatars -maxdepth 1 \( -name '*Konqi.png' -o -name 'Katie.png' \) -delete 2>/dev/null || true
 }
 
 _settings_extras() {
@@ -299,6 +356,8 @@ _settings_extras() {
     # One file each, used both as a command and by our windows.
     run sudo ln -sf /usr/lib/sudosoc/open_with.py /usr/local/bin/sudosoc-open
     run sudo ln -sf /usr/lib/sudosoc/dock.py /usr/local/bin/sudosoc-dock
+    run sudo ln -sf /usr/lib/sudosoc/bar.py /usr/local/bin/sudosoc-bar
+    run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-bar-state" /usr/local/bin/sudosoc-bar-state
     run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/inspect_file.py" /usr/local/bin/sudosoc-inspect
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-share" /usr/local/bin/sudosoc-share
     run sudo install -d -m 755 /usr/lib/sudosoc/welcome /usr/share/kio/servicemenus /usr/share/templates
@@ -391,7 +450,8 @@ _settings_apply() {
     for p in plasma/desktoptheme/sudosoc/widgets/panel-background.svg aurorae/themes/SUDOSOC/decoration.svg \
              Kvantum/SUDOSOC/SUDOSOC.svg icons/SUDOSOC/index.theme \
              plasma/shells/com.sudosoc.desktop/contents/layout.js \
-             plasma/plasmoids/com.sudosoc.launcher/contents/ui/main.qml; do
+             plasma/plasmoids/com.sudosoc.launcher/contents/ui/main.qml \
+             plasma/plasmoids/com.sudosoc.bar/contents/ui/main.qml; do
         [[ -f "/usr/share/$p" ]] || missing+=("$p")
     done
     if (( ${#missing[@]} )); then

@@ -74,6 +74,7 @@ def write(s):
     (skin.STATE / "prompt-style").write_text(s["prompt"] + "\n")
     off = skin.STATE / "no-greeting"
     off.unlink(missing_ok=True) if s["greeting"] else off.touch()
+    share(s)
     return s
 
 
@@ -143,6 +144,15 @@ def tell_shells(t):
     RUN.mkdir(parents=True, exist_ok=True)
     RUN.chmod(0o700)
     (RUN / "prompt").write_text(identity.prompt(t))
+
+
+def share(s):
+    """The same look for the terminals inside other programs: the panel in
+    Dolphin, the one in Kate. They use Konsole's default profile."""
+    t = palette(s)
+    text = (KONSOLE / f"{konsole(t, s)}.profile").read_text()
+    (KONSOLE / "SUDOSOC.profile").write_text(re.sub(r"^Name=.*$", "Name=SUDOSOC", text, count=1, flags=re.M))
+    (skin.STATE / "prompt").write_text(identity.prompt(t))
 
 
 def surprise(s):

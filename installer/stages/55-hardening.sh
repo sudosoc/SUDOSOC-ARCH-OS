@@ -290,7 +290,8 @@ EOF
 _harden_mode_tool() {
     log "Installing sudosoc-mode..."
 
-    write_root_file /etc/sudosoc/mode.conf <<'EOF'
+    # Yours to edit, so a later run leaves it alone.
+    [[ -e /etc/sudosoc/mode.conf ]] || write_root_file /etc/sudosoc/mode.conf <<'EOF'
 # SUDOSOC ARCH OS - what the mode switch is allowed to touch.
 # Edit, then run:  sudosoc-mode apply
 
