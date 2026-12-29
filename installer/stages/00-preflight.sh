@@ -55,9 +55,15 @@ EN
     export VIRT_TYPE IS_VM
 
     log "Testing the connection..."
-    if ! timeout 15 curl -fsS -o /dev/null https://archlinux.org 2>/dev/null; then
-        die "No internet connection (or archlinux.org is not answering)."
-    fi
+    # One site being down for a moment is not the same as having no internet.
+    local site try up=""
+    for try in 1 2 3; do
+        for site in https://archlinux.org https://geo.mirror.pkgbuild.com https://github.com; do
+            if timeout 15 curl -fsS -o /dev/null "$site" 2>/dev/null; then up=1; break 2; fi
+        done
+        if (( try < 3 )); then sleep 5; fi
+    done
+    [[ -n "$up" ]] || die "No internet connection: neither archlinux.org, its mirror nor github.com answers."
     ok "Connection works"
 
     local avail_gb

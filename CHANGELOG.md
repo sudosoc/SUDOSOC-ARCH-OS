@@ -22,6 +22,8 @@
 
 **Fixed**
 - Updating SUDOSOC did not renew `sudosoc-mode`, so `--for` could be missing.
+- The installer gave up when archlinux.org alone did not answer. It now asks
+  three sites, three times.
 - The hardening stage no longer overwrites a `mode.conf` you have edited.
 
 ## 0.7.0 - 2026-12-29
