@@ -21,7 +21,7 @@
 - The prompt shows who you are and the system, on plates in the theme's colours,
   and says when a command failed or took long.
 - Scroll bars are wider, with a track, and light up under the pointer.
-- Entries that did the same job as another left the menu: 15 of them.
+- Entries that did the same job as another left the menu; see hidden.txt.
 
 **Fixed**
 - Drop-down lists had no arrow and were too tall.
