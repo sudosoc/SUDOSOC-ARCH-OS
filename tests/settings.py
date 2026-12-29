@@ -12,7 +12,16 @@ sys.path[:0] = [str(ROOT / d) for d in ("apps/settings", "apps/common", "apps/we
 import sudosoc_settings as app  # noqa: E402
 
 failed = []
-sys.excepthook = lambda t, e, tb: failed.append(f"{t.__name__}: {e} (line {tb.tb_lineno} of {tb.tb_frame.f_code.co_filename})")
+
+
+def fell(t, e, tb):
+    """Inside Qt's loop this is one more failure; outside it, it is the end,
+    so it is said at once as well."""
+    failed.append(f"{t.__name__}: {e} (line {tb.tb_lineno} of {tb.tb_frame.f_code.co_filename})")
+    print(failed[-1], flush=True)
+
+
+sys.excepthook = fell
 q = app.QApplication([])
 app.skin.dress(q)
 w = app.Settings()

@@ -10,9 +10,13 @@ from pathlib import Path
 
 from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QProcess, Qt, QTimer
-from PyQt6.QtQml import QQmlExpression, qmlContext
-from PyQt6.QtQuickWidgets import QQuickWidget
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+
+try:
+    from PyQt6.QtQml import QQmlExpression, qmlContext
+    from PyQt6.QtQuickWidgets import QQuickWidget
+except ImportError:                 # no qt6-declarative: then no Plasma panels either
+    QQuickWidget = None
 
 import sudosoc_skin as skin
 import system
@@ -109,6 +113,8 @@ NUMBER = "if (leftPadding < 4) { const w = implicitWidth; leftPadding = 9; impli
 
 
 def tidy(w):
+    if not QQuickWidget:
+        return
     for q in ([w] if isinstance(w, QQuickWidget) else []) + w.findChildren(QQuickWidget):
         todo = [q.rootObject()] if q.rootObject() else []
         while todo:
