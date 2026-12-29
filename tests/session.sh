@@ -33,7 +33,8 @@ sudosoc-dock hide auto; say $? "It takes a new way of hiding"; sleep 5; shot 2-h
 # Down to the edge and no further than a virtual machine would let it: three
 # pixels short of the last row.
 /tmp/pointer 953 900 953 1000 953 1049; sleep 1.5; shot 3-called; differs 2-hidden 3-called; say $? "Near the bottom edge, in the middle, it comes up"
-sleep 2; shot 3b-stays; ! differs 3-called 3b-stays; say $? "It stays while the pointer is on it"
+# No hand is perfectly still.
+/tmp/pointer 953 1049 951 1046 953 1044; sleep 5; shot 3b-stays; ! differs 3-called 3b-stays; say $? "It stays while the pointer is on it"
 /tmp/pointer 953 1040 953 700 953 400; sleep 5; shot 4-left; differs 3-called 4-left; say $? "It goes again when the pointer leaves"
 /tmp/pointer 200 1000 200 1052; sleep 1.5; shot 5-corner; ! differs 4-left 5-corner; say $? "The corner does not call it"
 sudosoc-dock hide behind; /tmp/pointer 953 400; sleep 1

@@ -30,11 +30,13 @@ PlasmoidItem {
     // the dock is up: otherwise the pointer rests on it, the dock thinks nobody
     // is there, and leaves.
     function call() { strip.item.visible = false; Plasmoid.status = PlasmaCore.Types.NeedsAttentionStatus; rest.restart() }
+    // Three seconds, because a pointer that does not move at all is only
+    // noticed by the dock once it does.
     Timer {
-        id: rest; interval: 1200
+        id: rest; interval: 3000
         onTriggered: { Plasmoid.status = PlasmaCore.Types.PassiveStatus; again.restart() }
     }
-    Timer { id: again; interval: 1500; onTriggered: strip.item.visible = true }
+    Timer { id: again; interval: 700; onTriggered: strip.item.visible = true }
     Loader {
         id: strip
         active: Qt.platform.pluginName.startsWith("wayland") && Plasmoid.location === PlasmaCore.Types.BottomEdge
