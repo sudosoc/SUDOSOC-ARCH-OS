@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 
 APPS = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "applications"
-FIRST = ["applications:org.kde.dolphin.desktop", "preferred://browser", "applications:org.kde.konsole.desktop",
+FIRST = ["applications:org.kde.dolphin.desktop", "preferred://browser", "applications:sudosoc-terminal.desktop",
          "applications:sudosoc-arsenal.desktop", "applications:org.kde.kate.desktop", "applications:sudosoc-settings.desktop"]
 # our words, and Plasma's
 HIDE = {"always": "none", "behind": "dodgewindows", "auto": "autohide"}
@@ -104,6 +104,15 @@ def upgrade():
         if state():
             break
         time.sleep(1.5)
+    # Konsole's place goes to the terminal that took over from it, once: put
+    # back by hand after that, it stays.
+    mark, s = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "sudosoc/dock-terminal", state()
+    old, new = "applications:org.kde.konsole.desktop", "applications:sudosoc-terminal.desktop"
+    if s and not mark.exists():
+        if old in s["items"]:
+            put([new if x == old else x for x in s["items"]])
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.touch()
     return shell('if(D&&D.location=="bottom"&&!D.widgets("com.sudosoc.dockadd").length)D.addWidget("com.sudosoc.dockadd");print("ok")') == "ok"
 
 

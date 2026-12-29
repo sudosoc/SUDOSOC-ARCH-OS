@@ -8,11 +8,13 @@ installer/
   stages/NN-name.sh     one file per stage, sourced in order
 bin/                    commands: sudosoc, sudosoc-theme, sudosoc-doctor,
                         sudosoc-update, sudosoc-snapshot, sudosoc-share,
-                        build-splash, build-grub
+                        sudosoc-scope, build-splash, build-grub, build-bridges
 apps/
   arsenal/              the store: store.py knows what there is and where from,
                         cards.py draws the grid, words.py has both languages
   settings/             Settings: pages/ is one file per page, panels.py and bridge/ bring Plasma's panels in
+  terminal/             the terminal: engine.py and bridge/ are Konsole's part,
+                        chrome.py the bars, panel.py what can be changed
   welcome/              the first minutes
   common/               what our windows share: the skin; system.py, which asks
                         and tells the machine; parts.py, cards and rows; the

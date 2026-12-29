@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout
 
 import system
@@ -24,8 +26,8 @@ class Security(Page):
         v.addWidget(self.says)
         h.addLayout(v, 1)
         c.v.addLayout(h)
-        self.lock, self.lab = button("Switch to locked", lambda: self.set("locked"), True), button("Switch to lab", lambda: self.set("lab"))
-        c.row(self.lock, self.lab)
+        self.lock, self.lab, self.two = button("Switch to locked", lambda: self.set("locked"), True), button("Switch to lab", lambda: self.set("lab")), button("Lab for two hours", lambda: self.set("lab", "--for", "2h"))
+        c.row(self.lock, self.lab, self.two)
 
         c = self.card("What is protecting this system")
         self.rows = {}
@@ -44,8 +46,8 @@ class Security(Page):
         else:
             self.app.say("The firewall window is not installed: sudo pacman -S firewall-config", "warn")
 
-    def set(self, m):
-        self.runner.run(["sudosoc-mode", m], f"Switching to {m}...", f"The system is in {m} mode.", root=True, then=None)
+    def set(self, m, *how):
+        self.runner.run(["sudosoc-mode", m, *how], f"Switching to {m}...", f"The system is in {m} mode.", root=True, then=None)
 
     def shown(self):
         system.probe(["sudosoc-mode", "--porcelain"], self.fill)
@@ -58,9 +60,12 @@ class Security(Page):
             m, ("Not set up", "The hardening stage has not been run:  sudosoc upgrade hardening", "muted"))
         self.mode.setText(name)
         self.mode.setStyleSheet(f"color:{PAL[tone]};")
+        if m == "lab" and kv.get("until", "").isdigit():
+            says = f"Private networks can reach this machine, and profiles only warn. It locks itself at {datetime.fromtimestamp(int(kv['until'])):%H:%M}."
         self.says.setText(says)
         self.lock.setEnabled(m == "lab")
         self.lab.setEnabled(m == "locked")
+        self.two.setEnabled(m in ("lab", "locked"))
         r = self.rows
         start = lambda s, n: lambda: self.runner.run(["systemctl", "enable", "--now", s], f"Starting {n}...", f"{n} is running.", root=True)
         z = kv.get("firewall", "")

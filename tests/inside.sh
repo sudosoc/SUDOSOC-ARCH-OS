@@ -20,6 +20,7 @@ case "$group-$when" in
 desktop-installed)
     t "Every tab of Settings opens" dbus-run-session -- python3 tests/panels.py
     t "Every theme applies" bash -c 'for f in /usr/share/sudosoc/themes/*.json; do n=$(basename "$f" .json); echo "$n"; dbus-run-session -- sudosoc-theme apply "$n" || exit 1; done; dbus-run-session -- sudosoc-theme apply sudosoc'
+    t "Settings and the terminal are built" /usr/lib/sudosoc/build-bridges --check
     t "The update plan reads the news" bash -c 'o=$(sudosoc-update --plan); echo "$o"; ! grep -q "could not be read\|Could not get" <<<"$o"'
     t "A browser is there" test -x /usr/bin/firefox
     t "Snapshots explain themselves" sudosoc-snapshot status ;;
@@ -39,6 +40,8 @@ security-installed)
     t "Arsenal knows its tools" python3 -c 'import sys; sys.path.insert(0, "/usr/lib/sudosoc/arsenal"); import store; s = store.Store("/usr/lib/sudosoc/arsenal/catalog.json"); r = [i.name[0] for i in s.search("metasploit")]; print(r, len(s.tools)); assert "Metasploit" in r and "blackarch" in {k for t in s.tools for k in t.src}'
     t "nmap runs" nmap --version
     t "Locked mode" sudo sudosoc-mode locked
+    t "Lab mode for an hour" bash -c 'sudo sudosoc-mode lab --for 1h && systemctl is-active sudosoc-mode-back.timer && sudosoc-mode --porcelain | grep until='
+    t "Locking ends the hour" bash -c 'sudo sudosoc-mode locked && ! systemctl is-active sudosoc-mode-back.timer && ! sudosoc-mode --porcelain | grep until='
     t "Lab mode" sudo sudosoc-mode lab ;;
 security-rebooted)
     t "The firewall is up" systemctl is-active firewalld.service

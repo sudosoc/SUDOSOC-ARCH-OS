@@ -1,7 +1,9 @@
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": { "source": "/usr/share/sudosoc/mark.ansi", "type": "file-raw", "width": 36, "height": 17, "padding": { "top": 1, "left": 2, "right": 4 } },
-  "display": { "separator": "  ", "color": { "keys": "38;2;210;51;63", "title": "1;38;2;230;226;218" }, "key": { "width": 11 } },
+  "display": { "separator": "  ", "color": { "keys": "38;2;210;51;63", "title": "1;38;2;230;226;218" }, "key": { "width": 11 },
+    "percent": { "type": 3 },
+    "bar": { "width": 12, "char": { "elapsed": "▰", "total": "▱" }, "border": { "left": "", "right": "" } } },
   "modules": [
     "break",
     { "type": "custom", "format": "\u001b[1;38;2;230;226;218mSUDO\u001b[1;38;2;210;51;63mSOC\u001b[0m \u001b[38;2;143;147;155mARCH OS" },
@@ -13,9 +15,10 @@
     { "type": "de", "key": "desktop" },
     { "type": "cpu", "key": "cpu" },
     { "type": "gpu", "key": "gpu" },
-    { "type": "memory", "key": "memory" },
-    { "type": "disk", "key": "disk", "folders": "/" },
+    { "type": "memory", "key": "memory", "format": "{used} / {total}  {percentage-bar}" },
+    { "type": "disk", "key": "disk", "folders": "/", "format": "{size-used} / {size-total}  {size-percentage-bar}" },
     { "type": "localip", "key": "address" },
+    { "type": "command", "key": "mode", "text": "cat /var/lib/sudosoc/mode 2>/dev/null || echo not set up" },
     "break",
     { "type": "colors", "symbol": "square" }
   ]

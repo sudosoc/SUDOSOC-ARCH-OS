@@ -60,6 +60,10 @@ FILES=(
     /usr/local/bin/sudosoc-update
     /usr/local/bin/sudosoc-share
     /usr/local/bin/sudosoc-dock
+    /usr/local/bin/sudosoc-terminal
+    /usr/local/bin/sudosoc-scope
+    /usr/share/applications/sudosoc-terminal.desktop
+    /usr/local/share/applications/org.kde.konsole.desktop
     /usr/local/bin/plasma-discover
     /usr/local/share/applications/org.kde.discover.desktop
     /usr/local/share/applications/org.kde.discover.urlhandler.desktop
@@ -84,6 +88,7 @@ FILES=(
     /usr/share/templates/sudosoc-shell.desktop
     /usr/share/templates/sudosoc-incident.desktop
     /etc/pacman.d/hooks/05-sudosoc-snapshot.hook
+    /etc/pacman.d/hooks/90-sudosoc-bridges.hook
     /var/lib/sudosoc
     /usr/share/applications/sudosoc-settings.desktop
     /usr/share/plymouth/themes/sudosoc

@@ -127,6 +127,11 @@ class Kit:
 def terminal(k):
     return k.window(k.p("M14,28 L22,34.5 L14,41", stroke=k.white, w=4) + k.r(26, 39.5, 13, 4, k.line))
 
+def terminal_own(k):
+    """Ours: the prompt's slanted plates, and the bar with the mode on it."""
+    return k.window(k.p("M12,23 H29 L25,31 H12 Z", "R") + k.p("M31.5,23 H45 L41,31 H27.5 Z", "#16305A") + k.p("M13,36.5 L18.5,41 L13,45.5", stroke=k.white, w=3)
+                    + k.r(22, 39.5, 11, 3.4, k.line))
+
 def arsenal(k):
     """A shield under a sight: tools for looking at defences."""
     s = "M32,4 L56,12 V31 Q56,49 32,60 Q8,49 8,31 V12 Z"
@@ -579,7 +584,7 @@ def question(k):
 # size; "things" only from 24 pixels up, because a tray or a toolbar asks
 # for the same names and wants a single-colour glyph.
 APPS = {
-    terminal: "utilities-terminal org.kde.konsole konsole yakuake org.kde.yakuake xterm-color_48x48",
+    terminal_own: "sudosoc-terminal", terminal: "utilities-terminal org.kde.konsole konsole yakuake org.kde.yakuake xterm-color_48x48",
     rewind: "sudosoc-snapshot timeshift com.linuxmint.timeshift", welcome: "sudosoc-welcome", arsenal: "sudosoc-arsenal sudosoc-inspect", settings_own: "sudosoc-settings", gears: "systemsettings preferences-system org.kde.systemsettings preferences-desktop preferences-other",
     monitor_graph: "utilities-system-monitor org.kde.plasma-systemmonitor org.kde.ksysguard ksysguardd preferences-system-performance",
     board: "kinfocenter org.kde.kinfocenter hwinfo", bug: "org.kde.drkonqi drkonqi tools-report-bug applications-debugging", wallet: "kwalletmanager kwalletmanager2 org.kde.kwalletmanager5 wallet-open wallet-closed",

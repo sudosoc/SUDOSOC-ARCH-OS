@@ -20,6 +20,7 @@ from .overview import Overview
 from .security import Security
 from .shared import Shared
 from .snapshots import Snapshots
+from .terminal_page import Terminal
 from .updates import Updates
 
 # groups: ((name, tabs), ...) or nothing; tabs is always all of them in a row
@@ -29,7 +30,7 @@ K = namedtuple("K", "kcm title words", defaults=("",))
 SECTIONS = (
     Section("Overview", "sudosoc-app", "How this system stands right now", (Overview,)),
     Section("Look", "preferences-desktop-theme", "Themes, pictures, icons and motion", (
-        Themes, Wallpapers, K("kcm_icons", "Icons"), K("kcm_cursortheme", "Pointer", "cursor mouse"), K("kcm_fonts", "Fonts", "text size"),
+        Themes, Wallpapers, Terminal, K("kcm_icons", "Icons"), K("kcm_cursortheme", "Pointer", "cursor mouse"), K("kcm_fonts", "Fonts", "text size"),
         K("kcm_animations", "Motion", "animation speed"), K("kcm_kwin_effects", "Effects", "blur wobbly"))),
     Section("Desktop", "preferences-desktop-virtual", "Windows, screens and what may interrupt you", (
         Dock, K("kcm_kwinoptions", "Window behaviour", "behaviour focus titlebar moving"), K("kcm_kwin_virtualdesktops", "Workspaces", "virtual desktops"), K("kcm_kwinscreenedges", "Screen edges", "hot corners"),

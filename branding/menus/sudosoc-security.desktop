@@ -23,4 +23,4 @@ Exec=bash -c 'h=$(sha256sum -- "$1" | cut -d" " -f1); if command -v wl-copy >/de
 Name=View as Hex
 Name[ar]=اعرضه Hex
 Icon=utilities-terminal
-Exec=konsole -e bash -c 'xxd -- "$1" | less' sudosoc %f
+Exec=sudosoc-terminal -e bash -c 'xxd -- "$1" | less' sudosoc %f

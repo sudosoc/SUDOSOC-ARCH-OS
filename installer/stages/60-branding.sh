@@ -41,7 +41,7 @@ _branding_terminal() {
     log "Terminal..."
     local src="$SUDOSOC_ROOT/branding/terminal"
     run sudo install -d -m 755 /usr/share/sudosoc
-    run sudo install -m 644 "$src/mark.ansi" "$src/prompt.sh" /usr/share/sudosoc/
+    run sudo install -m 644 "$src/mark.ansi" "$src/prompt.sh" "$src/shell.sh" /usr/share/sudosoc/
     pac_install fastfetch ttf-jetbrains-mono || true
 
     if [[ "${DRY_RUN:-0}" == "1" ]]; then

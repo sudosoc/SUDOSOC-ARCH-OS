@@ -35,6 +35,7 @@ Rather than pick one and live with the wrong half, the system has both:
 sudosoc-mode            show where things stand
 sudosoc-mode locked     daily driver
 sudosoc-mode lab        working a target
+sudosoc-mode lab --for 2h     the same, and locked again by itself
 ```
 
 | | `locked` | `lab` |

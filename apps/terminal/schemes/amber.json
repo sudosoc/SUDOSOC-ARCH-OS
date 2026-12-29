@@ -1,0 +1,31 @@
+{
+  "id": "amber",
+  "name": "Amber CRT",
+  "dark": true,
+  "colors": {
+    "bg": "#171008",
+    "surface": "#100B05",
+    "surface2": "#221809",
+    "border": "#3A2A12",
+    "text": "#F5E8D0",
+    "muted": "#B09872",
+    "accent": "#FFB000",
+    "accent2": "#D97706",
+    "line": "#FFB000",
+    "deep": "#6B3F08",
+    "success": "#A3E635",
+    "warning": "#FFB000",
+    "error": "#FF6B57",
+    "link": "#7DD3FC"
+  },
+  "ansi": [
+    "#221809",
+    "#FF6B57",
+    "#A3E635",
+    "#FFB000",
+    "#7DD3FC",
+    "#F9A8D4",
+    "#FCD34D",
+    "#F5E8D0"
+  ]
+}

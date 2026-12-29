@@ -102,7 +102,7 @@ def android(package, files):
     """Copy to the shared folder, then ask Android to show it."""
     subprocess.run(["sudosoc-share", "add", *files], stdout=subprocess.DEVNULL)
     if "RUNNING" not in subprocess.run(["waydroid", "status"], capture_output=True, text=True).stdout:
-        return ["konsole", "-e", "bash", "-c", "sudosoc-android start && waydroid app launch " + package + "; sleep 3"]
+        return ["sudosoc-terminal", "-e", "bash", "-c", "sudosoc-android start && waydroid app launch " + package + "; sleep 3"]
     if package:
         subprocess.Popen(["waydroid", "app", "launch", package])
     from urllib.parse import quote
@@ -203,7 +203,7 @@ class Chooser(QWidget):
             p = self.all[i]
             args = command(p[1], self.files)
             if p[5]:
-                args = ["konsole", "-e", *args]
+                args = ["sudosoc-terminal", "-e", *args]
             if self.world() == "Linux" and self.keep.isChecked():
                 subprocess.run(["xdg-mime", "default", i, QMimeDatabase().mimeTypeForFile(self.files[0]).name()])
         QProcess.startDetached(args[0], args[1:], str(Path(self.files[0]).resolve().parent))

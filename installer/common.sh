@@ -360,17 +360,19 @@ install_common_code() {
     run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/askpass.py" /usr/lib/sudosoc/sudosoc-askpass
 }
 
-# install_window_command NAME FILE - a command that starts one of our windows.
+# install_window_command NAME FILE [WORDS] - a command that starts one of our windows.
 # Detached: a window should not hold the terminal it was started from, nor go
-# when that closes. What it prints goes to a log; --debug keeps it in front.
+# when that closes. What it prints goes to a log; --debug keeps it in front, and
+# so does a first word listed in WORDS, for what a program only has to answer.
 install_window_command() {
     write_root_file "/usr/local/bin/sudosoc-$1" <<EOS
 #!/usr/bin/env bash
-APP=$2 NAME=$1
+APP=$2 NAME=$1 WORDS=" ${3:-} -h --help "
 EOS
     [[ "${DRY_RUN:-0}" == "1" ]] && return 0
     sudo tee -a "/usr/local/bin/sudosoc-$1" >/dev/null <<'EOS'
 if [[ "${1:-}" == "--debug" ]]; then shift; exec python3 "$APP" "$@"; fi
+if [[ -n "${1:-}" && "$WORDS" == *" $1 "* ]]; then exec python3 "$APP" "$@"; fi
 log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/sudosoc"; mkdir -p "$log_dir"
 log="$log_dir/$NAME.log"
 setsid python3 "$APP" "$@" >>"$log" 2>&1 </dev/null &

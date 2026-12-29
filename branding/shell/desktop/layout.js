@@ -2,7 +2,7 @@
 // that gets out of the way, and nothing on the wallpaper.
 var side = {
     launchers: ["applications:org.kde.dolphin.desktop", "preferred://browser",
-                "applications:org.kde.konsole.desktop", "applications:sudosoc-arsenal.desktop",
+                "applications:sudosoc-terminal.desktop", "applications:sudosoc-arsenal.desktop",
                 "applications:org.kde.kate.desktop", "applications:sudosoc-settings.desktop"]
 };
 

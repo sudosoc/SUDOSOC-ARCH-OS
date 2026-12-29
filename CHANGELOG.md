@@ -1,5 +1,25 @@
 # Changes
 
+## 0.7.0 - 2026-12-29
+
+**Added**
+- SUDOSOC Terminal: Konsole's engine in a window of our own, with tabs, splits,
+  find, a command list, a terminal that drops from the top (`Meta+Enter`) and a
+  column that changes all of it. See docs/TERMINAL.md.
+- Its status bar switches between Locked and Lab, and shows the scope, the git
+  branch, the last commands, how the last one went, and your VPN address.
+- Five shapes for the prompt, and five colour schemes for the terminal alone.
+- `sudosoc scope`: while one is set, security tools aimed elsewhere do not start.
+- A journal of commands for whoever has to write the report. Off until you start it.
+- `sudosoc mode lab --for 2h`: lab that ends by itself, also after a restart.
+- A command that is not installed says which package has it, and `Ctrl+R` searches
+  a history that is long and shared by all terminals.
+
+**Changed**
+- Programs that need a terminal open ours, and it takes Konsole's place on the dock.
+- What is compiled between our windows and KDE is built again by pacman when Qt or
+  KDE change, and Health checks that it still loads.
+
 ## 0.6.0 - 2026-12-29
 
 **Added**

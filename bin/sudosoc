@@ -10,6 +10,8 @@
 #   sudosoc run <file.exe>     a Windows program
 #   sudosoc android ...        start, stop, apps
 #   sudosoc dock ...           what is on the dock, and how it hides
+#   sudosoc terminal ...       the terminal, and how it looks
+#   sudosoc scope ...          the targets security tools may be aimed at
 #   sudosoc splash [style]     the boot splash
 #   sudosoc update             update every package, after reading the news
 #   sudosoc snapshot ...       create, restore <name>, setup
@@ -79,6 +81,8 @@ case "$cmd" in
     run)               pass windows sudosoc-run-exe "$@" ;;
     android)           pass android sudosoc-android "$@" ;;
     dock)              pass settings sudosoc-dock "$@" ;;
+    terminal)          pass settings sudosoc-terminal "$@" ;;
+    scope)             pass settings sudosoc-scope "$@" ;;
     splash)            pass settings build-splash "$@" ;;
     update)            pass recovery sudosoc-update "$@" ;;
     snapshot)          pass recovery sudosoc-snapshot "$@" ;;

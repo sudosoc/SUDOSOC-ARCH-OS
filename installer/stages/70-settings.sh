@@ -17,7 +17,9 @@ step_settings() {
     _settings_wallpapers
     _settings_sounds
     _settings_app
+    _settings_bridges
     _settings_panels
+    _settings_terminal
     _settings_extras
     _settings_arsenal
     _settings_one_of_each
@@ -69,6 +71,34 @@ _settings_tools() {
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc" /usr/local/bin/sudosoc
     run sudo install -d -m 755 /usr/share/bash-completion/completions
     run sudo install -m 644 "$SUDOSOC_ROOT/bin/sudosoc.bash-completion" /usr/share/bash-completion/completions/sudosoc
+}
+
+# The C++ between our windows and KDE. Its source stays on the machine, and
+# pacman builds it again when Qt or KDE change under it.
+_settings_bridges() {
+    local k to=/usr/lib/sudosoc/bridge
+    for k in kcm:settings term:terminal; do
+        run sudo install -d -m 755 "$to/${k%:*}"
+        run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/apps/${k#*:}/bridge/* '$to/${k%:*}/'"
+    done
+    run sudo install -m 755 "$SUDOSOC_ROOT/bin/build-bridges" /usr/lib/sudosoc/build-bridges
+    run sudo install -d -m 755 /etc/pacman.d/hooks
+    write_root_file /etc/pacman.d/hooks/90-sudosoc-bridges.hook <<'EOS'
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = qt6-base
+Target = kcmutils
+Target = kparts
+Target = kxmlgui
+Target = konsole
+Target = layer-shell-qt
+
+[Action]
+Description = Fitting Settings and the terminal to the new Qt and KDE...
+When = PostTransaction
+Exec = /bin/sh -c '/usr/lib/sudosoc/build-bridges || true'
+EOS
 }
 
 _settings_wallpapers() {
@@ -157,15 +187,11 @@ _settings_panels() {
     log "Bringing Plasma's settings panels into Settings..."
     pac_install gcc kcmutils
     if [[ "${DRY_RUN:-0}" == "1" ]]; then return 0; fi
-    local tmp; tmp="$(mktemp -d)"
-    if bash "$SUDOSOC_ROOT/apps/settings/bridge/build.sh" "$tmp/kcm.so" >"$tmp/log" 2>&1; then
-        sudo install -m 755 "$tmp/kcm.so" /usr/lib/sudosoc/libsudosoc-kcm.so
+    if sudo /usr/lib/sudosoc/build-bridges kcm; then
         ok "Every Plasma panel opens inside Settings."
     else
-        warn "The panels could not be built in, so they open in their own windows:"
-        tail -n 6 "$tmp/log" | sed 's/^/        /'
+        warn "The panels could not be built in, so they open in their own windows."
     fi
-    rm -r -- "$tmp"
 
     # Programs that ask for System Settings get the one Settings there is.
     # /usr/local comes first in both searches, so nothing of Plasma's is
@@ -188,6 +214,84 @@ Icon=sudosoc-settings
 NoDisplay=true
 MimeType=x-scheme-handler/systemsettings;
 EOS
+}
+
+# Our terminal: Konsole's engine in a window of our own. Compiled here like the
+# bridge above; without it the command opens Konsole, so there is always one.
+_settings_terminal() {
+    log "SUDOSOC Terminal..."
+    local lib=/usr/lib/sudosoc/terminal built=0
+    pac_install konsole kparts gcc qt6-base fzf bash-completion pkgfile
+    run sudo install -d -m 755 "$lib/schemes"
+    run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/apps/terminal/*.py '$lib/'"
+    run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/apps/terminal/schemes/*.json '$lib/schemes/'"
+    run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-scope" /usr/local/bin/sudosoc-scope
+    # The prompt tells the status bar what happened, so the two go together.
+    run sudo install -m 644 "$SUDOSOC_ROOT/branding/terminal/prompt.sh" "$SUDOSOC_ROOT/branding/terminal/shell.sh" /usr/share/sudosoc/
+    # Which package has a command that is missing. The list is fetched now, in
+    # the background, and once a day after that.
+    enable_service pkgfile-update.timer
+    [[ "${DRY_RUN:-0}" == "1" ]] || (sudo pkgfile --update >/dev/null 2>&1 &)
+    install_window_command terminal "$lib/sudosoc_terminal.py" "set get help"
+    write_root_file /usr/share/applications/sudosoc-terminal.desktop <<'EOS'
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Name[ar]=الطرفية
+Comment=Tabs, splits and a status bar that knows the mode, the scope and how the last command went
+Comment[ar]=تبويبات وتقسيم وشريط حالة يعرف الوضع والنطاق ونتيجة آخر أمر
+Exec=sudosoc-terminal
+Icon=sudosoc-terminal
+StartupWMClass=sudosoc-terminal
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=terminal;console;shell;command;bash;konsole;prompt;
+X-KDE-Shortcuts=Ctrl+Alt+T
+X-TerminalArgExec=-e
+X-TerminalArgDir=--workdir=
+X-TerminalArgHold=--hold
+Actions=drop;tab;customise;
+
+[Desktop Action drop]
+Name=Drop down from the top
+Name[ar]=انزل من فوق
+Exec=sudosoc-terminal --drop
+Icon=sudosoc-terminal
+X-KDE-Shortcuts=Meta+Return
+
+[Desktop Action tab]
+Name=New tab
+Name[ar]=تبويب جديد
+Exec=sudosoc-terminal --tab
+Icon=tab-new
+
+[Desktop Action customise]
+Name=Customise
+Name[ar]=تخصيص
+Exec=sudosoc-terminal --customise
+Icon=preferences-desktop-theme
+EOS
+    [[ "${DRY_RUN:-0}" == "1" ]] && return 0
+    if sudo /usr/lib/sudosoc/build-bridges term; then
+        built=1
+    else
+        warn "The terminal could not be built, so sudosoc-terminal opens Konsole."
+    fi
+
+    # The one other programs open when they need a terminal.
+    if have_cmd kwriteconfig6; then
+        kwriteconfig6 --file kdeglobals --group General --key TerminalApplication sudosoc-terminal || true
+        kwriteconfig6 --file kdeglobals --group General --key TerminalService sudosoc-terminal.desktop || true
+    fi
+    mkdir -p "$HOME/.config"
+    printf 'sudosoc-terminal.desktop\n' >"$HOME/.config/xdg-terminals.list"
+
+    # Konsole's own entry is a second terminal in the menu; kept when ours is not there.
+    local hide=/usr/local/share/applications/org.kde.konsole.desktop
+    if (( built )) && [[ -f /usr/share/applications/org.kde.konsole.desktop && ! -e "$hide" ]]; then
+        run sudo install -d -m 755 "${hide%/*}"
+        run_sh "sed '/^NoDisplay=/d; /^X-KDE-Shortcuts=/d; s/^\\[Desktop Entry\\]\$/&\\nNoDisplay=true\\nX-SUDOSOC-Hidden=true/' /usr/share/applications/org.kde.konsole.desktop | sudo tee '$hide' >/dev/null"
+    fi
 }
 
 _settings_extras() {

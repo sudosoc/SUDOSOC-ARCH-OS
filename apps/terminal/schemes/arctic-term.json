@@ -1,0 +1,31 @@
+{
+  "id": "arctic-term",
+  "name": "Arctic light",
+  "dark": false,
+  "colors": {
+    "bg": "#FFFFFF",
+    "surface": "#EDF0F6",
+    "surface2": "#E4E9F1",
+    "border": "#C6CFDC",
+    "text": "#1B2430",
+    "muted": "#5B6675",
+    "accent": "#D61F3E",
+    "accent2": "#B01230",
+    "line": "#D61F3E",
+    "deep": "#1D4F91",
+    "success": "#0E9F6E",
+    "warning": "#B45309",
+    "error": "#DC2626",
+    "link": "#1D6FE0"
+  },
+  "ansi": [
+    "#E4E9F1",
+    "#DC2626",
+    "#0E9F6E",
+    "#B45309",
+    "#1D6FE0",
+    "#A21CAF",
+    "#0E7490",
+    "#1B2430"
+  ]
+}

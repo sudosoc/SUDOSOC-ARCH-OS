@@ -315,12 +315,14 @@ EOF
 #
 #   sudosoc-mode            show where things stand
 #   sudosoc-mode lab        open up for work against a target
+#   sudosoc-mode lab --for 2h     the same, and back to locked by itself
 #   sudosoc-mode locked     daily driver
 #   sudosoc-mode apply      re-apply whatever is stored (used at boot)
 #
 set -uo pipefail
 
 STATE=/var/lib/sudosoc/mode
+UNTIL=/var/lib/sudosoc/mode-until       # when lab ends by itself, in seconds since 1970
 CONF=/etc/sudosoc/mode.conf
 LAB_SOURCES=(10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16)
 
@@ -541,9 +543,35 @@ EOF
 
 # -------------------------------------------------------------------- main
 
+# Lab left open by accident is the likeliest way for this to go wrong, so it
+# can be given an end. A systemd timer keeps it, and the boot unit looks at the
+# stored time, so a restart does not make it last longer.
+plan_end() {
+    local s="$1"
+    systemctl stop sudosoc-mode-back.timer >/dev/null 2>&1
+    rm -f "$UNTIL"
+    (( s > 0 )) || return 0
+    echo $(( $(date +%s) + s )) >"$UNTIL"
+    if systemd-run --quiet --collect --unit=sudosoc-mode-back --on-active="$s" --timer-property=AccuracySec=5 "$SELF" locked; then
+        good "Back to locked at $(date -d "+$s seconds" +%H:%M)."
+    else
+        rm -f "$UNTIL"
+        bad "The timer could not be set, so lab stays on until you switch back."
+    fi
+}
+
+seconds_in() {          # 90m, 2h, 1h30m; a bare number is minutes
+    local t="$1" h=0 m=0
+    if [[ "$t" =~ ^[0-9]{1,4}$ ]]; then m="$t"
+    elif [[ "$t" =~ ^(([0-9]{1,2})h)?(([0-9]{1,4})m)?$ && -n "$t" ]]; then h="${BASH_REMATCH[2]:-0}" m="${BASH_REMATCH[4]:-0}"
+    else return 1; fi
+    echo $(( 10#$h * 3600 + 10#$m * 60 ))
+}
+
+SELF=/usr/local/bin/sudosoc-mode
+
 set_mode() {
-    local mode="$1"
-    need_root "$@"
+    local mode="$1" ends="${2:-0}"
     install -d -m 755 "$(dirname "$STATE")"
     echo "$mode" >"$STATE"
 
@@ -556,7 +584,8 @@ set_mode() {
     apply_sysctl    "$mode"
     apply_audit     "$mode"
     say ""
-    if [[ "$mode" == "lab" ]]; then
+    plan_end "$ends"
+    if [[ "$mode" == "lab" && "$ends" == 0 ]]; then
         printf '  %sInbound is open to private networks. Switch back when you are done:%s\n' "$A" "$N"
         printf '  %ssudosoc-mode locked%s\n\n' "$A" "$N"
     fi
@@ -585,7 +614,9 @@ show_status() {
     [[ -r "$STATE" ]] && mode="$(cat "$STATE")"
 
     say ""
-    printf '  SUDOSOC mode: %s%s%s\n\n' "$G" "$mode" "$N"
+    printf '  SUDOSOC mode: %s%s%s\n' "$G" "$mode" "$N"
+    [[ "$mode" == "lab" && -r "$UNTIL" ]] && printf '  until %s\n' "$(date -d "@$(cat "$UNTIL")" +%H:%M)"
+    say ""
 
     local zone src
     if ! have firewall-cmd || ! systemctl is-active --quiet firewalld 2>/dev/null; then
@@ -638,6 +669,7 @@ porcelain() {
     local mode="locked"
     [[ -r "$STATE" ]] && mode="$(cat "$STATE")"
     echo "mode=$mode"
+    [[ "$mode" == "lab" && -r "$UNTIL" ]] && echo "until=$(cat "$UNTIL")"
 
     if have firewall-cmd && systemctl is-active --quiet firewalld 2>/dev/null; then
         echo "firewall=$(priv firewall-cmd --get-default-zone || echo unknown)"
@@ -673,9 +705,24 @@ porcelain() {
 
 case "${1:-status}" in
     --porcelain|porcelain) porcelain ;;
-    lab)      set_mode lab ;;
-    locked)   set_mode locked ;;
-    apply)    m="locked"; [[ -r "$STATE" ]] && m="$(cat "$STATE")"; set_mode "$m" ;;
+    lab)
+        need_root "$@"
+        ends=0
+        if [[ "${2:-}" == "--for" ]]; then
+            ends="$(seconds_in "${3:-}")" && (( ends >= 60 && ends <= 604800 )) \
+                || { echo "For how long? For example: sudosoc-mode lab --for 2h" >&2; exit 2; }
+        elif [[ -n "${2:-}" ]]; then echo "Unknown: $2  (try: sudosoc-mode --help)" >&2; exit 2; fi
+        set_mode lab "$ends" ;;
+    locked)   need_root "$@"; set_mode locked ;;
+    apply)
+        need_root "$@"
+        m="locked"; [[ -r "$STATE" ]] && m="$(cat "$STATE")"
+        left=0
+        if [[ "$m" == "lab" && -r "$UNTIL" ]]; then
+            left=$(( $(cat "$UNTIL") - $(date +%s) ))
+            (( left > 0 )) || { m=locked; left=0; }
+        fi
+        set_mode "$m" "$left" ;;
     status) [[ "${2:-}" == "--porcelain" ]] && porcelain || show_status ;;
     "")     show_status ;;
     -h|--help)
@@ -688,6 +735,8 @@ sudosoc-mode - switch SUDOSOC ARCH OS between two postures
   sudosoc-mode lab        working a target: inbound open from private
                           networks, AppArmor complaining, tool services
                           up, forwarding and ptrace available
+  sudosoc-mode lab --for 2h
+                          the same, back to locked by itself after that
   sudosoc-mode apply      re-apply the stored mode
   sudosoc-mode --porcelain
                           the same state as key=value, for scripts

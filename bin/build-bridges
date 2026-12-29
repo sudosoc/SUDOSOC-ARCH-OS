@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+#
+# build-bridges - the two small libraries between our windows and KDE.
+#
+#   build-bridges [kcm] [term]    build them; both when none is named
+#   build-bridges --check         do the ones that are here still load?
+#
+# They are compiled against the Qt and KDE on this machine, so pacman runs this
+# again when those change (see the hook beside the installer's settings stage).
+# A new one replaces the old only if it loads.
+set -uo pipefail
+lib=/usr/lib/sudosoc
+declare -A out=([kcm]=libsudosoc-kcm.so [term]=libsudosoc-term.so) what=([kcm]="Plasma's panels in Settings" [term]="SUDOSOC Terminal")
+
+# Every name it needs has to be there, which a plain start would not notice.
+loads() { python3 -c 'import ctypes, os, sys; ctypes.CDLL(sys.argv[1], mode=os.RTLD_NOW)' "$1" 2>&1; }
+
+bad=0
+if [[ "${1:-}" == "--check" ]]; then
+    for k in kcm term; do
+        [[ -d "$lib/bridge/$k" ]] || continue
+        if [[ ! -f "$lib/${out[$k]}" ]]; then echo "${what[$k]}: not built"; bad=1
+        elif ! loads "$lib/${out[$k]}" >/dev/null; then echo "${what[$k]}: does not load any more"; bad=1; fi
+    done
+    exit "$bad"
+fi
+(( $# )) || set -- kcm term
+tmp="$(mktemp -d)"
+trap 'rm -r -- "$tmp"' EXIT
+for k in "$@"; do
+    [[ -n "${out[$k]:-}" && -d "$lib/bridge/$k" ]] || continue
+    if bash "$lib/bridge/$k/build.sh" "$tmp/$k.so" >"$tmp/log" 2>&1 && loads "$tmp/$k.so" >>"$tmp/log"; then
+        install -m 755 "$tmp/$k.so" "$lib/${out[$k]}"
+        echo "Built: ${what[$k]}"
+    else
+        echo "Could not build: ${what[$k]}"
+        tail -n 6 "$tmp/log" | sed 's/^/    /'
+        bad=1
+    fi
+done
+exit "$bad"

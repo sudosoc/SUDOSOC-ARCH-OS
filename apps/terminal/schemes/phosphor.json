@@ -1,0 +1,31 @@
+{
+  "id": "phosphor",
+  "name": "Phosphor",
+  "dark": true,
+  "colors": {
+    "bg": "#0A140C",
+    "surface": "#060D08",
+    "surface2": "#122016",
+    "border": "#1F3324",
+    "text": "#D9F5DF",
+    "muted": "#7FA888",
+    "accent": "#46FF7A",
+    "accent2": "#16A34A",
+    "line": "#46FF7A",
+    "deep": "#14532D",
+    "success": "#46FF7A",
+    "warning": "#FDE047",
+    "error": "#FF6B6B",
+    "link": "#5EEAD4"
+  },
+  "ansi": [
+    "#122016",
+    "#FF6B6B",
+    "#46FF7A",
+    "#FDE047",
+    "#5EEAD4",
+    "#F0ABFC",
+    "#67E8F9",
+    "#D9F5DF"
+  ]
+}

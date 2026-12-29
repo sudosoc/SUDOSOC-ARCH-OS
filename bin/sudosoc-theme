@@ -28,6 +28,7 @@ SHARE = Path(os.environ.get("SUDOSOC_SHARE", "/usr/share/sudosoc"))
 sys.path.insert(0, str(LIB / "identity"))
 try:
     from core import load, mix, rgbs
+    import terminal
 except ImportError:
     sys.exit(f"{LIB}/identity is missing - run: ./install.sh --only=settings")
 
@@ -97,29 +98,6 @@ def setting(file, *path):
 
 # --------------------------------------------------------------- terminal
 
-def under_white(colour):
-    """The colour, darkened until white letters can be read on it."""
-    def light(h):
-        return sum(w * ((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 for w, i in ((.2126, 1), (.7152, 3), (.0722, 5)))
-    while 1.05 / (light(colour) + .05) < 4.6:
-        colour = mix(colour, "#000000", .08)
-    return colour
-
-
-def konsole_colours(t):
-    c = t["colors"]
-    white = "#FFFFFF" if t["dark"] else "#000000"
-    base = {"Background": c["bg"], "Foreground": c["text"],
-            "Color0": c["surface2"], "Color1": c["error"], "Color2": c["success"], "Color3": c["warning"],
-            "Color4": mix(c["link"], c["deep"], .35), "Color5": mix(c["error"], c["link"], .5),
-            "Color6": mix(c["link"], c["success"], .45), "Color7": c["text"]}
-    out = [f"[General]\nDescription={'SUDOSOC' if t['id'] == 'sudosoc' else 'SUDOSOC ' + t['name']}\nOpacity=1\n"]
-    for k, v in base.items():
-        out.append(f"[{k}]\nColor={rgbs(v)}\n")
-        out.append(f"[{k}Intense]\nColor={rgbs(c['border'] if k == 'Color0' else mix(v, white, .28))}\n")
-    return "\n".join(out)
-
-
 def konsole_profile(t):
     return f"""[Appearance]
 ColorScheme=SUDOSOC-{t['id']}
@@ -148,11 +126,9 @@ FONT = "{},{},-1,5,{},0,0,0,0,0,0,0,0,0,0,1"
 def apply(t):
     c, slug = t["colors"], f"SUDOSOC-{t['id']}"
     same = CURRENT.exists() and CURRENT.read_text().strip() == t["id"]
-    write(DATA / f"konsole/{slug}.colorscheme", konsole_colours(t))
+    write(DATA / f"konsole/{slug}.colorscheme", terminal.colorscheme(t))
     write(DATA / "konsole/SUDOSOC.profile", konsole_profile(t))
-    # the shell prompt: accent, deep, link, line, text, muted
-    write(STATE / "prompt", "".join(";".join(str(int(v[i:i + 2], 16)) for i in (1, 3, 5)) + "\n"
-                                    for v in (under_white(c["accent"]), under_white(c["deep"]), c["link"], c["line"], c["text"], c["muted"])))
+    write(STATE / "prompt", terminal.prompt(t))
     css = "".join(f"@define-color {k} {v};\n" for k, v in {
         "accent_color": c["line"], "accent_bg_color": c["accent"], "accent_fg_color": "#FFFFFF",
         "window_bg_color": c["surface"], "window_fg_color": c["text"], "view_bg_color": c["bg"], "view_fg_color": c["text"],

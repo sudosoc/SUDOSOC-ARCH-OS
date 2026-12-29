@@ -69,15 +69,4 @@ sudosoc dock hide auto
 
 ## The terminal
 
-```
- seif  SUDOSOC OS  ~/Projects/argus  main*  12s
-❯
-```
-
-Who you are, the system, where you are, the git branch (a star means changes not
-committed), how long the last command took if that was over five seconds, and
-its code if it failed. Over SSH the second plate names the machine, and as root
-the arrow is a `#`. The colours follow the theme.
-
-The first terminal after logging in shows the mark and the machine. To stop
-that, put `SUDOSOC_GREETING=0` above the SUDOSOC line in `~/.bashrc`.
+It has a page of its own: [The terminal](TERMINAL.md).

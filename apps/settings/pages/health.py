@@ -13,7 +13,7 @@ class Health(Page):
     title, icon, about = "Health", "utilities-system-monitor", "What could go wrong, whether it has, and how to put it right"
     words = "diagnostics doctor graphics acceleration animations services failed disk clock time zone repair check problems"
     CHECKS = (("services", "Services"), ("disk", "Disk space"), ("clock", "Clock and time zone"), ("network", "Network"),
-              ("pacnew", "Configuration files"), ("lock", "Package manager"), ("kernel", "Running kernel"), ("draw", "Graphics"), ("look", "SUDOSOC files"))
+              ("pacnew", "Configuration files"), ("lock", "Package manager"), ("kernel", "Running kernel"), ("draw", "Graphics"), ("look", "SUDOSOC files"), ("fit", "Settings and terminal"))
 
     def build(self):
         c = self.card()
@@ -87,6 +87,11 @@ class Health(Page):
         need = {"icons": "icons/SUDOSOC/index.theme", "menus": "Kvantum/SUDOSOC/SUDOSOC.svg", "panels": "plasma/desktoptheme/sudosoc/metadata.json", "window frames": "aurorae/themes/SUDOSOC/decoration.svg", "desktop": "plasma/shells/com.sudosoc.desktop/metadata.json"}
         gone = [n for n, p in need.items() if not Path("/usr/share", p).exists()]
         r["look"].set(*(("bad", "Missing: " + ", ".join(gone) + ".", "Draw again", self.redraw) if gone else ("ok", f"Complete. Version {system.version()}.")))
+
+        def fit(c, o):
+            r["fit"].set(*(("ok", "Fitted to the Qt and KDE on this machine.") if c == 0 else ("off", "Not installed by this version. Run: sudosoc upgrade") if c == -1 else
+                           ("warn", " ".join(x + "." for x in o.splitlines()[:2]), "Build again", lambda: run(["/usr/lib/sudosoc/build-bridges"], "Building. This takes about half a minute...", "Built. Open them again.", root=True))))
+        system.probe(["/usr/lib/sudosoc/build-bridges", "--check"], fit)
 
     def force(self, on):
         if on:

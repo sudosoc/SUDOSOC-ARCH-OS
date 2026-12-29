@@ -770,7 +770,7 @@ class Arsenal(QWidget):
 
     def terminal(self):
         c = self.p_cmd
-        QProcess.startDetached("konsole" if system.have("konsole") else "xterm", ["-e", "bash", "-c", f"{c} --help 2>&1 | head -60; echo; exec bash"])
+        QProcess.startDetached(next((t for t in ("sudosoc-terminal", "konsole") if system.have(t)), "xterm"), ["-e", "bash", "-c", f"{c} --help 2>&1 | head -60; echo; exec bash"])
 
     def run(self, cmd, name, what, root):
         if self.runner.busy():

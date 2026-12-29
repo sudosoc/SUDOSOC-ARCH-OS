@@ -413,7 +413,7 @@ class Settings(QWidget):
 
     def terminal(self, command):
         hold = f"{command}; echo; read -rp 'Press Enter to close. '"
-        for prog, args in (("konsole", ["-e", "bash", "-c", hold]), ("kgx", ["-e", "bash -c " + shlex.quote(hold)]), ("foot", ["bash", "-c", hold]), ("xterm", ["-e", "bash", "-c", hold])):
+        for prog, args in (("sudosoc-terminal", ["-e", "bash", "-c", hold]), ("konsole", ["-e", "bash", "-c", hold]), ("kgx", ["-e", "bash -c " + shlex.quote(hold)]), ("foot", ["bash", "-c", hold]), ("xterm", ["-e", "bash", "-c", hold])):
             if self.sys.have(prog):
                 QProcess.startDetached(prog, args)
                 self.say("Continue in the terminal window.", "ok")

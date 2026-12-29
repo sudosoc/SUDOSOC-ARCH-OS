@@ -10,6 +10,7 @@ file icons.
 |---|---|
 | ![Launcher](docs/screenshots/launcher.jpg) | ![Settings](docs/screenshots/sudosoc-settings.jpg) |
 | ![Files](docs/screenshots/files.jpg) | ![Arsenal](docs/screenshots/arsenal.jpg) |
+| ![Terminal](docs/screenshots/terminal.jpg) | ![Customising it](docs/screenshots/terminal-customise.jpg) |
 | ![Right click](docs/screenshots/menu.jpg) | ![Plasma's panels, in the same window](docs/screenshots/system-settings.jpg) |
 
 ## Install
@@ -36,6 +37,8 @@ sudosoc arsenal [words]    find programs and security tools, install, remove
 sudosoc dock               what is on the dock, and how it hides
 sudosoc theme set <id>     change everything on screen at once
 sudosoc mode lab|locked    open for testing, or closed for daily use
+sudosoc scope set <net>    the targets security tools may be aimed at
+sudosoc terminal           the terminal, and how it looks
 sudosoc run <file.exe>     a Windows program
 sudosoc open <file>        open anything with Linux, Windows or Android
 sudosoc share              one folder all three can see
@@ -65,6 +68,7 @@ are good enough that most software just works.
 |---|---|
 | [Installing, updating, removing](docs/INSTALL.md) | Requirements, options, logs, after the first restart |
 | [Programs, the menu and the dock](docs/PROGRAMS.md) | Arsenal, and making the desktop yours |
+| [The terminal](docs/TERMINAL.md) | The status bar, the scope, the journal, keys, making it yours |
 | [Updates and the way back](docs/RECOVERY.md) | News first, snapshots, undoing an update |
 | [Protection](docs/SECURITY.md) | Arsenal, the two modes, what is hardened and what is not |
 | [The look](docs/LOOK.md) | Themes, icons, wallpapers, boot splash, making your own |

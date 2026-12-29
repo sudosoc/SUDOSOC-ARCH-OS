@@ -5,6 +5,7 @@ var LIST = [
     { name: "All settings", icon: "sudosoc-settings", go: "Overview" },
     { name: "Themes", icon: "preferences-desktop-theme", go: "Themes" },
     { name: "Wallpapers", icon: "preferences-desktop-wallpaper", go: "Wallpapers" },
+    { name: "Terminal", icon: "sudosoc-terminal", go: "Terminal" },
     { name: "Dock", icon: "preferences-desktop-taskbar", go: "Dock" },
     { name: "Display", icon: "preferences-desktop-display", go: "Display" },
     { name: "Sound", icon: "preferences-desktop-sound", go: "Sound" },
