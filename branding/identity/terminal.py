@@ -38,8 +38,8 @@ def colorscheme(t, name=None, opacity=1.0, blur=False):
 
 def prompt(t):
     """The lines prompt.sh reads, each "r;g;b": accent, deep, link, line,
-    text, muted, success, warning, plate, git."""
+    text, muted, success, warning, plate, git, error."""
     c = t["colors"]
     v = (under_white(c["accent"]), under_white(c["deep"]), c["link"], c["line"], c["text"], c["muted"],
-         c["success"], c["warning"], c["surface2"], ansi(t)[5])
+         c["success"], c["warning"], c["surface2"], ansi(t)[5], c["error"])
     return "".join(";".join(map(str, rgb(x))) + "\n" for x in v)

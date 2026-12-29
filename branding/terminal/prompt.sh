@@ -34,12 +34,12 @@ __sudosoc_n=() __sudosoc_wrapped=() __sudosoc_seen='' __sudosoc_count=0
 # shell. No program is started for it.
 __sudosoc_look() {
     local f lines=()
-    # accent deep link line text muted success warning plate git, as "r;g;b"
-    __sudosoc_c=("148;22;32" "22;48;90" "127;163;216" "210;51;63" "230;226;218" "143;147;155" "94;154;107" "192;138;46" "27;30;35" "168;107;139")
+    # accent deep link line text muted success warning plate git error, as "r;g;b"
+    __sudosoc_c=("148;22;32" "22;48;90" "127;163;216" "210;51;63" "230;226;218" "143;147;155" "94;154;107" "192;138;46" "27;30;35" "168;107;139" "210;51;63")
     __sudosoc_style=slash
     for f in "$__sudosoc_state/prompt" ${__sudosoc_run:+"$__sudosoc_run/prompt"}; do
         [ -r "$f" ] || continue
-        mapfile -t -n 10 lines <"$f"
+        mapfile -t -n 11 lines <"$f"
         [ "${#lines[@]}" -ge 6 ] && __sudosoc_c=("${lines[@]}" "${__sudosoc_c[@]:${#lines[@]}}")
     done
     [ -r "$__sudosoc_state/prompt-style" ] && read -r __sudosoc_style <"$__sudosoc_state/prompt-style"
@@ -71,7 +71,7 @@ __sudosoc_prompt() {
     __sudosoc_at=''
     __sudosoc_look
     local a="${__sudosoc_c[0]}" d="${__sudosoc_c[1]}" l="${__sudosoc_c[2]}" r="${__sudosoc_c[3]}" t="${__sudosoc_c[4]}" u="${__sudosoc_c[5]}"
-    local w="${__sudosoc_c[7]}" p="${__sudosoc_c[8]}" g="${__sudosoc_c[9]}"
+    local w="${__sudosoc_c[7]}" p="${__sudosoc_c[8]}" g="${__sudosoc_c[9]}" e="${__sudosoc_c[10]}"
     if [ "$took" -ge 3600000000 ]; then took_text="$((took / 3600000000))h $((took / 60000000 % 60))m"
     elif [ "$took" -ge 60000000 ]; then took_text="$((took / 60000000))m $((took / 1000000 % 60))s"
     elif [ "$took" -ge 5000000 ]; then took_text="$((took / 1000000))s"; fi
@@ -108,7 +108,7 @@ __sudosoc_prompt() {
     local tail='' lab=''
     [ "$__sudosoc_mode" = lab ] && lab=LAB
     [ -n "$took_text" ] && tail+="  ${fg}${u}${m}${took_text}"
-    [ "$rc" -ne 0 ] && tail+="  ${fg}${r}${m}failed ${rc}"
+    [ "$rc" -ne 0 ] && tail+="  ${fg}${e}${m}failed ${rc}"
     case "$__sudosoc_style" in
         minimal)
             __sudosoc_line="${b}${fg}${r}${m}\u${off}${fg}${u}${m} in ${b}${fg}${t}${m}\w${off}"

@@ -140,7 +140,7 @@ def check(argv):
     red, dim, off = ("\033[1;31m", "\033[2m", "\033[0m") if sys.stderr.isatty() else ("", "", "")
     print(f"{red}Outside the scope: {', '.join(bad[:4])}{' and more' if len(bad) > 4 else ''}{off}\n"
           f"{tool} was not started. In scope: {', '.join(items)}\n"
-          f"{dim}To include it: sudosoc-scope add {bad[0]}    To run this once without asking: command {'sudo ' if argv[0] == 'sudo' else ''}{tool} ...{off}", file=sys.stderr)
+          f"{dim}To include it:  sudosoc-scope add {bad[0]}\nWithout asking, this once:  command {'sudo ' if argv[0] == 'sudo' else ''}{tool} ...{off}", file=sys.stderr)
     return 1
 
 

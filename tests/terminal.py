@@ -56,7 +56,7 @@ for k in [*config.own(), *config.skin.themes()]:
     if f"Name={name}\n" not in text or not (config.KONSOLE / (re.search(r"ColorScheme=(.+)", text)[1] + ".colorscheme")).exists():
         failed.append(f"{k}: its profile is not whole")
     config.tell_shells(t)
-    if len(re.findall(r"^\d+;\d+;\d+$", (config.RUN / "prompt").read_text(), re.M)) != 10:
+    if len(re.findall(r"^\d+;\d+;\d+$", (config.RUN / "prompt").read_text(), re.M)) != 11:
         failed.append(f"{k}: the prompt has not all its colours")
 if len(list(config.KONSOLE.glob("*.profile"))) > 13:
     failed.append("Old profiles are not cleared away")

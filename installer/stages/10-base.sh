@@ -26,7 +26,7 @@ step_base() {
     run sudo pacman -Syu --noconfirm
 
     log "Build tools and essentials..."
-    pac_install base-devel git curl wget rsync unzip 7zip \
+    pac_install base-devel git curl wget rsync unzip 7zip less \
                 python python-pip python-requests \
                 pipewire pipewire-pulse pipewire-alsa wireplumber \
                 networkmanager bluez bluez-utils \
