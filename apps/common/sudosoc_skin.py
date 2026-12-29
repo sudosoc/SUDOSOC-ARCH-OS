@@ -76,6 +76,32 @@ def dress(app):
     app.setFont(f)
 
 
+GLYPHS = {}
+
+
+def glyph(name, size=18, color=None, weight=1.7):
+    """One of the line glyphs of branding/shell/common/glyphs.js, as an icon."""
+    import re
+    from PyQt6.QtCore import QByteArray
+    from PyQt6.QtGui import QPixmap
+    from PyQt6.QtSvg import QSvgRenderer
+    if not GLYPHS:
+        f = next((p for p in (Path("/usr/share/sudosoc/shell/common/glyphs.js"), Path(__file__).resolve().parents[1].parent / "branding/shell/common/glyphs.js") if p.exists()), None)
+        GLYPHS.update(re.findall(r'"([\w-]+)": "([^"]+)"', f.read_text()) if f else {"": ""})
+    out = QIcon()
+    for mode, c in ((QIcon.Mode.Normal, color or PAL["text"]), (QIcon.Mode.Disabled, PAL["muted"])):
+        r = QSvgRenderer(QByteArray(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{GLYPHS.get(name, "")}" fill="none" stroke="{c}" stroke-width="{weight}" stroke-linecap="square" stroke-miterlimit="8"/></svg>'.encode()))
+        for k in (1, 2):
+            px = QPixmap(size * k, size * k)
+            px.fill(Qt.GlobalColor.transparent)
+            p = QPainter(px)
+            r.render(p)
+            p.end()
+            px.setDevicePixelRatio(k)
+            out.addPixmap(px, mode)
+    return out
+
+
 def plate_path(w, h, k, o=.5):
     return QPolygonF([QPointF(*p) for p in ((k, o), (w - o, o), (w - o, h - k), (w - k, h - o), (o, h - o), (o, k), (k, o))])
 

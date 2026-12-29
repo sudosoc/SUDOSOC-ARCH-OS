@@ -55,6 +55,9 @@ for (var s = 0; s < wanted; ++s) {
         dock.alignment = "center";
         dock.floating = true;
         dock.hiding = "dodgewindows";
+        var drawer = safeAdd(dock, "com.sudosoc.drawer");
+        drawer.currentConfigGroup = ["Shortcuts"];
+        drawer.writeConfig("global", "Meta+A");
         var tasks = safeAdd(dock, "org.kde.plasma.icontasks");
         tasks.currentConfigGroup = ["General"];
         tasks.writeConfig("launchers", side.launchers.join(","));

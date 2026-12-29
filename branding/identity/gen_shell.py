@@ -36,7 +36,7 @@ def lockup_h(c):
 
 def common(src, dest, c, images=("mark", "wordmark")):
     dest.mkdir(parents=True, exist_ok=True)
-    for f in (src / "common").glob("*.qml"):
+    for f in [*(src / "common").glob("*.qml"), *(src / "common").glob("*.js")]:
         shutil.copy(f, dest)
     write(dest / "skin.js", skin(c))
     if "mark" in images:
@@ -137,8 +137,8 @@ Theme=com.sudosoc.arch
                 "Description": "Linux, Windows and Android applications in one menu"},
         **{"X-Plasma-API-Minimum-Version": "6.0", "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]}))
     common(src, ap / "contents/ui", c, ())
-    shutil.copy(src / "launcher/main.qml", ap / "contents/ui")
-    shutil.copy(src / "launcher/settings.js", ap / "contents/ui")
+    for f in [*(src / "launcher").glob("*.qml"), *(src / "launcher").glob("*.js")]:
+        shutil.copy(f, ap / "contents/ui")
     (ap / "contents/config").mkdir(parents=True, exist_ok=True)
     shutil.copy(src / "launcher/config/main.xml", ap / "contents/config")
     write(ap / "contents/images/mark.svg", mark_svg(c, 512))
@@ -153,6 +153,18 @@ Theme=com.sudosoc.arch
     common(src, da / "contents/ui", c, ())
     for f in (src / "dockadd").glob("*.qml"):
         shutil.copy(f, da / "contents/ui")
+
+    # the drawer: every program, out of the dock
+    dr = root / "plasma/plasmoids/com.sudosoc.drawer"
+    write(dr / "metadata.json", meta(
+        "com.sudosoc.drawer", "Programs", "Plasma/Applet",
+        plugin={"Icon": "applications-all", "Category": "Application Launchers", "Description": "Stretches the dock into every program, in folders"},
+        **{"X-Plasma-API-Minimum-Version": "6.0"}))
+    common(src, dr / "contents/ui", c, ())
+    for f in [*(src / "drawer").glob("*.qml"), *(src / "drawer").glob("*.js")]:
+        shutil.copy(f, dr / "contents/ui")
+    (dr / "contents/config").mkdir(parents=True, exist_ok=True)
+    shutil.copy(src / "drawer/config/main.xml", dr / "contents/config")
 
     # the lamp on the bar
     la = root / "plasma/plasmoids/com.sudosoc.bar"

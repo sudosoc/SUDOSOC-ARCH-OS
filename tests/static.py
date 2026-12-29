@@ -40,7 +40,9 @@ shown = {k for _, ks in ast.literal_eval(listed[1]) for k in ks.split()}
 if shown != walls:
     wrong.append(f"Wallpapers page and folder differ: {sorted(shown ^ walls)}")
 
-# an icon asked for by name in our own code has to be one we draw
+# an icon asked for by name in our own code has to be one we draw: a line glyph
+# on a button or a page of the monitor, a picture of the theme anywhere else
+glyphs = set(re.findall(r'^    "([\w-]+)":', (ROOT / "branding/shell/common/glyphs.js").read_text(), re.M))
 ours = {n for tab in (art.APPS, art.PREFS, art.THINGS) for _, n in art.names(tab)} | set(gen_icons.NAMES) | {f"preferences-system-windows-effect-{e}" for e in art.EFFECTS.split()} | {"sudosoc-app", "sudosoc", "user-trash", "wine"}
 ours |= {n for tab in (gen_icons.FOLDERS, gen_icons.PLAIN) for ns in tab.values() for n in ns.split()}
 ours |= {n for *_, ns in gen_icons.FILES for n in ns.split()}
@@ -48,7 +50,7 @@ ASK = (r'(?:Tile|Status|picture|fromTheme)\(\s*"([a-z][\w.-]+)"', r'icon\s*[:=]\
 for p in [*(ROOT / "apps").rglob("*.py"), ROOT / "branding/shell/launcher/main.qml", *(ROOT / "installer").rglob("*.sh")]:
     for r in ASK:
         for n in re.findall(r, p.read_text(), re.M):
-            if n not in ours:
+            if n not in ours and not (n in glyphs and r.startswith("icon")):
                 wrong.append(f"{p.relative_to(ROOT)}: no icon called {n}")
 
 # right-click entries: every action listed is defined, and has an icon of ours
@@ -61,6 +63,20 @@ for p in (ROOT / "branding/menus").glob("*.desktop"):
 for p in (ROOT / "branding/menus/templates").glob("*.desktop"):
     if not (p.parent / "files" / Path(re.search(r"^URL=(.*)$", p.read_text(), re.M)[1]).name).exists():
         wrong.append(f"{p.name}: its file is missing")
+
+# the SUDOSOC tab: every tool named has its line, every picture is drawn
+box = json.loads((ROOT / "apps/common/toolbox.json").read_text())
+leaves = [s for t in box["tabs"] for s in t["tabs"]]
+wrong += [f"toolbox: {s['id']} names {n}, which has no line" for s in leaves for n in s["tools"] if n not in box["tools"]]
+wrong += [f"toolbox: no glyph called {x['icon']}" for x in box["tabs"] + leaves if x["icon"] not in glyphs]
+wrong += [f"toolbox: {g} goes to {to}, which is not a tab" for g, to in box["groups"].items() if to not in {s["id"] for s in leaves}]
+for p in [*(ROOT / "branding/shell").rglob("*.qml"), *(ROOT / "branding/shell").rglob("*.js"), *(ROOT / "apps").rglob("*.py")]:
+    t = p.read_text()
+    for n in re.findall(r'glyph: "([\w-]+)"', t) + re.findall(r'\bglyph\("([\w-]+)"', t) + (re.findall(r'button\([^\n]*?icon="([\w-]+)"', t) if "apps" in p.parts and "arsenal" not in p.parts else []):
+        if n not in glyphs:
+            wrong.append(f"{p.relative_to(ROOT)}: no glyph called {n}")
+    if re.search("[\U0001F300-\U0001FAFF\u2600-\u26FF\uFE0F]", t):
+        wrong.append(f"{p.relative_to(ROOT)}: an emoji")
 
 # every repository path the installer uses, and every link in the documents
 for p in [ROOT / "install.sh", *(ROOT / "installer").rglob("*.sh")]:

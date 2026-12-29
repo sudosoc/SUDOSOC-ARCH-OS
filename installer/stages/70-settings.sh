@@ -20,6 +20,7 @@ step_settings() {
     _settings_bridges
     _settings_panels
     _settings_terminal
+    _settings_monitor
     _settings_layers
     _settings_pictures
     _settings_extras
@@ -312,6 +313,61 @@ EOS
     fi
 }
 
+_settings_monitor() {
+    log "System monitor..."
+    pac_install python-psutil lsof strace smartmontools
+    run sudo install -d -m 755 /usr/lib/sudosoc/monitor
+    run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/apps/monitor/*.py /usr/lib/sudosoc/monitor/"
+    install_window_command monitor /usr/lib/sudosoc/monitor/monitor.py
+    write_root_file /usr/share/applications/sudosoc-monitor.desktop <<'EOS'
+[Desktop Entry]
+Type=Application
+Name=System Monitor
+Name[ar]=مراقب النظام
+Comment=Processor, memory, disks, network, processes, services, security and the journal
+Comment[ar]=المعالج والذاكرة والأقراص والشبكة والعمليات والخدمات والأمان والسجل
+Exec=sudosoc-monitor %u
+Icon=sudosoc-monitor
+StartupWMClass=sudosoc-monitor
+Terminal=false
+Categories=System;Monitor;
+Keywords=monitor;process;task;cpu;memory;ram;disk;network;services;journal;kill;performance;
+X-KDE-Shortcuts=Meta+Escape
+Actions=processes;network;security;
+
+[Desktop Action processes]
+Name=Processes
+Name[ar]=العمليات
+Exec=sudosoc-monitor procs
+Icon=sudosoc-monitor
+
+[Desktop Action network]
+Name=Network
+Name[ar]=الشبكة
+Exec=sudosoc-monitor net
+Icon=preferences-system-network
+
+[Desktop Action security]
+Name=Security
+Name[ar]=الأمان
+Exec=sudosoc-monitor guard
+Icon=preferences-security
+EOS
+    # One monitor, whatever name it is asked for by. The entry has no shortcut:
+    # Meta+Esc belongs to ours now.
+    write_root_file /usr/local/share/applications/org.kde.plasma-systemmonitor.desktop <<'EOS'
+[Desktop Entry]
+Type=Application
+Name=System Monitor
+Name[ar]=مراقب النظام
+Exec=sudosoc-monitor
+Icon=sudosoc-monitor
+StartupWMClass=sudosoc-monitor
+NoDisplay=true
+X-SUDOSOC-Hidden=true
+EOS
+}
+
 # The commands of the layers that are here. "sudosoc update" runs this stage and
 # not theirs, which would put packages on a machine that did without.
 _settings_layers() {
@@ -357,6 +413,7 @@ _settings_extras() {
     run sudo ln -sf /usr/lib/sudosoc/open_with.py /usr/local/bin/sudosoc-open
     run sudo ln -sf /usr/lib/sudosoc/dock.py /usr/local/bin/sudosoc-dock
     run sudo ln -sf /usr/lib/sudosoc/bar.py /usr/local/bin/sudosoc-bar
+    run sudo ln -sf /usr/lib/sudosoc/menu.py /usr/local/bin/sudosoc-menu
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-bar-state" /usr/local/bin/sudosoc-bar-state
     run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/inspect_file.py" /usr/local/bin/sudosoc-inspect
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-share" /usr/local/bin/sudosoc-share
@@ -451,6 +508,7 @@ _settings_apply() {
              Kvantum/SUDOSOC/SUDOSOC.svg icons/SUDOSOC/index.theme \
              plasma/shells/com.sudosoc.desktop/contents/layout.js \
              plasma/plasmoids/com.sudosoc.launcher/contents/ui/main.qml \
+             plasma/plasmoids/com.sudosoc.drawer/contents/ui/main.qml \
              plasma/plasmoids/com.sudosoc.bar/contents/ui/main.qml; do
         [[ -f "/usr/share/$p" ]] || missing+=("$p")
     done

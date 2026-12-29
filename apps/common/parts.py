@@ -1,10 +1,10 @@
 """The pieces the pages are built from."""
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPolygonF
-from PyQt6.QtWidgets import (QAbstractItemView, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QSlider,
                              QPushButton, QSizePolicy, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
-from sudosoc_skin import PAL, Card, head_font, muted, plate_path
+from sudosoc_skin import PAL, Card, glyph, head_font, muted, plate_path
 
 TONE = {"ok": "success", "warn": "warning", "bad": "error", "off": "muted", "": "text"}
 
@@ -20,8 +20,9 @@ def button(text, act, main=False, icon=None):
     b = QPushButton(text)
     b.setDefault(main)
     b.setAutoDefault(False)
-    if icon:
-        b.setIcon(QIcon.fromTheme(icon))
+    if icon:                            # one of our line glyphs
+        b.setIcon(glyph(icon, 18, "#FFFFFF" if main else None))
+        b.setIconSize(QSize(18, 18))
     b.clicked.connect(lambda: act())
     return b
 
@@ -303,3 +304,51 @@ class Tiles(QListWidget):
         s = self.art.sizeHint()
         cols = max(1, (self.viewport().width() - 1) // s.width())
         self.setFixedHeight(s.height() * -(-self.count() // cols) + 6)
+
+
+class Choices(QGridLayout):
+    """Names with a list each. rows: (key, name, ((value, words), ...)); told
+    is called with the key and the value that was chosen."""
+
+    def __init__(self, rows, told, cols=1):
+        super().__init__()
+        self.lists = {}
+        self.setHorizontalSpacing(14)
+        self.setVerticalSpacing(10)
+        for i, (k, name, items) in enumerate(rows):
+            b = QComboBox()
+            for _, t in items:
+                b.addItem(t)
+            b.activated.connect(lambda n, k=k, items=items: told(k, items[n][0]))
+            self.lists[k] = (b, [v for v, _ in items])
+            self.addWidget(QLabel(name), i // cols, i % cols * 3)
+            self.addWidget(b, i // cols, i % cols * 3 + 1)
+        for c in range(cols):
+            self.setColumnMinimumWidth(c * 3 + 2, 18)
+        self.setColumnStretch(cols * 3, 1)
+
+    def put(self, state):
+        for k, (b, vs) in self.lists.items():
+            if state.get(k) in vs:
+                b.setCurrentIndex(vs.index(state[k]))
+
+
+class Slide(QHBoxLayout):
+    """A name, a slider and its number; told(value) when it is let go."""
+
+    def __init__(self, name, least, most, told, unit=" px", step=1, wide=280):
+        super().__init__()
+        self.setSpacing(14)
+        self.bar, self.says = QSlider(Qt.Orientation.Horizontal), QLabel()
+        self.bar.setRange(least // step, most // step)
+        self.bar.setFixedWidth(wide)
+        self.bar.setAccessibleName(name)
+        self.step = step
+        self.bar.valueChanged.connect(lambda v: self.says.setText(f"{v * step}{unit}"))
+        self.bar.sliderReleased.connect(lambda: told(self.bar.value() * step))
+        for w in (QLabel(name), self.bar, self.says):
+            self.addWidget(w)
+        self.addStretch(1)
+
+    def put(self, v):
+        self.bar.setValue(int(v) // self.step)

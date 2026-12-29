@@ -176,6 +176,7 @@ def apply(t):
     # through Plasma's own tools because those also tell open windows.
     if not quiet("plasma-apply-colorscheme", "SUDOSOC-" + t["id"]):
         scheme_by_hand("SUDOSOC-" + t["id"])
+    quiet("sudosoc-dock", "restyle")        # its own shape, if it has one, in the new colours
     setting("plasmarc", "Theme", "name", "default")
     quiet("plasma-apply-desktoptheme", "sudosoc")
     setting("plasmarc", "Theme", "name", "sudosoc")
@@ -189,6 +190,8 @@ def apply(t):
     wallpaper(t.get("wallpaper", "blood-moon"), desktop=not same and "desktop" not in t, lock=True)
     if not same and "desktop" in t:
         wallpaper(t["desktop"])
+    elif same and lost():
+        wallpaper(t.get("desktop", t.get("wallpaper", "blood-moon")))
     for bus in ("qdbus6", "qdbus"):
         if shutil.which(bus):
             quiet(bus, "org.kde.KWin", "/KWin", "reconfigure")
@@ -205,6 +208,16 @@ def apply(t):
     quiet("sudosoc-terminal", "sync")       # its own colours, if it has any, stay
     if first:
         print("  Log out and back in once, so every program starts with the new look.")
+
+
+def lost():
+    """Whether the desktop shows a picture of ours that is no longer shipped."""
+    f = CONFIG / f"plasma-{SHELL}-appletsrc"
+    try:
+        used = set(re.findall(r"^Image=.*/usr/share/wallpapers/(SUDOSOC-[\w-]+)", f.read_text(), re.M))
+    except OSError:
+        return False
+    return any(not Path("/usr/share/wallpapers", x).is_dir() for x in used)
 
 
 def menus():

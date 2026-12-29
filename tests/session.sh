@@ -41,7 +41,16 @@ sudosoc-dock hide auto; say $? "It takes a new way of hiding"; sleep 5; shot 2-h
 /tmp/pointer 953 1040 953 700 953 400; sleep 5; shot 4-left; differs 3-called 4-left; say $? "It goes again when the pointer leaves"
 /tmp/pointer 200 1000 200 1052; sleep 1.5; shot 5-corner; ! differs 4-left 5-corner; say $? "The corner does not call it"
 sudosoc-dock hide behind; /tmp/pointer 953 400; sleep 1
-/tmp/pointer 28 16 click; sleep 4; shot 6-menu; /tmp/pointer 110 372 click; sleep 2; shot 7-menu-settings; /tmp/pointer 953 1000 click; sleep 1
+/tmp/pointer 28 16 click; sleep 4; shot 6-menu; /tmp/pointer 110 214 click; sleep 2; shot 7-menu-tools; /tmp/pointer 1700 700 click; sleep 1
+# The programs button: the first bright thing along the middle of the dock.
+sudosoc-dock hide always; sleep 2; shot 7a-dock
+at="$(python3 -c 'import sys; from PIL import Image; i = Image.open(sys.argv[1]).convert("L"); print(next(x for x in range(300, 1500) if i.getpixel((x, 1012)) > 170))' "$out/7a-dock.png")"
+/tmp/pointer "$((at + 14))" 1014 click; sleep 3; shot 7b-drawer; differs 7a-dock 7b-drawer; say $? "The dock stretches into the drawer"
+/tmp/pointer 60 500 click; sleep 1.5; shot 7c-shut; ! differs 7a-dock 7c-shut; say $? "It goes back when one clicks beside it"
+sudosoc-dock look shape=round tint=deep mark=block && sleep 4; shot 7d-round; differs 7a-dock 7d-round; say $? "The dock takes another look"
+sudosoc-dock reset && sudosoc-dock | grep -q "shape: plate"; say $? "And goes back to its own"; sleep 2
+sudosoc-menu set title=user effect=decode view=list && sudosoc-menu | grep -q "title *user"; say $? "The menu can be changed"; sudosoc-menu reset
+sudosoc-monitor; sleep 9; shot 7e-monitor; pkill -f "monitor/[m]onitor.py"; grep -A6 Traceback ~/.local/state/sudosoc/monitor.log && say 1 "The monitor reports no errors"
 sudosoc-settings "Window behaviour"; sleep 8; shot 8-settings; pkill -f sudosoc_settings.py
 sudosoc-arsenal wireshark; sleep 9; shot 9-arsenal; pkill -f arsenal.py
 sudosoc-terminal -w /usr/share; sleep 6; shot 10-terminal

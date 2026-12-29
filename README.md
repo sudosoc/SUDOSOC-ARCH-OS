@@ -36,6 +36,8 @@ sudosoc snapshot           a way back when an update breaks something
 sudosoc arsenal [words]    find programs and security tools, install, remove
 sudosoc dock               what is on the dock, and how it hides
 sudosoc bar                what the top bar shows, and where
+sudosoc menu               the menu, and the security tools in it
+sudosoc monitor            everything the machine is doing
 sudosoc theme set <id>     change everything on screen at once
 sudosoc mode lab|locked    open for testing, or closed for daily use
 sudosoc scope set <net>    the targets security tools may be aimed at

@@ -133,10 +133,15 @@ def terminal_own(k):
                     + k.r(22, 39.5, 11, 3.4, k.line))
 
 def arsenal(k):
-    """A shield under a sight: tools for looking at defences."""
-    s = "M32,4 L56,12 V31 Q56,49 32,60 Q8,49 8,31 V12 Z"
-    return (k.under(rx=16) + k.p(s, "M") + k.p("M32,8 L52.4,14.8 V31 Q52.4,46.4 32,56 Z", "R") + k.p("M32,8 L11.6,14.8 V31 Q11.6,46.4 32,56 Z", "K")
-            + k.o(32, 31, 11.5, "none", k.white, 2.6) + k.p("M32,14.5 V25 M32,37 V47.5 M15.5,31 H26 M38,31 H48.5", stroke=k.white, w=2.6) + k.o(32, 31, 2.4, k.white))
+    """The armoury: a blade and a wrench crossed, coming out of the case that
+    holds all the others. What attacks and what repairs, in one place."""
+    turn = lambda a, body: f'<g transform="rotate({a} 32 27)">{body}</g>'
+    blade = (k.p("M32,-6 L37,1 V33 H27 V1 Z", "M") + k.p("M32,-6 L37,1 V33 H32 Z", "#4E545E", o=.6) + k.p("M32,-1 V32", stroke="#FFFFFF", w=1, o=.55)
+             + k.p("M21.5,33 H42.5 L40,38 H24 Z", "R") + k.r(28.6, 38, 6.8, 15, "K", stroke="#FFFFFF44", w=.8))
+    wrench = (k.p("M27.6,14 H36.4 V54 H27.6 Z", "Y") + k.p("M32,14 H36.4 V54 H32 Z", "#6B4512", o=.45)
+              + k.p("M22,-3 L28,-5 V4.5 L32,7.4 L36,4.5 V-5 L42,-3 L44.4,5 L41,13 L35,17.6 H29 L23,13 L19.6,5 Z", "Y") + k.p("M36,4.5 V-5 L42,-3 L44.4,5 L41,13 L35,17.6 H32 V7.4 Z", "#6B4512", o=.4))
+    case = (k.p("M5,41 H59 V52 L52,60 H5 Z", "K", "M", 2.2) + k.p("M6.2,42 H57.8 V45.6 H6.2 Z", "R") + k.r(25.5, 48, 13, 7.4, "S", 2.4, stroke="M", w=1.7) + k.r(30.6, 50, 2.8, 3.4, k.line))
+    return k.under(rx=26) + turn(42, wrench) + turn(-42, blade) + case
 
 def settings_own(k):
     return k.under(rx=18) + k.gear(32, 32, 28.5, "R", 10, None, "#0A0B0D") + k.o(32, 32, 17, "S", "M", 2.4) + k.mini(20.5, 20, 23)
@@ -337,7 +342,11 @@ def printer(k):
     return k.under() + k.r(16, 5, 32, 20, "W") + k.lines(21, 10, (22, 15), 5) + k.r(5, 22, 54, 25, "K", 6, stroke="#FFFFFF55", w=1.1) + k.r(14, 38, 36, 20, "W") + k.r(14, 36, 36, 3, k.ink) + k.lines(19, 44, (26, 18), 5.4) + k.o(51, 29, 2.4, k.line) + k.o(44, 29, 2.4, "#6FC48A")
 
 def emoji(k):
-    return k.under(rx=16) + k.o(32, 31, 26, "Y") + k.o(23, 25, 3.6, k.ink) + k.o(41, 25, 3.6, k.ink) + k.p("M17,35 H47 Q45,50 32,50 Q19,50 17,35 Z", k.ink) + k.p("M22,44 Q32,39 42,44 Q38,50 32,50 Q26,50 22,44 Z", "R")
+    """The picker of small pictures: a sheet of them, not one of them."""
+    spots = ((9, 11, "R"), (33.5, 11, "K"), (9, 34, "K"), (33.5, 34, "B"))
+    return (k.under() + k.r(4, 6, 56, 52, "M", 9) + k.r(6.4, 8.4, 51.2, 47.2, "S", 7.8) + "".join(k.r(x, y, 21.5, 20, f, 4) for x, y, f in spots)
+            + k.p("M19.7,28 L13.4,21 V17.4 L16.4,15 L19.7,17.6 L23,15 L26,17.4 V21 Z", k.white) + k.p("M44.2,14.4 L46.4,19 L51.4,19.5 L47.6,22.8 L48.8,27.8 L44.2,25 L39.6,27.8 L40.8,22.8 L37,19.5 L42,19 Z", "Y")
+            + k.p("M17,49.5 V38.6 L24.6,37 V47.6", stroke=k.white, w=2) + k.r(13.4, 46.6, 4.4, 3.8, k.white) + k.r(21, 44.8, 4.4, 3.8, k.white) + k.p("M46,36.6 L39.4,45 H43.8 L42,51.6 L49.4,43 H44.8 Z", k.white))
 
 def character(k):
     return k.under() + k.r(5, 7, 54, 49, "K", 7, stroke="#FFFFFF44", w=1) + "".join(k.r(10 + i % 3 * 15.4, 12 + i // 3 * 20.5, 13, 18, "R" if i == 1 else "W", 2) for i in range(6)) + "".join(
@@ -359,9 +368,10 @@ def phone(k):
 def tiles(k):
     return "".join(k.r(6 + i % 3 * 18.4, 6 + i // 3 * 18.4, 15.4, 15.4, t, 4) for i, t in enumerate("RKBKMKBKR"))
 
-def rocket(k):
-    return (k.p("M18,40 Q8,42 5,59 Q22,56 24,46 Z", "Y") + k.p("M19,29 H8 L18,18 H28 Z", "R") + k.p("M35,45 V56 L46,46 V36 Z", "R")
-            + k.p("M59,5 Q61,30 36,47 L17,28 Q34,3 59,5 Z", "M") + k.o(41, 23, 6.6, "K") + k.o(41, 23, 4, "B") + k.p("M59,5 Q60,12 57,19 L45,7 Q52,4.6 59,5 Z", "R"))
+def action(k):
+    """A key that does something: the bolt on it is the doing."""
+    return (k.under(rx=22) + k.r(6, 8, 52, 48, "M", 9) + k.r(9, 11, 46, 42, "K", 7.5) + k.r(9, 47, 46, 6, "#000000", o=.28)
+            + k.p("M36,14 L20,34 H30.5 L27,50 L45,28 H33.5 Z", "R", "#FFFFFF66", .9))
 
 def help_(k):
     ring = k.o(32, 32, 20.5, "none", "W", 14)
@@ -585,8 +595,8 @@ def question(k):
 # for the same names and wants a single-colour glyph.
 APPS = {
     terminal_own: "sudosoc-terminal", terminal: "utilities-terminal org.kde.konsole konsole yakuake org.kde.yakuake xterm-color_48x48",
-    rewind: "sudosoc-snapshot timeshift com.linuxmint.timeshift", welcome: "sudosoc-welcome", arsenal: "sudosoc-arsenal sudosoc-inspect", settings_own: "sudosoc-settings", gears: "systemsettings preferences-system org.kde.systemsettings preferences-desktop preferences-other",
-    monitor_graph: "utilities-system-monitor org.kde.plasma-systemmonitor org.kde.ksysguard ksysguardd preferences-system-performance",
+    rewind: "sudosoc-snapshot timeshift com.linuxmint.timeshift", welcome: "sudosoc-welcome", arsenal: "sudosoc-arsenal", settings_own: "sudosoc-settings", gears: "systemsettings preferences-system org.kde.systemsettings preferences-desktop preferences-other",
+    monitor_graph: "sudosoc-monitor utilities-system-monitor org.kde.plasma-systemmonitor org.kde.ksysguard ksysguardd preferences-system-performance",
     board: "kinfocenter org.kde.kinfocenter hwinfo", bug: "org.kde.drkonqi drkonqi tools-report-bug applications-debugging", wallet: "kwalletmanager kwalletmanager2 org.kde.kwalletmanager5 wallet-open wallet-closed",
     key: "org.kde.kleopatra kleopatra kgpg preferences-desktop-cryptography preferences-desktop-user-password pinentry", firewall: "firewall-config preferences-security-firewall",
     folder_open: "system-file-manager org.kde.dolphin dolphin", notes: "accessories-text-editor kwrite org.kde.kwrite knotes", code: "kate org.kde.kate kdevelop org.kde.kdevelop",
@@ -597,12 +607,12 @@ APPS = {
     search: "kfind org.kde.kfind krunner preferences-desktop-search preferences-desktop-baloo plasma-search baloo", nodes: "network-manager nm-connection-editor preferences-system-network preferences-system-network-connection",
     download: "kget org.kde.kget ktorrent org.kde.ktorrent", usb: "usb-creator-kde", calendar: "office-calendar korganizer org.kde.korganizer view-calendar-holiday",
     contacts: "office-address-book kaddressbook", capture: "spectacle org.kde.spectacle accessories-screenshot-tool ksnapshot", help_: "help-browser system-help khelpcenter org.kde.khelpcenter",
-    rocket: "system-run preferences-desktop-launch-feedback", music: "elisa org.kde.elisa juk org.kde.juk", movie: "dragonplayer org.kde.dragonplayer haruna org.kde.haruna",
+    action: "system-run preferences-desktop-launch-feedback", music: "elisa org.kde.elisa juk org.kde.juk", movie: "dragonplayer org.kde.dragonplayer haruna org.kde.haruna",
     webcam: "kamoso org.kde.kamoso qv4l2 qvidcap", fonts: "kfontview preferences-desktop-font-installer org.kde.kfontview preferences-desktop-font", palette: "kvantum preferences-desktop-theme-applications",
     picker: "kcolorchooser org.kde.kcolorchooser", brush: "kolourpaint org.kde.kolourpaint", scanner: "skanlite org.kde.skanlite skanpage org.kde.skanpage", news: "akregator org.kde.akregator",
     chat: "konversation org.kde.konversation", emoji: "preferences-desktop-emoticons-app org.kde.plasma.emojier preferences-desktop-emoticons", log: "utilities-log-viewer ksystemlog org.kde.kjournaldbrowser preferences-log",
     book: "org.kde.arianna accessories-dictionary assistant", android: "waydroid", tiles: "sudosoc-open kmenuedit org.kde.kmenuedit preferences-desktop-menu-edit", wine: "wine winecfg winetricks", panes: "wine-windows-app",
-    clock: "kalarm org.kde.kalarm ktimer kronometer org.kde.kronometer clock-app preferences-system-time", zoom: "kmag", speaker: "multimedia-volume-control kmix preferences-desktop-sound", character: "accessories-character-map kcharselect",
+    clock: "kalarm org.kde.kalarm ktimer kronometer org.kde.kronometer clock-app preferences-system-time", zoom: "kmag sudosoc-inspect", speaker: "multimedia-volume-control kmix preferences-desktop-sound", character: "accessories-character-map kcharselect",
     database: "kexi org.kde.kexi",
     # small utilities that come with packages the desktop needs
     icons_: "designer", language: "linguist", cpu: "hwloc", router: "qdbusviewer", easel: "lighttable", activities: "klipper", tower: "xorg qemu",
@@ -628,7 +638,7 @@ THINGS = {
     bluetooth: "network-bluetooth", wifi: "network-wireless", router: "network-wireless-hotspot network-modem", ethernet: "network-wired network-card", server: "network-server", cpu: "cpu device-cpu", ram: "media-flash-memory-stick memory device-memory",
     clock: "clock", lockscreen: "system-lock-screen", users: "system-users", user: "user-identity user-info", startup: "system-shutdown", sleep: "system-suspend system-hibernate", update: "system-reboot",
     shield: "security-high", padlock: "object-locked dialog-password", firewall: "security-medium", warning: "dialog-warning security-low", error: "dialog-error", about: "dialog-information documentinfo help-about", question: "dialog-question",
-    package: "package-new", rocket: "media-playback-start-app",
+    package: "package-new", action: "media-playback-start-app",
     tiles: "applications-all applications-other", tools: "applications-utilities applications-accessories", code: "applications-development", browser: "applications-internet applications-network", easel: "applications-graphics",
     movie: "applications-multimedia", briefcase: "applications-office", gears: "applications-system", gamepad: "input-gaming input-gamepad applications-games", flask: "applications-science applications-education-science", cap: "applications-education",
     help_: "help-contents",

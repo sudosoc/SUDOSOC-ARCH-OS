@@ -8,6 +8,8 @@
 org.kde.kinfocenter
 # Settings > Look sets the style; this would undo the theme
 kvantummanager
+# the menu changes its own tabs and entries
+org.kde.kmenuedit
 # Kate opens the same files
 org.kde.kwrite
 # KSystemLog shows the same journal

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="folders" type="String"><label>What the user made of the folders: folders.js</label><default></default></entry>
+    <entry name="used" type="String"><label>How often each program was started from here</label><default></default></entry>
+    <entry name="hidden" type="StringList"><default></default></entry>
+    <entry name="open" type="String"><label>folders or all</label><default>folders</default></entry>
+    <entry name="motion" type="String"><label>stretch, rise or none</label><default>stretch</default></entry>
+    <entry name="icon" type="Int"><default>56</default><min>40</min><max>96</max></entry>
+    <entry name="wide" type="Int"><default>1120</default><min>640</min><max>2400</max></entry>
+    <entry name="tall" type="Int"><default>680</default><min>420</min><max>1500</max></entry>
+    <entry name="often" type="Bool"><default>true</default></entry>
+    <entry name="tools" type="Bool"><default>true</default></entry>
+  </group>
+</kcfg>

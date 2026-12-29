@@ -36,6 +36,22 @@ sudosoc bar set clock=right height=30 stay=auto
 sudosoc bar reset
 ```
 
+## The dock
+
+**Settings > Desktop > Dock** has all of it: what is on it, the name, picture and
+command of each, its shape, colour, place and size, how running programs are
+marked, and what stands beside them. The button with nine squares, or `Meta+A`,
+stretches the dock into every program, sorted into folders by what they are for.
+Drag one onto another to make a folder, or out of a folder to let it go;
+right-click for the rest.
+
+```
+sudosoc dock look shape=round tint=ink mark=block
+sudosoc dock drawer motion=rise icon=72
+sudosoc dock show trash
+sudosoc dock reset
+```
+
 ## Account pictures
 
 **Settings > Personal > Picture** has eleven packs, and places a photo of your
@@ -68,11 +84,11 @@ Programs with a logo of their own (Firefox, Wireshark, Krita...) keep it.
 |---|---|
 | With the mark | crest, reactor, smoke, silk, skyline, orbit, mesh, vault, cubes, hive, plates, spectrum, shell, stillness |
 | Landscapes | blood-moon, eclipse, deep-blue, red-line, still-water, ash |
-| Artwork | nexus, moonrise |
+| Cyber | threat-map, operator, hexdump, fingerprint, radar, bastion, circuit, rain, ghost, tunnel |
+| Neon and colour | neon-city, neon-grid, swarm, streams, girih, blueprint |
 
-The first two sets are drawn at 3840 x 2160 by the code in
-`branding/wallpapers/src`; `make-set.py` remakes the first. The two under Artwork are
-supplied pictures, cropped and enlarged to 2560 x 1440.
+All are drawn at 3840 x 2160 by the code in `branding/wallpapers/src`: `make-set.py`
+makes the first set, `cyber-set.py` the cyber and neon ones.
 
 ## Settings, and the right click menu
 

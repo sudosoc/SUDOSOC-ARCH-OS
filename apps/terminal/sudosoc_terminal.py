@@ -565,7 +565,7 @@ class Window(QWidget):
             QGuiApplication.clipboard().setText(self.app.facts["address"])
             self.say(f"{self.app.facts['address']} is copied.", "success")
         elif key == "load":
-            QProcess.startDetached("plasma-systemmonitor", [])
+            QProcess.startDetached("sudosoc-monitor", [])
         elif key in ("menu", "clock", "kernel"):
             self.customise(True)
 

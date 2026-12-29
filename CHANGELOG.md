@@ -1,5 +1,37 @@
 # Changes
 
+## 0.9.0 - 2026-12-29
+
+**Added**
+- A SUDOSOC tab in the menu: Offensive, Defensive, Digital Forensics and
+  Incident Response, with 35 tabs inside them down to the tools. What is not
+  installed is there too, one click from its page in Arsenal.
+- The menu is yours: tabs and tabs inside tabs, their names, pictures, order and
+  contents; a title that is the logo, your name or your words, with six motions;
+  cards or pictures, and any size. `sudosoc menu` and Settings > Desktop > Menu.
+- A button on the dock, and `Meta+A`, that stretch it into every program, in
+  folders. Drag one program onto another to make a folder.
+- The dock's shape, colour, place, spacing and marks can be changed, and so can
+  the name, picture and command of anything on it.
+- System Monitor: a dashboard, and pages for processes, processor, memory, disks,
+  network, services, security and the journal. It marks programs that run from a
+  temporary folder, from memory alone, or whose file is gone.
+- Sixteen wallpapers in two new sets, Cyber and Neon and colour.
+
+**Changed**
+- Arsenal has a new picture: a blade and a wrench out of the case that holds the
+  rest. Buttons and menus use line drawings of one family instead of small
+  pictures that looked like emoji.
+- System Monitor takes the place of Plasma's, `Meta+Esc` included, and the menu's
+  own editor that of the KDE Menu Editor.
+
+**Removed**
+- The nexus and moonrise wallpapers. A desktop that shows one of them gets the
+  theme's own.
+
+**Fixed**
+- "All settings" no longer lists itself among the settings in the menu.
+
 ## 0.8.0 - 2026-12-29
 
 **Added**

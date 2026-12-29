@@ -5,6 +5,7 @@ SUDOSOC Arsenal - the one place programs and tools come from.
   sudosoc-arsenal                  the window
   sudosoc-arsenal WORDS            search for them
   sudosoc-arsenal desktop:ID       the page of a program in the menu
+  sudosoc-arsenal pkg:NAME         the page of a package
   sudosoc-arsenal appstream://ID   what a link on a web page asks for
   sudosoc-arsenal FILE             a .flatpakref or a package file
 
@@ -733,6 +734,9 @@ class Arsenal(QWidget):
                 self.say(_("own_wine") if "wine" in i.lower() else _("own_android") if "waydroid" in i.lower() else _("own_none").format(i), "warning")
                 if "wine" in i.lower() and system.have("wine"):
                     QProcess.startDetached("wine", ["uninstaller"])
+        elif want.startswith("pkg:"):
+            it = self.store.package(want[4:]) if want[4:] in self.store.pkgs or want[4:] in self.store.by_pkg else None
+            self.look(it) if it else self.find_text(want[4:])
         elif want.startswith(("appstream:", "flatpak+https:")) or want.endswith(".flatpakref"):
             i = re.sub(r"^appstream:/*|\.desktop$|\.flatpakref$", "", want).split("/")[-1]
             it = self.store.by_flat.get(i) or next((x for x in self.store.items if x.key.lower() == "a:" + i.lower()), None)

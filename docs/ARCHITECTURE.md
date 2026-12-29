@@ -15,14 +15,16 @@ apps/
   settings/             Settings: pages/ is one file per page, panels.py and bridge/ bring Plasma's panels in
   terminal/             the terminal: engine.py and bridge/ are Konsole's part,
                         chrome.py the bars, panel.py what can be changed
+  monitor/              System Monitor: sample.py reads the machine, draw.py has the
+                        dials and graphs, monitor.py the pages
   welcome/              the first minutes
   common/               what our windows share: the skin; system.py, which asks
                         and tells the machine; parts.py, cards and rows; the
-                        password prompt, the dock, the bar, Open with, Inspect
+                        password prompt, the dock, the bar, the menu, toolbox.json, Open with, Inspect
 branding/
   identity/             core.py holds the colours, the corner and the mark;
                         art.py draws the icons; gen_*.py turn a palette into files
-  shell/                login, lock, power, startup, launcher, top bar, panel layout
+  shell/                login, lock, power, startup, launcher, drawer, top bar, panel layout
   avatars/              account pictures: packs.py draws them, gen.py makes the files
   menus/                right click entries and the Create New templates
   boot/ cursors/ fonts/ sounds/ terminal/ wallpapers/

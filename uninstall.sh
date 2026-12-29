@@ -62,6 +62,11 @@ FILES=(
     /usr/local/bin/sudosoc-dock
     /usr/local/bin/sudosoc-bar
     /usr/local/bin/sudosoc-bar-state
+    /usr/local/bin/sudosoc-menu
+    /usr/local/bin/sudosoc-monitor
+    /usr/share/applications/sudosoc-monitor.desktop
+    /usr/local/share/applications/org.kde.plasma-systemmonitor.desktop
+    /usr/share/plasma/plasmoids/com.sudosoc.drawer
     /usr/local/bin/konsole
     /usr/local/share/plasma/avatars
     /usr/local/bin/sudosoc-terminal

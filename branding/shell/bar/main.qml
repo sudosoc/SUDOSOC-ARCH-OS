@@ -231,7 +231,7 @@ PlasmoidItem {
                 Layout.topMargin: 2; spacing: -2
                 Repeater {
                     model: [["terminal", "Terminal", "sudosoc-terminal"], ["camera", "Take a screenshot", "spectacle -r"], ["restart", "Take a snapshot of the system", "sudosoc-settings Snapshots"],
-                            ["chip", "System monitor", "plasma-systemmonitor"], ["lock", "Lock the screen", "loginctl lock-session"], ["gear", "What the bar shows", "sudosoc-settings Bar"]]
+                            ["chip", "System monitor", "sudosoc-monitor"], ["lock", "Lock the screen", "loginctl lock-session"], ["gear", "What the bar shows", "sudosoc-settings Bar"]]
                     SlantButton {
                         required property var modelData
                         Layout.fillWidth: true; Layout.preferredWidth: 1; implicitHeight: 38

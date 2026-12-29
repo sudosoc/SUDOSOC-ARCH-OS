@@ -23,6 +23,8 @@ desktop-installed)
     t "Settings and the terminal are built" /usr/lib/sudosoc/build-bridges --check
     t "The update plan reads the news" bash -c 'o=$(sudosoc-update --plan); echo "$o"; ! grep -q "could not be read\|Could not get" <<<"$o"'
     t "The update looks whether the system is whole" bash -c 'o=$(sudosoc-update --check); echo "$o"; grep -q Packages <<<"$o"'
+    t "The menu knows the tools" bash -c 'has "$@"' _ "Digital Forensics / Memory" sudosoc-menu tools volatility
+    t "The monitor has taken the place of Plasma's" grep -q sudosoc-monitor /usr/local/share/applications/org.kde.plasma-systemmonitor.desktop
     t "Accounts have pictures" bash -c 'n=$(find /usr/local/share/plasma/avatars -name "*.png" | wc -l); echo "$n"; (( n > 100 )) && ! ls /usr/share/plasma/avatars/*Konqi.png'
     t "The name Konsole leads to our terminal" bash -c 'grep -q sudosoc-terminal "$(type -P konsole)" && grep -q sudosoc-terminal /usr/local/share/applications/org.kde.konsole.desktop'
     t "A browser is there" test -x /usr/bin/firefox

@@ -254,7 +254,7 @@ class Picture(Page):
         row = QHBoxLayout()
         row.setSpacing(10)
         self.go = button("Use this picture", self.take, True)
-        for b in (self.go, button("A photo of mine", self.photo, icon="folder-pictures")):
+        for b in (self.go, button("A photo of mine", self.photo, icon="image")):
             row.addWidget(b)
         row.addStretch(1)
         v.addSpacing(6)

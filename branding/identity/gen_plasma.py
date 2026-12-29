@@ -60,7 +60,7 @@ def shadow(s, n=18, a=.55):
     margins(s, "shadow-", n)
 
 
-def surface(c, op, cut=14, pad=8, m=16):
+def surface(c, op, cut=14, pad=8, m=16, more=None):
     """Popups, the dock, notifications: the plate itself."""
     s = Sheet()
     fill = mix(c["bg"], c["surface"], .45)
@@ -72,10 +72,55 @@ def surface(c, op, cut=14, pad=8, m=16):
     margins(s, "", pad)
     shadow(s)
     s.element("hint-tile-center", 6, 6, "")
+    if more:
+        more(s)
     return s.svg()
 
 
-def tasks(c):
+def dock(c, root, shape, tint, solid, mark):
+    """The dock in a user's own colours and shape: files that stand before the
+    theme's, under <root>/plasma/desktoptheme/sudosoc."""
+    d = Path(root) / "plasma/desktoptheme/sudosoc"
+    for folder, op in (("", .94), ("translucent/", .84), ("solid/", 1), ("opaque/", 1)):
+        write(d / f"{folder}widgets/panel-background.svg", surface(c, op, 12, 4, 13, lambda s: dock_panel(s, c, shape, tint, solid)))
+    write(d / "widgets/tasks.svg", tasks(c, mark))
+
+
+def dock_panel(s, c, shape="plate", tint="theme", solid=94):
+    """The dock's own background, added to a sheet: pieces for panels at the
+    bottom, beside the plain ones that every other panel uses.
+    shape is plate, round, flat, line or bare."""
+    m, op = 14, solid / 100
+    fill = {"theme": mix(c["bg"], c["surface"], .45), "ink": "#050608", "deep": mix(c["deep"], c["bg"], .35), "blood": mix(c["accent"], c["bg"], .55)}[tint]
+    edge = mix(c["border"], c["surface"], .15)
+    if shape in ("plate", "flat"):
+        s.box("south", m, fill, edge if shape == "plate" else None, 13 if shape == "plate" else 0, op=op, center="south-center", edge={"cut": (c["line"], 1)} if shape == "plate" else None)
+    else:
+        x0, y0, mid, k = 4, s.y, 24, shape == "round"
+        def piece(n, x, y, w, h, body):
+            s.items.append(f'<g id="south-{n}" transform="translate({x0+x} {y0+y})"><rect width="{w}" height="{h}" fill="#000" fill-opacity="0"/>{body}</g>')
+        f = f'fill="{fill}" fill-opacity="{op:g}"'
+        e = f'fill="none" stroke="{edge}"'
+        a, z = m + mid, m
+        for n, x, y, d, q in (("topleft", 0, 0, f"M0,{z} A{z},{z} 0 0 1 {z},0 V{z} Z", f"M.5,{z} A{z-.5},{z-.5} 0 0 1 {z},.5"), ("topright", a, 0, f"M0,0 A{z},{z} 0 0 1 {z},{z} H0 Z", f"M0,.5 A{z-.5},{z-.5} 0 0 1 {z-.5},{z}"),
+                              ("bottomleft", 0, a, f"M0,0 H{z} V{z} A{z},{z} 0 0 1 0,0 Z", f"M.5,0 A{z-.5},{z-.5} 0 0 0 {z},{z-.5}"), ("bottomright", a, a, f"M0,0 H{z} A{z},{z} 0 0 1 0,{z} Z", f"M{z-.5},0 A{z-.5},{z-.5} 0 0 1 0,{z-.5}")):
+            piece(n, x, y, z, z, f'<path d="{d}" {f}/><path d="{q}" {e}/>' if k else "")
+        r = lambda w, h, x=0, y=0, g=f: f'<rect x="{x}" y="{y}" width="{w}" height="{h}" {g}/>'
+        ink = f'fill="{edge}"'
+        piece("top", z, 0, mid, z, r(mid, z) + r(mid, 1, g=ink) if k else "")
+        piece("bottom", z, a, mid, z, r(mid, z) + r(mid, 1, 0, z - 1, ink) if k else r(mid, 2, 0, z - 2, f'fill="{c["line"]}"') if shape == "line" else "")
+        piece("left", 0, z, z, mid, r(z, mid) + r(1, mid, g=ink) if k else "")
+        piece("right", a, z, z, mid, r(z, mid) + r(1, mid, z - 1, 0, ink) if k else "")
+        piece("center", z, z, mid, mid, r(mid, mid) if k else "")
+        s.y += 2 * m + mid + 6
+    margins(s, "south-", 4)
+    # On X11 the panel is cut to what is drawn, and that would leave the line alone.
+    if shape == "line":
+        s.box("mask-south", m, "#000000", None, 0, center="mask-south-center")
+
+
+def tasks(c, dock="line"):
+    """dock: how a program on the dock shows that it runs - line frame block none."""
     s = Sheet()
     ln, dp, s2, tx = c["line"], c["deep"], c["surface2"], c["text"]
     side = {"south": "bottom", "north": "top", "west": "left", "east": "right"}
@@ -90,8 +135,12 @@ def tasks(c):
                 ("focus", mix(dp, s2, .25), .95, (ln, 3)),
                 ("attention", c["accent"], .85, (ln, 3)),
                 ("progress", dp, .95, None)):
-            n = f"{p}{st}"
-            s.box(n, 7, f, None, op=op, center=f"{n}-center", edge={e: bar} if bar else None, **kw)
+            n, rim = f"{p}{st}", None
+            if pre == "south" and dock != "line":
+                rim = {"normal": mix(c["muted"], s2, .35), "focus": ln, "attention": ln}.get(st) if dock == "frame" else None
+                op = {"block": {"normal": .8, "focus": 1}, "none": {"focus": 0}}.get(dock, {}).get(st, op)
+                f, bar = c["accent"] if dock == "block" and st == "focus" else f, None
+            s.box(n, 7, f, rim, op=op, center=f"{n}-center", edge={e: bar} if bar else None, **kw)
         margins(s, f"{p}normal-", 5)
     for g in ("north", "south", "east", "west"):
         s.element(f"group-expander-{'top' if g=='north' else 'bottom' if g=='south' else 'right' if g=='east' else 'left'}",

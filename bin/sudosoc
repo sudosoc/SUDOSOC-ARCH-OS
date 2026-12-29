@@ -11,6 +11,8 @@
 #   sudosoc android ...        start, stop, apps
 #   sudosoc dock ...           what is on the dock, and how it hides
 #   sudosoc bar ...            the bar along the top
+#   sudosoc menu ...           the menu, and the security tools in it
+#   sudosoc monitor [page]     everything the machine is doing
 #   sudosoc terminal ...       the terminal, and how it looks
 #   sudosoc scope ...          the targets security tools may be aimed at
 #   sudosoc splash [style]     the boot splash
@@ -84,6 +86,8 @@ case "$cmd" in
     android)           pass android sudosoc-android "$@" ;;
     dock)              pass settings sudosoc-dock "$@" ;;
     bar)               pass settings sudosoc-bar "$@" ;;
+    menu)              pass settings sudosoc-menu "$@" ;;
+    monitor)           pass settings sudosoc-monitor "$@" ;;
     terminal)          pass settings sudosoc-terminal "$@" ;;
     scope)             pass settings sudosoc-scope "$@" ;;
     splash)            pass settings build-splash "$@" ;;

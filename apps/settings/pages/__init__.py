@@ -17,6 +17,7 @@ from .dock import Dock
 from .health import Health
 from .layers import Android, Windows
 from .look import Themes, Wallpapers
+from .menu_page import Menu
 from .overview import Overview
 from .picture import Picture
 from .security import Security
@@ -35,7 +36,7 @@ SECTIONS = (
         Themes, Wallpapers, Terminal, K("kcm_icons", "Icons"), K("kcm_cursortheme", "Pointer", "cursor mouse"), K("kcm_fonts", "Fonts", "text size"),
         K("kcm_animations", "Motion", "animation speed"), K("kcm_kwin_effects", "Effects", "blur wobbly"))),
     Section("Desktop", "preferences-desktop-virtual", "Windows, screens and what may interrupt you", (
-        Bar, Dock, K("kcm_kwinoptions", "Window behaviour", "behaviour focus titlebar moving"), K("kcm_kwin_virtualdesktops", "Workspaces", "virtual desktops"), K("kcm_kwinscreenedges", "Screen edges", "hot corners"),
+        Menu, Bar, Dock, K("kcm_kwinoptions", "Window behaviour", "behaviour focus titlebar moving"), K("kcm_kwin_virtualdesktops", "Workspaces", "virtual desktops"), K("kcm_kwinscreenedges", "Screen edges", "hot corners"),
         K("kcm_kwintabbox", "Task switcher", "alt tab"), K("kcm_notifications", "Notifications", "do not disturb popups"), K("kcm_plasmasearch", "Search", "krunner"),
         K("kcm_workspace", "Clicks", "feedback single double click"), K("kcm_activities", "Activities"))),
     Section("Display and sound", "preferences-desktop-display", "What you see and what you hear", (

@@ -9,6 +9,6 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
-      - run: pacman -Syu --noconfirm --needed git shellcheck python-pyqt6 python-pillow python-cairocffi qt6-svg ttf-dejavu
+      - run: pacman -Syu --noconfirm --needed git shellcheck python-pyqt6 python-pillow python-cairocffi python-psutil qt6-svg ttf-dejavu
       - uses: actions/checkout@v4
       - run: tests/check.sh

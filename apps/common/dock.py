@@ -12,6 +12,16 @@ sudosoc-dock - what is on the dock, and how the dock behaves.
                                       out of sight until the pointer touches
                                       the bottom edge in the middle
   sudosoc-dock size N                 height in pixels, 40 to 120
+  sudosoc-dock look KEY=VALUE...      shape=plate|round|flat|line|bare
+                                      tint=theme|ink|deep|blood   solid=0..100
+                                      mark=line|frame|block|none  (what runs)
+                                      side=left|middle|right      float=yes|no
+                                      wide=yes|no                 gap=0..3
+  sudosoc-dock show|hide PIECE...     drawer plus trash windows desktops clock
+  sudosoc-dock drawer KEY=VALUE...    open=folders|all  motion=stretch|rise|none
+                                      icon=40..96  wide=640..2400  tall=420..1500
+                                      often=yes|no  tools=yes|no
+  sudosoc-dock edit THING             name, icon and command of one of them
   sudosoc-dock desktop ID             put a program on the desktop
   sudosoc-dock reset                  back to what it came with
   sudosoc-dock pick program|file|action
@@ -47,7 +57,7 @@ ACTIONS = [
     ("Change the theme", "preferences-desktop-theme", "sudosoc-settings Themes"),
     ("Wi-Fi and network", "preferences-system-network", "sudosoc-settings Connections"),
     ("Start Android", "waydroid", "sudosoc-android start"),
-    ("System monitor", "utilities-system-monitor", "plasma-systemmonitor"),
+    ("System monitor", "utilities-system-monitor", "sudosoc-monitor"),
 ]
 
 
@@ -85,6 +95,106 @@ def size(n):
     return shell(f'if(D){{D.height={max(40, min(120, int(n)))};print("ok")}}') == "ok"
 
 
+# ------------------------------------------------------------ how it looks
+
+STYLE = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "sudosoc/dock.json"
+PLAIN = {"shape": "plate", "tint": "theme", "solid": 94, "mark": "line"}
+STAND = {"side": "middle", "float": True, "wide": False, "gap": 1}
+CAN = {"shape": ("plate", "round", "flat", "line", "bare"), "tint": ("theme", "ink", "deep", "blood"), "mark": ("line", "frame", "block", "none"), "side": ("left", "middle", "right")}
+DRAWER = {"open": "folders", "motion": "stretch", "icon": 56, "wide": 1120, "tall": 680, "often": True, "tools": True}
+DRAWER_CAN = {"open": ("folders", "all"), "motion": ("stretch", "rise", "none"), "icon": range(40, 97), "wide": range(640, 2401), "tall": range(420, 1501)}
+
+
+def style():
+    try:
+        d = json.loads(STYLE.read_text())
+    except (OSError, ValueError):
+        d = {}
+    return {k: d.get(k, v) for k, v in PLAIN.items()}
+
+
+def restyle(tell=True, **new):
+    """Draw the dock. With nothing changed from the theme, our files go away."""
+    import shutil
+    s = {**style(), **new}
+    if new:
+        STYLE.parent.mkdir(parents=True, exist_ok=True)
+        STYLE.write_text(json.dumps(s, indent=1) + "\n")
+    mine = APPS.parent / "plasma/desktoptheme/sudosoc"
+    if s == PLAIN:
+        if mine.is_dir():
+            shutil.rmtree(mine)
+    else:
+        # Plasma takes a theme from one folder only, so ours has all of it: links
+        # to the theme's own files, and the few that differ in their place.
+        shutil.rmtree(mine, ignore_errors=True)
+        src = Path("/usr/share/plasma/desktoptheme/sudosoc")
+        for f in src.rglob("*"):
+            if f.is_file():
+                to = mine / f.relative_to(src)
+                to.parent.mkdir(parents=True, exist_ok=True)
+                if f.name not in ("panel-background.svg", "tasks.svg"):
+                    to.symlink_to(f)
+        import sudosoc_skin
+        import gen_plasma
+        gen_plasma.dock(sudosoc_skin.palette(), APPS.parent, s["shape"], s["tint"], int(s["solid"]), s["mark"])
+    if not tell:
+        return True
+    # Plasma keeps drawings it has made; it lets go of them when the theme changes.
+    for f in (Path.home() / ".cache").glob("plasma*svgelements*"):
+        f.unlink(missing_ok=True)
+    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "check": False}
+    for t in ("default", "sudosoc"):
+        subprocess.run(["plasma-apply-desktoptheme", t], **quiet)
+    return True
+
+
+def stand(**k):
+    """Where it stands and how wide it is; with nothing given, how it is now."""
+    if not k:
+        o = shell('if(D){print(JSON.stringify({a:D.alignment,f:D.floating,l:D.lengthMode,g:T.readConfig("iconSpacing",1)}))}')
+        try:
+            d = json.loads(o)
+        except (TypeError, ValueError):
+            return None
+        return {"side": {"center": "middle"}.get(d["a"], d["a"]), "float": bool(d["f"]), "wide": d["l"] == "fill", "gap": int(d["g"])}
+    s = ""
+    if "side" in k:
+        s += f'D.alignment={json.dumps({"middle": "center"}.get(k["side"], k["side"]))};'
+    if "float" in k:
+        s += f'D.floating={json.dumps(bool(k["float"]))};'
+    if "wide" in k:
+        s += f'D.lengthMode="{"fill" if k["wide"] else "fit"}";T.writeConfig("fill",{json.dumps(bool(k["wide"]))});T.reloadConfig();'
+    if "gap" in k:
+        s += f'T.writeConfig("iconSpacing",{max(0, min(3, int(k["gap"])))});T.reloadConfig();'
+    return shell(f'if(D){{{s}print("ok")}}') == "ok"
+
+
+def drawer(**k):
+    """The drawer's own settings, or a change to them."""
+    pre = 'var w=D?D.widgets("com.sudosoc.drawer"):[];if(w.length){w=w[0];w.currentConfigGroup=["General"];'
+    if k:
+        return shell(pre + "".join(f'w.writeConfig("{x}",{json.dumps(v)});' for x, v in k.items()) + 'w.reloadConfig();print("ok")}') == "ok"
+    o = shell(pre + "var r={};" + "".join(f'r.{x}=String(w.readConfig("{x}",{json.dumps(v)}));' for x, v in DRAWER.items()) + "print(JSON.stringify(r))}")
+    try:
+        d = json.loads(o)
+    except (TypeError, ValueError):
+        return None
+    return {x: d[x] == "true" if isinstance(v, bool) else int(float(d[x])) if isinstance(v, int) else d[x] for x, v in DRAWER.items()}
+
+
+def worth(k, v, first, can):
+    """A word from the command line as the value it stands for, or None."""
+    if k not in first:
+        return None
+    if isinstance(first[k], bool):
+        return {"yes": True, "no": False}.get(v)
+    if isinstance(first[k], int):
+        n = int(v) if v.isdigit() else -1
+        return n if n in can.get(k, range(101)) else None
+    return v if v in can[k] else None
+
+
 def clock(hours=None, seconds=None):
     """The clock on the bar: (0 for 12 hours, 1 as the region, 2 for 24; seconds)."""
     if hours is None:
@@ -115,7 +225,52 @@ for(var k=0;k<l.length;++k){var x=String(l[k]);if(x.indexOf("org.kde.konsole.des
 if(hit){m[j].writeConfig("pinned",n);m[j].reloadConfig()}}}""")
     import bar
     bar.upgrade()
-    return shell('if(D&&D.location=="bottom"&&!D.widgets("com.sudosoc.dockadd").length)D.addWidget("com.sudosoc.dockadd");print("ok")') == "ok"
+    shell('if(D&&D.location=="bottom"&&!D.widgets("com.sudosoc.dockadd").length)D.addWidget("com.sudosoc.dockadd")')
+    # Once: whoever takes the drawer off afterwards has decided.
+    flag = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "sudosoc/drawer"
+    if not flag.exists() and piece("drawer", True):
+        flag.parent.mkdir(parents=True, exist_ok=True)
+        flag.write_text("1\n")
+    return True
+
+
+# Widgets that can stand on the dock beside the programs, and at which end.
+PIECES = {"drawer": ("com.sudosoc.drawer", "first"), "plus": ("com.sudosoc.dockadd", "last"), "trash": ("org.kde.plasma.trash", "last"),
+          "windows": ("org.kde.plasma.windowlist", "last"), "clock": ("org.kde.plasma.digitalclock", "last"), "desktops": ("org.kde.plasma.pager", "last")}
+
+
+def pieces():
+    """{piece: where it stands (0 is the left end), or None}"""
+    o = shell("if(D){var r={};" + "".join(f'var w=D.widgets("{i}");r.{k}=w.length?w[0].index:null;' for k, (i, _) in PIECES.items()) + "print(JSON.stringify(r))}")
+    try:
+        return json.loads(o)
+    except (TypeError, ValueError):
+        return None
+
+
+def piece(name, on):
+    i, end = PIECES[name]
+    if not on:
+        return shell(f'if(D){{var w=D.widgets("{i}");for(var i=0;i<w.length;++i)w[i].remove();print("ok")}}') == "ok"
+    keys = 'n.currentConfigGroup=["Shortcuts"];n.writeConfig("global","Meta+A");' if name == "drawer" else ""
+    if shell(f'if(D){{if(!D.widgets("{i}").length){{var n=D.addWidget("{i}");{keys}}}print("ok")}}') != "ok":
+        return False
+    return place(name, end)
+
+
+def place(name, end):
+    """At the first or the last place. In a call of its own: a widget has no
+    place until the call that made it ends."""
+    i = PIECES[name][0]
+    return shell(f'if(D){{var w=D.widgets("{i}")[0],a=D.widgets(),n={"0" if end == "first" else "a.length-1"};if(w&&w.index!=n)w.index=n;print("ok")}}') == "ok"
+
+
+def as_it_came():
+    """Everything as it came: what is on it, its look, its pieces, the drawer."""
+    ok = put(FIRST) and hide("behind") and size(62) and stand(**STAND) and restyle(**PLAIN)
+    for k in PIECES:
+        piece(k, k in ("drawer", "plus"))
+    return ok and drawer(**DRAWER)
 
 
 def desktop(i):
@@ -318,6 +473,8 @@ def main(a):
         for i in s["items"]:
             print(f"  {label(i)[0]:24} {i.removeprefix('applications:')}")
         print(f"\n  hide: {s['hide']}   size: {s['size']}")
+        print("  " + "   ".join(f"{k}: {v if not isinstance(v, bool) else 'yes' if v else 'no'}" for k, v in {**style(), **(stand() or {})}.items()))
+        print("  pieces: " + " ".join(k for k, v in (pieces() or {}).items() if v is not None))
         return 0
     if cmd == "add" and rest:
         ok = add(rest)
@@ -325,6 +482,21 @@ def main(a):
         ok = remove(rest)
     elif cmd == "order" and rest:
         ok = put([entry(x) for x in rest])
+    elif cmd in ("show", "hide") and rest and all(x in PIECES for x in rest):
+        ok = all([piece(x, cmd == "show") for x in rest])
+    elif cmd == "restyle":                      # for sudosoc-theme, before it tells the desktop
+        ok = restyle(False)
+    elif cmd in ("look", "drawer") and rest:
+        first, can = ({**PLAIN, **STAND}, {**CAN, "gap": range(4)}) if cmd == "look" else (DRAWER, DRAWER_CAN)
+        new = {k: worth(k, v, first, can) for k, _, v in (x.partition("=") for x in rest)}
+        if None in new.values():
+            print("Not known: " + ", ".join(k for k, v in new.items() if v is None), file=sys.stderr)
+            return 2
+        a, b = ({k: v for k, v in new.items() if k in p} for p in (PLAIN, STAND))
+        ok = drawer(**new) if cmd == "drawer" else (not a or restyle(**a)) and (not b or stand(**b))
+    elif cmd == "edit" and rest:
+        import entry_editor
+        return entry_editor.main([entry(rest[0]).removeprefix("applications:")])
     elif cmd == "hide" and rest and rest[0] in HIDE:
         ok = hide(rest[0])
     elif cmd == "size" and rest and rest[0].isdigit():
@@ -334,7 +506,7 @@ def main(a):
     elif cmd == "upgrade":
         ok = upgrade()
     elif cmd == "reset":
-        ok = put(FIRST) and hide("behind") and size(62)
+        ok = as_it_came()
     elif cmd == "action" and len(rest) >= 2:
         icon = rest[rest.index("--icon") + 1] if "--icon" in rest else "system-run"
         ok = action(rest[0], rest[1], icon, "--terminal" in rest)

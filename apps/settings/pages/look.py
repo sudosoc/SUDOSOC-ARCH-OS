@@ -64,7 +64,8 @@ class Wallpapers(Page):
     title, icon, about = "Wallpapers", "preferences-desktop-wallpaper", "Click a picture to use it"
     words = "wallpaper background picture desktop image"
     SETS = (("With the mark", "crest reactor smoke silk skyline orbit mesh vault cubes hive plates spectrum shell stillness"),
-            ("Landscapes", "blood-moon eclipse deep-blue red-line still-water ash"), ("Artwork", "nexus moonrise"))
+            ("Cyber", "threat-map operator hexdump fingerprint radar bastion circuit rain ghost tunnel"),
+            ("Neon and colour", "neon-city neon-grid swarm streams girih blueprint"), ("Landscapes", "blood-moon eclipse deep-blue red-line still-water ash"))
 
     def build(self):
         self.thumbs, self.lists = {}, []

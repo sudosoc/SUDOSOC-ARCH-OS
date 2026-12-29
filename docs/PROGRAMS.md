@@ -34,17 +34,44 @@ notice says if anything is waiting. To stop it:
 
 ## The menu
 
-Meta, or the mark at the top left. *Pinned*, *Everything*, one entry for each
-of Linux, Windows and Android, and *Settings*, which opens straight at a page.
+Meta, or the mark at the top left. Tabs down the left: *Pinned*, *Everything*,
+**SUDOSOC**, one for each of Linux, Windows and Android, and *Settings*.
 
-Right-click a program to pin it, put it on the dock or the desktop, hide it,
-rename it, or see its details and remove it. **Change this menu**, at the bottom
-left, shows what is hidden, switches entries of the left column off, and sets
-the size of the icons and what the menu opens on.
+SUDOSOC opens into four, and each of those into its own:
+
+| Tab | Inside |
+|---|---|
+| Offensive | Reconnaissance, OSINT, Web applications, Exploitation, Passwords, Wireless, Internal networks, Social engineering, Reverse engineering, Hardware and radio |
+| Defensive | Detection and monitoring, Hardening and audit, Vulnerability scanning, Malware and rootkits, Traffic analysis, Firewall and segmentation, Honeypots, Secrets and encryption |
+| Digital Forensics | Memory, Mobile devices, Network, Disk and imaging, Files and recovery, Windows artefacts, Browsers and accounts, Malware analysis, Hidden data |
+| Incident Response | Triage and collection, Live response, Log analysis, Timelines, Threat hunting, Threat intelligence, Containment and recovery, Evidence and reporting |
+
+A tool that is installed opens: its window, or a terminal with its short help. One
+that is not has an arrow, and leads to its page in Arsenal. *Installed only* leaves
+those out. A BlackArch tool we do not list joins the tab its group belongs to.
+The list is `apps/common/toolbox.json`; `sudosoc menu tools memory` prints it.
+
+**Change this menu**, at the bottom, makes it yours. *New tab* makes one, *New tab
+inside* puts one in another, *Put programs in it* fills it, with programs and
+security tools alike. Any tab of ours can be renamed, moved or hidden. *Title* sets
+what stands at the top, and how it moves; *Layout* the size and the look. *Start
+over* undoes all of it.
+
+Right-click a program to pin it, add it to a tab, put it on the dock or the desktop,
+hide it, change its name, icon and command, or open its page in Arsenal.
 
 Some entries that did the same job as another are left out of the menu; the
 list, and why, is in `branding/menus/hidden.txt`. To bring one back, delete its
 file from `/usr/local/share/applications`.
+
+## The monitor
+
+`Meta+Esc`, or `sudosoc monitor`. *Needs a look* on the dashboard lists what is
+wrong now, and each line leads to its page. Under *Processes*, amber marks a
+program that runs from a temporary folder, from memory alone, whose file was
+deleted, or that calls itself part of the kernel and is not; point at it for the
+reason. Who owns the connections of other users is only known to root: *Name them
+all* asks once.
 
 ## The dock
 

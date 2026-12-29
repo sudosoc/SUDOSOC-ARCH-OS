@@ -2,10 +2,10 @@
 // What the Settings entry of the menu shows. "go" is a tab or a section of
 // Settings; tests/settings.py checks that each one exists.
 var LIST = [
-    { name: "All settings", icon: "sudosoc-settings", go: "Overview" },
     { name: "Themes", icon: "preferences-desktop-theme", go: "Themes" },
     { name: "Wallpapers", icon: "preferences-desktop-wallpaper", go: "Wallpapers" },
     { name: "Terminal", icon: "sudosoc-terminal", go: "Terminal" },
+    { name: "This menu", icon: "sudosoc-app", go: "Menu" },
     { name: "Bar", icon: "preferences-desktop-taskbar", go: "Bar" },
     { name: "Dock", icon: "preferences-desktop-taskbar", go: "Dock" },
     { name: "Display", icon: "preferences-desktop-display", go: "Display" },

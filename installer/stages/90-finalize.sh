@@ -126,6 +126,7 @@ tools         core set + Arsenal
   ${C_OFFWHITE}New commands:${C_RESET}
 ${C_LIGHTGRAY}sudosoc${C_RESET}                how things stand, and every command below
 ${C_LIGHTGRAY}sudosoc settings${C_RESET}       look, protection, updates, system health
+${C_LIGHTGRAY}sudosoc monitor${C_RESET}        everything the machine is doing
 ${C_LIGHTGRAY}sudosoc arsenal${C_RESET}        security tool manager
 ${C_LIGHTGRAY}sudosoc mode${C_RESET}           switch between lab and locked
 ${C_LIGHTGRAY}sudosoc theme${C_RESET}          change the look from a terminal

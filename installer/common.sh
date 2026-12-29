@@ -357,6 +357,7 @@ _cmdline_sdboot_add() {
 install_common_code() {
     run sudo install -d -m 755 /usr/lib/sudosoc
     run_sh "sudo install -m 755 '$SUDOSOC_ROOT'/apps/common/*.py /usr/lib/sudosoc/"
+    run sudo install -m 644 "$SUDOSOC_ROOT/apps/common/toolbox.json" /usr/lib/sudosoc/toolbox.json
     run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/askpass.py" /usr/lib/sudosoc/sudosoc-askpass
 }
 

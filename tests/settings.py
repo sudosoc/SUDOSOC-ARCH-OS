@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT, out = Path(__file__).resolve().parent.parent, Path(sys.argv[1])
 os.environ["XDG_STATE_HOME"] = str(out)
 sys.argv = ["test"]
-sys.path[:0] = [str(ROOT / d) for d in ("apps/settings", "apps/common", "apps/welcome", "apps/arsenal")]
+sys.path[:0] = [str(ROOT / d) for d in ("apps/settings", "apps/common", "apps/welcome", "apps/arsenal", "apps/monitor")]
 import sudosoc_settings as app  # noqa: E402
 
 failed = []
@@ -48,6 +48,19 @@ for text, first in (("wallp", "Wallpapers"), ("undo", "Snapshots"), ("exe", "Win
     if first not in [w.nav.item(i).text() for i in range(w.nav.count())]:
         failed.append(f"Searching {text} does not find {first}")
 w.find.clear()
+# every page of the monitor, with a second or two of this machine on it
+import monitor  # noqa: E402
+import time  # noqa: E402
+mo = monitor.Monitor()
+mo.show()
+for key in mo.pages:
+    mo.go(key)
+    end = time.time() + 1.3
+    while time.time() < end:
+        settle(1)
+if len(mo.pages["procs"].m.rows) < 2 or not mo.last["cores"]:
+    failed.append("The monitor sees nothing")
+mo.close()
 # the other windows
 import welcome  # noqa: E402
 v = welcome.Welcome()
