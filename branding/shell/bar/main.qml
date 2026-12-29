@@ -116,7 +116,7 @@ PlasmoidItem {
             Row {
                 visible: root.cfg.updates && (root.s.updates > 0 || root.s.release !== ""); spacing: 4; height: parent.height
                 Glyph { name: "download"; width: 14; height: 14; color: root.s.release ? Skin.line : Skin.muted; anchors.verticalCenter: parent.verticalCenter }
-                Words { height: parent.height; text: root.s.updates || ""; font.pixelSize: 12; color: Skin.muted }
+                Words { height: parent.height; text: root.s.updates > 0 ? root.s.updates : ""; font.pixelSize: 12; color: Skin.muted }
             }
         }
     }
@@ -217,7 +217,7 @@ PlasmoidItem {
             RowLayout {
                 spacing: 8
                 Glyph { name: "download"; width: 18; height: 18; color: root.s.release ? Skin.line : Skin.muted }
-                Words { text: root.s.release ? "SUDOSOC " + root.s.release + (root.s.updates > 1 ? "  and " + (root.s.updates - 1) + " more" : "") : root.s.updates > 0 ? root.s.updates + (root.s.updates === 1 ? " update" : " updates") : "Up to date"; Layout.fillWidth: true }
+                Words { text: root.s.release ? "SUDOSOC " + root.s.release + (root.s.updates > 1 ? "  and " + (root.s.updates - 1) + " more" : "") : root.s.updates > 0 ? root.s.updates + (root.s.updates === 1 ? " update" : " updates") : root.s.updates < 0 ? "Not looked yet" : "Up to date"; Layout.fillWidth: true }
                 Chip { text: "Update"; strong: root.s.updates > 0; onClicked: sh.open("sudosoc-terminal --hold -e sudosoc update") }
             }
             Rule {}

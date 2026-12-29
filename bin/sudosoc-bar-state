@@ -27,4 +27,4 @@ read -r disk free < <(df -P / 2>/dev/null | { read -r _; read -r _ _ _ av pc _; 
 
 printf '{"mode":"%s","until":%s,"scope":"%s","journal":%s,"address":"%s","via":"%s","vpn":%s,"total":%s,"idle":%s,"memory":%s,"used":%s,"disk":%s,"free":%s,"updates":%s,"release":"%s"}\n' \
     "$mode" "$(num "$(one /var/lib/sudosoc/mode-until)")" "$(clean "$scope" 200)" "$([[ -e "$S/journal" ]] && echo true || echo false)" "$addr" "$(clean "$via")" "$vpn" \
-    "$total" "$rest" "$((mt / 1024))" "$(((mt - ma) / 1024))" "$(num "$disk")" "$(num "$free")" "$(num "$(one "$S/updates-waiting")")" "$(clean "$(one "$S/sudosoc-waiting")")"
+    "$total" "$rest" "$((mt / 1024))" "$(((mt - ma) / 1024))" "$(num "$disk")" "$(num "$free")" "$([[ -s $S/updates-waiting ]] && num "$(one "$S/updates-waiting")" || echo -1)" "$(clean "$(one "$S/sudosoc-waiting")")"
