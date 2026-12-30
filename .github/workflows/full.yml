@@ -42,12 +42,14 @@ jobs:
   # On a machine that really starts: boot menu, hibernating, memory running out.
   boot:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
-          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86
+          # The package mirror stands still now and then.
+          get() { sudo timeout 200 sh -c 'apt-get update -qq && apt-get install -y -qq qemu-system-x86'; }
+          get || get || get
           ls -l /dev/kvm
       - run: sudo tests/boot.sh
       - if: always()
