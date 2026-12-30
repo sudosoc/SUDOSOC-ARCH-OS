@@ -7,6 +7,10 @@
   hardware, changes and the licence, made from this repository (`site/build.py`).
 - How to put the system on an external disk, in docs/INSTALL.md.
 
+**Fixed**
+- On a fresh Arch the download mirrors were not ranked by speed: the program that
+  does it could not be installed right after multilib was turned on.
+
 ## 0.10.0 - 2026-12-30
 
 **Added**

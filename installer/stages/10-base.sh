@@ -48,7 +48,12 @@ step_base() {
 _base_mirrors() {
     log "Ranking download mirrors..."
 
-    pkg_installed reflector || pac_install reflector
+    # multilib may have been turned on a moment ago, and pacman installs nothing
+    # while the list of a repository is missing. The full update comes right after.
+    if ! pkg_installed reflector; then
+        run sudo pacman -Sy
+        pac_install reflector
+    fi
     have_cmd reflector || { warn "reflector is unavailable - mirrors left alone."; return 0; }
 
     run sudo cp -n /etc/pacman.d/mirrorlist /etc/pacman.d/mirrorlist.sudosoc-backup \
