@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # One step for every start of the machine tests/boot.sh makes.
 set -uo pipefail
-exec 2>&1
+# Line by line: a login prompt on the same line would cut an open one off.
+exec > >(while IFS= read -r l; do printf "%s\n" "$l" >/dev/ttyS0; done) 2>&1
 mark=/var/lib/boot-step; step="$(cat $mark 2>/dev/null || echo 1)"
 t() { local n="$1" o; shift; if o="$("$@" 2>&1)"; then echo "[ok] $n"; else echo "[x]  $n"; echo "$o" | tail -15; fi; }
-st() { sudosoc-hibernate status | grep -qx "$1" || { sudosoc-hibernate status; return 1; }; }
+st() { local s; s="$(sudosoc-hibernate status)"; grep -qx "$1" <<<"$s" || { echo "$s"; return 1; }; }
 next() { echo "$1" >$mark; sync; }
 for _ in $(seq 60); do systemctl is-system-running 2>/dev/null | grep -q 'running\|degraded' && break; sleep 1; done
 echo; echo ":: step $step, kernel $(uname -r)"
@@ -21,8 +22,9 @@ case "$step" in
 b = []
 while True:
     b.append(bytearray(os.urandom(1 << 20)) * 8); time.sleep(.004)'
-    for _ in $(seq 90); do sleep 1; journalctl -u systemd-oomd --no-pager -o cat | grep -q "Killed.*Hungry" && break; done
-    t "The hungry program is closed" bash -c 'journalctl -u systemd-oomd --no-pager -o cat | tee /dev/stderr | grep "Killed.*Hungry"'
+    for _ in $(seq 90); do sleep 1; journalctl -u systemd-oomd --no-pager -o cat | grep -qE "(Killed|Marked).*Hungry" && break; done; sleep 5
+    t "The hungry program is closed" bash -c 'journalctl -u systemd-oomd --no-pager -o cat | tee /dev/stderr | grep -E "(Killed|Marked).*Hungry"'
+    t "It is really gone" bash -c '! pgrep -f "bytearray[(]os.urandom"'
     t "The other one is not" u systemctl --user is-active app-org.good.Quiet-1.service
     t "Hibernating is off at first" st on=no
     t "It is turned on" sudosoc-hibernate on

@@ -122,6 +122,8 @@ w = load("sudosoc-memory-watch")
 base = "/user.slice/user-1000.slice/user@1000.service/app.slice/"
 for unit, want in ((r"app-firefox@3f2a.service", "Firefox"), (r"app-org.kde.kate-4123.scope", "Kate"), (r"app-sudosoc\x2dterminal@ab.service", "Sudosoc terminal")):
     is_("The name of a closed program", w.name(base + unit), want)
+line = "Marked /user.slice/user-1000.slice/user@1000.service/app.slice/app-org.bad.Hungry-2.service for killing due to memory used (2053132288) / total (2053132288) and swap used (973303808)"
+is_("The words of systemd-oomd", [w.name(w.KILLED.search(x)[1]) for x in (line, "Killed /a/app.slice/app-firefox@1.service due to memory pressure for /a being 80%")], ["Hungry", "Firefox"])
 s = load("sudosoc-startup")
 is_("Times are understood", (s.seconds("1min 2.500s"), s.seconds("820ms")), (62.5, .82))
 is_("The network wait is known", s.about("NetworkManager-wait-online.service")[2], True)
