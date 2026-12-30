@@ -5,6 +5,8 @@
 - Arch Linux, already installed and booting
 - A normal user account with `sudo`
 - ~25 GB free on `/`
+- KDE Plasma is the desktop and the installer brings it. GNOME, Hyprland and
+  others are not supported; one that is already there is left alone.
 - x86_64 (ARM works for Linux and Android; Wine on ARM is a different story)
 - A kernel with binder. The stock `linux` and `linux-zen` kernels ship
   `rust_binder`; anything else gets `binder_linux-dkms` installed automatically.
@@ -47,14 +49,14 @@ See every command without changing anything:
 Non-interactive:
 
 ```bash
-./install.sh --desktop=kde --android=gapps --yes
+./install.sh --android=gapps --yes
 ```
 
 ### Options
 
 | Option | Values |
 |---|---|
-| `--desktop=` | `kde` (default) · `gnome` · `hyprland` · `none` |
+| `--desktop=` | `kde` (default) · `none` for a machine without a desktop |
 | `--android=` | `gapps` · `vanilla` · `none` |
 | `--browser=` | `firefox` (default) · `chromium` · `none` |
 | `--skip=` | comma list of `base,desktop,windows,android,security,hardening,branding,settings,cursors,recovery` |

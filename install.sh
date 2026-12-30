@@ -40,7 +40,7 @@ SUDOSOC ARCH OS installer v$SUDOSOC_VERSION
   ./install.sh [options]
 
 Options:
-  --desktop=kde|gnome|hyprland|none   pick the desktop without being asked
+  --desktop=kde|none                  KDE Plasma (default), or no desktop
   --android=gapps|vanilla|none        pick the Android image without being asked
   --browser=firefox|chromium|none     pick the browser without being asked
   --skip=a,b,c                        skip stages: base desktop windows
@@ -55,7 +55,7 @@ Options:
   --help                              show this
 
 Examples:
-  ./install.sh --desktop=kde --android=gapps --yes
+  ./install.sh --android=gapps --yes
   ./install.sh --dry-run
 EOF
 }
@@ -109,6 +109,7 @@ run_stage() {
 }
 
 main() {
+    settle_desktop
     start_logging
     [[ "${SUDOSOC_UPDATING:-0}" == "1" ]] || banner
     printf '  %s%s%s %s\n' "$C_LIGHTGRAY" "version" "$C_RESET" "$SUDOSOC_VERSION"
@@ -125,14 +126,6 @@ main() {
     fi
 
     # Ask everything up front, then run without stopping again.
-    if ! skipped desktop && [[ -z "$DESKTOP" ]]; then
-        ask_choice DESKTOP "Choose a desktop:" \
-            "kde:KDE Plasma - default, deepest theming" \
-            "gnome:GNOME - simpler and cleaner" \
-            "hyprland:Hyprland - light and distinctive, more setup" \
-            "none:No desktop"
-    fi
-
     if ! skipped desktop && [[ -z "$BROWSER" && "$DESKTOP" != "none" ]]; then
         ask_choice BROWSER "Choose a browser:" \
             "firefox:Firefox - default, and the one most security add-ons are made for" \
@@ -144,7 +137,7 @@ main() {
 
     printf '\n%s%s%s\n' "$C_OFFWHITE$C_BOLD" "What will happen:" "$C_RESET"
     _plan_line base      "System update, multilib, AUR helper"
-    _plan_line desktop   "Desktop: ${DESKTOP:--}, browser: ${BROWSER:-none}"
+    _plan_line desktop   "Desktop: $(desktop_name), browser: ${BROWSER:-none}"
     _plan_line windows   "Windows layer: Wine + Bottles + Proton-GE"
     _plan_line android   "Android layer: Waydroid (${ANDROID:-none})"
     _plan_line security  "Security tools + the Arsenal manager"

@@ -2,7 +2,8 @@
 
 One system that runs Linux, Windows and Android software side by side, with a
 security toolkit on top and an identity of its own from the boot menu to the
-file icons.
+file icons. The desktop is KDE Plasma, and only that: the menu, the bar, the dock
+and Settings are built on it.
 
 ![The desktop](docs/screenshots/desktop.jpg)
 

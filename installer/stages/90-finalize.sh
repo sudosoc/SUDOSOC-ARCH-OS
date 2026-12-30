@@ -85,7 +85,7 @@ step_finalize() {
 
     stage=desktop
     [[ "${DESKTOP:-none}" != "none" ]] && _check "display manager" \
-        bash -c 'systemctl is-enabled sddm.service || systemctl is-enabled gdm.service'
+        systemctl is-enabled display-manager.service
 
     echo
     local item

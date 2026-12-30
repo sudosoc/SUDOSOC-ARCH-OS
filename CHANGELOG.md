@@ -1,5 +1,12 @@
 # Changes
 
+## Unreleased
+
+**Removed**
+- GNOME and Hyprland from the installer. SUDOSOC OS is built on KDE Plasma, and
+  the other two never had the menu, the bar or the dock. A machine that has one
+  of them keeps it.
+
 ## 0.9.0 - 2026-12-29
 
 **Added**

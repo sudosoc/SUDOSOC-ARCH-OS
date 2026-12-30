@@ -2,7 +2,7 @@
 What SUDOSOC's own windows share: the palette, the plate and the header.
 
 Buttons, fields and lists are left to the system style, which already
-draws them the SUDOSOC way; without it (on GNOME, say) Qt's Fusion is
+draws them the SUDOSOC way; without it (outside Plasma, say) Qt's Fusion is
 dressed in the same colours.
 """
 import os
