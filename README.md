@@ -5,6 +5,8 @@ security toolkit on top and an identity of its own from the boot menu to the
 file icons. The desktop is KDE Plasma, and only that: the menu, the bar, the dock
 and Settings are built on it.
 
+Guides, the manual and the licence: **[os.sudosoc.com](https://os.sudosoc.com)**
+
 ![The desktop](docs/screenshots/desktop.jpg)
 
 | | |

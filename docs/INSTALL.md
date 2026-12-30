@@ -31,6 +31,26 @@ su - sudosoc
 cd ~/SUDOSOC-ARCH-OS && ./install.sh
 ```
 
+### On an external disk
+
+A way to try it on a real machine and leave the system inside alone. There is
+no SUDOSOC ISO yet, so Arch goes on the disk first and SUDOSOC on top of it. You
+need the disk, which is wiped, and a USB stick of 2 GB or more for the Arch installer.
+
+1. If Windows uses BitLocker, have its recovery key at hand before changing
+   anything in the firmware: turning Secure Boot off can make Windows ask for it.
+2. Write the [Arch ISO](https://archlinux.org/download/) to the stick, turn Secure
+   Boot off, and start the machine from the stick.
+3. Run `lsblk -o NAME,SIZE,MODEL,TRAN` and find the external disk: its last column
+   says `usb`. Remember its name and size.
+4. Run `archinstall`. Choose **that disk only**, btrfs, the GRUB boot loader, and
+   yes to installing it to the removable location: then the disk starts by itself
+   and nothing is written to the one inside. Add a user who may use sudo, and
+   NetworkManager for the network. No desktop is needed.
+5. Before confirming, read the disk name once more. What is on it is gone after this.
+6. Start from the external disk with the boot key of your machine, log in, and
+   carry on below.
+
 ### If you already have a user with sudo
 
 ```bash

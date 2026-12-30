@@ -31,6 +31,7 @@ branding/
 themes/                 one JSON palette per theme
 tests/                  check.sh before a push; full.sh installs it all in a container
 docs/
+site/              os.sudosoc.com, made from docs/ and what the commands say of themselves
 ```
 
 ## Rules the code keeps

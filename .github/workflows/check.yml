@@ -12,3 +12,11 @@ jobs:
       - run: pacman -Syu --noconfirm --needed git shellcheck python-pyqt6 python-pillow python-cairocffi python-psutil qt6-svg ttf-dejavu
       - uses: actions/checkout@v4
       - run: tests/check.sh
+  # The site is made from the guides: a link that leads nowhere stops it here.
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -r site/requirements.txt && python3 site/build.py

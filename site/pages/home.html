@@ -1,0 +1,76 @@
+<section class="hero">
+<div class="say">
+<h1>Linux, Windows and Android programs on one desktop</h1>
+<p>SUDOSOC OS is an Arch-based system for daily use and for security work. One menu holds every program, whatever system it was written for.</p>
+<div class="get">
+<pre tabindex="0"><code>git clone {git}.git ~/SUDOSOC-ARCH-OS
+cd ~/SUDOSOC-ARCH-OS && ./install.sh</code></pre>
+<button type="button" class="copy" data-copy="git clone {git}.git ~/SUDOSOC-ARCH-OS && cd ~/SUDOSOC-ARCH-OS && ./install.sh">Copy</button>
+</div>
+<p class="fine">On an installed Arch Linux. About 25 GB, 30 to 90 minutes. There is no ISO yet.</p>
+<p class="go"><a class="main" href="/install/">Read before installing</a> <a href="/docs/">Guides</a></p>
+</div>
+{picture launcher first "The desktop with the menu open: Linux programs, security tools, Windows and Android each have a tab"}
+</section>
+
+<section>
+<h2 id="three">Three kinds of file, one double-click</h2>
+<div class="scroll" tabindex="0"><table class="files">
+<thead><tr><th>You open</th><th>It runs</th><th>What will not work</th></tr></thead>
+<tbody>
+<tr><td><code>program</code></td><td>Natively</td><td>-</td></tr>
+<tr><td><code>setup.exe</code></td><td>Through Wine and Proton, which translate for it</td><td>Anti-cheat, kernel drivers, some copy protection</td></tr>
+<tr><td><code>app.apk</code></td><td>In Waydroid, a container on the same kernel</td><td>Android inside VMware or WSL</td></tr>
+</tbody></table></div>
+<p>All three see one folder: <code>~/Shared</code> on Linux, drive <code>S:</code> on Windows, internal storage on Android.</p>
+</section>
+
+<section class="pair">
+<div>
+<h2 id="modes">Locked for the day, Lab for the target</h2>
+<p>A machine for security work is pulled two ways. Here it is one switch on the bar, and Lab can lock itself again after a time you set.</p>
+<dl>
+<dt>Locked</dt><dd>Nothing comes in, AppArmor enforces, tool services are stopped.</dd>
+<dt>Lab</dt><dd>Private networks may connect, so a listener works. Tools are not blocked. The internet still cannot reach you.</dd>
+<dt>Scope</dt><dd>Name the targets you may test. A command aimed elsewhere is held back before it runs.</dd>
+</dl>
+<p><a href="/docs/protection/">What each mode changes</a></p>
+</div>
+{picture terminal "The SUDOSOC terminal split in three: a scan outside the scope is refused, one inside it runs"}
+</section>
+
+<section class="pair flip">
+<div>
+<h2 id="tools">{tools} security tools, sorted by the work</h2>
+<p>Offensive, Defensive, Digital Forensics and Incident Response, each with tabs of its own down to the tool. What is not installed is there too, one click from its page.</p>
+<p><a href="/docs/programs/#the-menu">Everything in the menu</a></p>
+</div>
+{picture tools "The menu opened at SUDOSOC, showing Offensive, Defensive, Digital Forensics and Incident Response"}
+</section>
+
+<section class="pair">
+<div>
+<h2 id="back">Always a way back</h2>
+<ul>
+<li>An update reads the Arch news first and offers a snapshot.</li>
+<li>A spare kernel waits in the boot menu.</li>
+<li>Every changed program and settings file is written down, with who did it and a button that puts it back.</li>
+</ul>
+<p><a href="/docs/updates/">Updates and the way back</a></p>
+</div>
+{picture monitor "System Monitor: processor, memory, disk, network and the busiest programs"}
+</section>
+
+<section class="pair flip">
+<div>
+<h2 id="yours">Yours to change</h2>
+<p>The menu, the bar, the dock, the terminal and the boot screens are set in one window. Nine themes redraw all of them at once.</p>
+<p><a href="/docs/look/">The look</a></p>
+</div>
+{picture drawer "The dock stretched into a drawer of every program, sorted in folders"}
+</section>
+
+<section class="close">
+<h2 id="now">Where it stands</h2>
+<p>Version {version}, free and under the MIT licence. Changes to the system are tested by installing it whole on a clean Arch and starting it. It has not been tried on a real laptop yet; <a href="/hardware/">the hardware page</a> says what is known.</p>
+</section>

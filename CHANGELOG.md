@@ -1,5 +1,12 @@
 # Changes
 
+## Not released yet
+
+**Added**
+- [os.sudosoc.com](https://os.sudosoc.com): the guides, a manual of every command,
+  hardware, changes and the licence, made from this repository (`site/build.py`).
+- How to put the system on an external disk, in docs/INSTALL.md.
+
 ## 0.10.0 - 2026-12-30
 
 **Added**
