@@ -405,6 +405,12 @@ _settings_pictures() {
         sudo sed -i '0,/^\[options\]/s//&\n# SUDOSOC: accounts choose from our pictures, not from the mascot of KDE\nNoExtract = usr\/share\/plasma\/avatars\/*Konqi.png usr\/share\/plasma\/avatars\/Katie.png/' /etc/pacman.conf
     fi
     sudo find /usr/share/plasma/avatars -maxdepth 1 \( -name '*Konqi.png' -o -name 'Katie.png' \) -delete 2>/dev/null || true
+    # The system has one welcome, its own. Plasma needs the package of KDE's, so
+    # that stays, without the part that opens it and without its place in the menu.
+    if ! grep -q '^NoExtract = .*kded_plasma_welcome' /etc/pacman.conf; then
+        sudo sed -i '0,/^\[options\]/s//&\n# SUDOSOC: one welcome, ours\nNoExtract = usr\/lib\/qt6\/plugins\/kf6\/kded\/kded_plasma_welcome.so usr\/share\/applications\/org.kde.plasma-welcome.desktop/' /etc/pacman.conf
+    fi
+    sudo rm -f /usr/lib/qt6/plugins/kf6/kded/kded_plasma_welcome.so /usr/share/applications/org.kde.plasma-welcome.desktop
 }
 
 _settings_extras() {

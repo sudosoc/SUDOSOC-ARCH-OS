@@ -93,7 +93,9 @@ EOF
     fi
 
     chmod +x "$strap"
-    if sudo "$strap"; then
+    # At its end it asks whether to update the system, on the terminal itself.
+    # Without one it does not ask, and the update is the next line here.
+    if sudo setsid -w "$strap"; then
         ok "BlackArch repository added"
         run sudo pacman -Syu --noconfirm || true
     else

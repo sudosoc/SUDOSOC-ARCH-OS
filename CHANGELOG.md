@@ -10,6 +10,8 @@
 **Fixed**
 - On a fresh Arch the download mirrors were not ranked by speed: the program that
   does it could not be installed right after multilib was turned on.
+- KDE's own Welcome Center opened next to ours on the first start.
+- Adding BlackArch stopped the installer to ask about an update it does anyway.
 
 ## 0.10.0 - 2026-12-30
 

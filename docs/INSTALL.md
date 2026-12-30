@@ -7,7 +7,7 @@
 - ~25 GB free on `/`
 - KDE Plasma is the desktop and the installer brings it. GNOME, Hyprland and
   others are not supported; one that is already there is left alone.
-- x86_64 (ARM works for Linux and Android; Wine on ARM is a different story)
+- x86_64. ARM machines are not supported.
 - A kernel with binder. The stock `linux` and `linux-zen` kernels ship
   `rust_binder`; anything else gets `binder_linux-dkms` installed automatically.
 

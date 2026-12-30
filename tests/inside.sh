@@ -26,6 +26,7 @@ desktop-installed)
     t "The menu knows the tools" bash -c 'has "$@"' _ "Digital Forensics / Memory" sudosoc-menu tools volatility
     t "The monitor has taken the place of Plasma's" grep -q sudosoc-monitor /usr/local/share/applications/org.kde.plasma-systemmonitor.desktop
     t "Accounts have pictures" bash -c 'n=$(find /usr/local/share/plasma/avatars -name "*.png" | wc -l); echo "$n"; (( n > 100 )) && ! ls /usr/share/plasma/avatars/*Konqi.png'
+    t "Only our own welcome opens" bash -c 'pacman -Q plasma-welcome; ! ls /usr/lib/qt6/plugins/kf6/kded/kded_plasma_welcome.so && ! ls /usr/share/applications/org.kde.plasma-welcome.desktop'
     t "The name Konsole leads to our terminal" bash -c 'grep -q sudosoc-terminal "$(type -P konsole)" && grep -q sudosoc-terminal /usr/local/share/applications/org.kde.konsole.desktop'
     t "A browser is there" test -x /usr/bin/firefox
     t "Snapshots explain themselves" sudosoc-snapshot status ;;
