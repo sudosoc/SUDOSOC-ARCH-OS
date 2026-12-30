@@ -177,7 +177,7 @@ EOS
     write_root_file /etc/systemd/oomd.conf.d/50-sudosoc.conf <<'EOS'
 [OOM]
 DefaultMemoryPressureDurationSec=20s
-SwapUsedLimit=90%
+SwapUsedLimit=80%
 EOS
     enable_service systemd-oomd.service
     write_root_file /etc/systemd/user/sudosoc-memory-watch.service <<'EOS'

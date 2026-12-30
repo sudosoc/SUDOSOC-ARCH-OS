@@ -100,7 +100,9 @@ if root:                                            # writing it down is root's
     e = json.loads(h("--json"))[0]
     is_("A change is seen", sorted(map(tuple, e["files"])), [("A", "new.conf"), ("D", "with space.conf"), ("M", "app.conf")])
     is_("It can be read", "+two" in h("show", e["id"]), True)
-    h("undo", e["id"])
+    h("undo", e["id"], "new.conf")
+    is_("One file alone is put back", ((etc / "app.conf").read_text(), (etc / "new.conf").exists()), ("two\n", False))
+    h("undo", e["id"], "app.conf", "with space.conf")
     is_("It is put back", ((etc / "app.conf").read_text(), (etc / "new.conf").exists(), (etc / "with space.conf").read_text()), ("one\n", False, "a\n"))
     is_("Undoing is written down too", json.loads(h("--json"))[0]["why"].startswith("Put back"), True)
     is_("What changed again stays", "Changed again since then" in h("undo", e["id"], ok=False), True)
@@ -124,6 +126,7 @@ for unit, want in ((r"app-firefox@3f2a.service", "Firefox"), (r"app-org.kde.kate
     is_("The name of a closed program", w.name(base + unit), want)
 line = "Marked /user.slice/user-1000.slice/user@1000.service/app.slice/app-org.bad.Hungry-2.service for killing due to memory used (2053132288) / total (2053132288) and swap used (973303808)"
 is_("The words of systemd-oomd", [w.name(w.KILLED.search(x)[1]) for x in (line, "Killed /a/app.slice/app-firefox@1.service due to memory pressure for /a being 80%")], ["Hungry", "Firefox"])
+is_("The words of the kernel", w.KERNEL.search("Out of memory: Killed process 812 (Web Content) total-vm:9kB")[1], "Web Content")
 s = load("sudosoc-startup")
 is_("Times are understood", (s.seconds("1min 2.500s"), s.seconds("820ms")), (62.5, .82))
 is_("The network wait is known", s.about("NetworkManager-wait-online.service")[2], True)

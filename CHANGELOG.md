@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.10.0 - 2026-12-30
 
 **Added**
 - The installer looks at the machine and brings what it needs: the processor's
@@ -14,7 +14,7 @@
 - Settings > Start-up: how long starting takes, what takes it, and what can wait
   a minute or stay off.
 - Settings > What changed: every program that came, went or was updated and every
-  changed file under /etc, with who did it and the way back. Files that hold
+  changed file under /etc, with who did it and the way back, file by file if you like. Files that hold
   passwords or keys are never copied. `sudosoc history`.
 - A program can be started on the stronger of two graphics cards, once from its
   right-click menu or always.

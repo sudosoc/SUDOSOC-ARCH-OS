@@ -1,8 +1,9 @@
 import json
 from datetime import date, datetime, timedelta
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFontDatabase
-from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget
 
 import system
 from parts import Page, button, rule
@@ -128,10 +129,49 @@ class Changes(Page):
         d.open()
 
     def back(self, e):
+        note = "\n\nThis is written down as well, so it can be undone in turn."
         if e["kind"] == "programs":
             come, go = [x[1] for x in e["did"] if x[0] == "installed"], [x[1] for x in e["did"] if x[0] == "removed"]
             q = "\n\n".join(x for x in (f"Remove: {', '.join(come)}" if come else "", f"Install again: {', '.join(go)}" if go else "") if x)
+        elif len(e["files"]) > 1:
+            return self.which(e)
         else:
-            q = "\n".join({"A": "Remove", "D": "Bring back"}.get(w, "Put back") + f"  /etc/{f}" for w, f in e["files"][:12]) + (f"\nand {len(e['files']) - 12} more" if len(e["files"]) > 12 else "")
-        if QMessageBox.question(self, "Put back", q + "\n\nThis is written down as well, so it can be undone in turn.") == QMessageBox.StandardButton.Yes:
-            self.runner.run(["sudosoc-history", "undo", e["id"]], "Putting it back...", "Put back.", root=True)
+            w, f = e["files"][0]
+            q = {"A": "Remove", "D": "Bring back"}.get(w, "Put back") + f"  /etc/{f}"
+        if QMessageBox.question(self, "Put back", q + note) == QMessageBox.StandardButton.Yes:
+            self.undo(e, [])
+
+    def which(self, e):
+        """Several files that were found together need not belong together."""
+        d = QDialog(self)
+        d.setWindowTitle("Put back")
+        d.resize(620, 460)
+        v = QVBoxLayout(d)
+        v.setContentsMargins(18, 16, 18, 14)
+        v.setSpacing(10)
+        t = muted("These were found changed at the same time. Tick the ones to put back.")
+        t.setWordWrap(True)
+        v.addWidget(t)
+        l = QListWidget()
+        for w, f in e["files"]:
+            it = QListWidgetItem({"A": "Remove", "D": "Bring back"}.get(w, "Put back") + f"  /etc/{f}")
+            it.setData(Qt.ItemDataRole.UserRole, f)
+            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(Qt.CheckState.Unchecked)
+            l.addItem(it)
+        v.addWidget(l)
+        b = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
+        go = b.addButton("Put back", QDialogButtonBox.ButtonRole.AcceptRole)
+        go.setEnabled(False)
+
+        def ticked():
+            return [l.item(i).data(Qt.ItemDataRole.UserRole) for i in range(l.count()) if l.item(i).checkState() == Qt.CheckState.Checked]
+        l.itemChanged.connect(lambda _: go.setEnabled(bool(ticked())))
+        b.accepted.connect(d.accept)
+        b.rejected.connect(d.reject)
+        v.addWidget(b)
+        d.accepted.connect(lambda: self.undo(e, ticked()))
+        d.open()
+
+    def undo(self, e, files):
+        self.runner.run(["sudosoc-history", "undo", e["id"], *files], "Putting it back...", "Put back.", root=True)

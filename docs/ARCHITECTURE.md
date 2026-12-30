@@ -74,6 +74,10 @@ Monday, because Arch moves even when this project does not. It also starts a rea
 pretend graphics card, moves the pointer, and keeps the pictures. A container has
 no boot menu and no Android, so those are still checked by hand.
 
+`tests/boot.sh` makes a disk with Arch on btrfs and starts it five times in a
+virtual machine: which kernel comes up, the spare one, a full memory, hibernating
+and coming back. It needs `/dev/kvm`, and runs with the full installs.
+
 ## Where things end up
 
 | What | Where |

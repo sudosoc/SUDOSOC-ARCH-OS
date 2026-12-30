@@ -21,9 +21,9 @@ case "$step" in
     u systemd-run --user --slice=app.slice --unit=app-org.bad.Hungry-2 --quiet python3 -c 'import os, time
 b = []
 while True:
-    b.append(bytearray(os.urandom(1 << 20)) * 8); time.sleep(.004)'
-    for _ in $(seq 90); do sleep 1; journalctl -u systemd-oomd --no-pager -o cat | grep -qE "(Killed|Marked).*Hungry" && break; done; sleep 5
-    t "The hungry program is closed" bash -c 'journalctl -u systemd-oomd --no-pager -o cat | tee /dev/stderr | grep -E "(Killed|Marked).*Hungry"'
+    b.append(bytearray(os.urandom(1 << 20)) * 8); time.sleep(.02)'
+    for _ in $(seq 90); do sleep 1; journalctl -b --no-pager -o cat | grep -qE "(Killed|Marked) .*Hungry|^Out of memory: Killed process" && break; done; sleep 5
+    t "The hungry program is closed" bash -c 'journalctl -b --no-pager -o cat | grep -E "(Killed|Marked) .*Hungry|^Out of memory: Killed process"'
     t "It is really gone" bash -c '! pgrep -f "bytearray[(]os.urandom"'
     t "The other one is not" u systemctl --user is-active app-org.good.Quiet-1.service
     t "Hibernating is off at first" st on=no
@@ -52,6 +52,7 @@ while True:
 4)
     grub-editenv - unset next_entry        # GRUB cannot write on btrfs, so it would stay
     t "The spare kernel starts" bash -c 'uname -r | grep lts'
+    sudosoc-history look "Before the test" >/dev/null
     echo "TESTED=1" >/etc/boot-test.conf
     t "A changed file is noticed" sudosoc-history look
     id="$(sudosoc-history | awk '/boot-test.conf/{print $3" "$4" "$5; exit}' | grep -oE 's[0-9a-f]{12}')"

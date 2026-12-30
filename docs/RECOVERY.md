@@ -74,3 +74,39 @@ btrfs with GRUB, `grub-btrfs` also lists the snapshots in the boot menu.
 Taking, breaking, restoring and mounting again as a restart would, on real btrfs
 and ext4 file systems, including a separate `/boot` and a nested subvolume.
 Starting a snapshot from the GRUB menu has not been tried yet.
+
+## A spare kernel
+
+The boot menu has a second line, *SUDOSOC ARCH OS (spare kernel)*. It is Arch's
+long-term kernel, which changes slowly. When an update of the usual one leaves
+you with a machine that does not start, choose it, and put things right from
+there. It is left out when `/boot` is a partition with less than 300 MB free.
+
+## What changed
+
+**Settings > System > What changed**, or `sudosoc history`, lists every program
+that came, went or was updated, and every file under `/etc` that is not as it
+was: when, who did it, and the lines that differ.
+
+```
+sudosoc history               the last changes
+sudosoc history show ID       everything about one of them
+sudosoc history undo ID       put it back
+```
+
+- Files are looked at after every installation and once an hour. A change that is
+  found by the hour has no name beside it: nothing recorded who made it.
+- Only files that everybody may read are kept, so passwords, keys and saved
+  networks are never copied. A change to one of those does not appear here.
+- Updates are not taken back one by one, because programs stop fitting each
+  other. The list sends you to the snapshots instead.
+- A file that was changed again later stays as it is until the later change is
+  taken back.
+
+## Hibernating
+
+**Settings > Power and start > Power**. It is off until you turn it on, because
+it takes as much room on the disk as the machine has memory. After a restart,
+try it once from the same page: not every machine comes back, and the page
+remembers whether yours did. It needs btrfs, ext4 or xfs, GRUB or systemd-boot,
+and no Secure Boot.

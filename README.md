@@ -34,6 +34,8 @@ sudosoc                    how things stand
 sudosoc settings [page]    everything there is to set, in one window
 sudosoc update             everything: Arch, Flathub, the AUR and SUDOSOC
 sudosoc snapshot           a way back when an update breaks something
+sudosoc history            what changed, who did it, and how to take it back
+sudosoc hardware           what this machine is made of, and its drivers
 sudosoc arsenal [words]    find programs and security tools, install, remove
 sudosoc dock               what is on the dock, and how it hides
 sudosoc bar                what the top bar shows, and where

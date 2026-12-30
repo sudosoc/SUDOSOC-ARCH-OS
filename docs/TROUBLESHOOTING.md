@@ -20,6 +20,8 @@ sudo reboot
 
 It needs snapshots to have been on: [Updates and the way back](RECOVERY.md).
 
+The boot menu also has a spare kernel, for when the usual one does not start.
+
 ## If windows do not animate
 
 Settings > Look > Motion offering only *None* means nothing accelerates the

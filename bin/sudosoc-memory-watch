@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Says so when a program was closed because the memory ran out.
 
-systemd-oomd does the closing, before the machine stops answering. Without
-this, the program would simply be gone and nobody would know why.
+systemd-oomd does the closing, before the machine stops answering; when memory
+goes faster than it looks, the kernel does. Without this, the program would simply be gone and nobody would know why.
 """
 import re
 import subprocess
@@ -10,6 +10,8 @@ import time
 
 # Its words have changed between versions.
 KILLED = re.compile(r"^(?:Killed|Marked) (\S+) (?:for killing )?due to ")
+
+KERNEL = re.compile(r"^Out of memory: Killed process \d+ \((.+?)\)")
 
 
 def name(cgroup):
@@ -22,14 +24,14 @@ def name(cgroup):
 
 
 def main():
-    p = subprocess.Popen(["journalctl", "-q", "-f", "-n0", "-o", "cat", "-u", "systemd-oomd.service"], stdout=subprocess.PIPE, text=True)
+    p = subprocess.Popen(["journalctl", "-q", "-f", "-n0", "-o", "cat", "_SYSTEMD_UNIT=systemd-oomd.service", "+", "_TRANSPORT=kernel"], stdout=subprocess.PIPE, text=True)
     said = {}
     for row in p.stdout:
-        m = KILLED.search(row)
+        m = KILLED.search(row) or KERNEL.search(row)
         # Closing takes a moment, and it may say so again meanwhile.
         if m and time.monotonic() - said.get(m[1], -99) > 30:
             said[m[1]] = time.monotonic()
-            subprocess.run(["notify-send", "-a", "SUDOSOC OS", "-u", "critical", "-i", "dialog-warning", f"{name(m[1])} was closed",
+            subprocess.run(["notify-send", "-a", "SUDOSOC OS", "-u", "critical", "-i", "dialog-warning", f"{name(m[1]) if '/' in m[1] else m[1].capitalize()} was closed",
                             "The memory was full and everything had begun to stand still. It was the one that used the most."])
 
 
