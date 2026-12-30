@@ -1,16 +1,20 @@
 _sudosoc() {
     local cur="${COMP_WORDS[COMP_CWORD]}" w=""
     if (( COMP_CWORD == 1 )); then
-        w="status settings arsenal dock bar menu monitor terminal scope theme mode run android splash update snapshot open inspect share welcome doctor upgrade version help"
+        w="status settings arsenal dock bar menu monitor terminal scope theme mode run android splash update snapshot history hardware hibernate startup open inspect share welcome doctor upgrade version help"
     else
         case "${COMP_WORDS[1]}" in
-            settings) w="overview look themes wallpapers desktop display sound network keyboard shortcuts programs windows android shared mode users power boot updates snapshots health about" ;;
+            settings) w="overview look themes wallpapers desktop display sound network keyboard shortcuts programs windows android shared mode users power boot startup history updates snapshots health about" ;;
             theme) case "${COMP_WORDS[2]}" in
                        set|apply|show) w="$(cd /usr/share/sudosoc/themes 2>/dev/null && ls -- *.json | sed 's/\.json$//')" ;;
                        wallpaper) w="$(cd /usr/share/wallpapers 2>/dev/null && ls -d SUDOSOC-* | sed 's/^SUDOSOC-//')" ;;
                        *) w="list set show apply wallpaper off current" ;;
                    esac ;;
             snapshot) w="list create restore delete setup off status" ;;
+            history) w="show undo look" ;;
+            hibernate) w="status on try off" ;;
+            startup) w="later stop back" ;;
+            hardware) w="status packages strong" ;;
             share) w="setup status add" ;;
             open|inspect) mapfile -t COMPREPLY < <(compgen -f -- "$cur"); return ;;
             mode) w="locked lab" ;;

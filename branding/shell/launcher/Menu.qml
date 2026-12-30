@@ -219,6 +219,7 @@ Item {
         readonly property bool mine: menu.node.id === "pinned" || menu.node.add.includes(a.id)
         function at(a, item, x, y) { ctx.a = a; visualParent = item; open(x, y) }
         Extras.MenuItem { text: ctx.app || ctx.a.have ? "Open" : "Get it"; icon: ctx.app || ctx.a.have ? "document-open" : "download"; onClicked: menu.open(ctx.a) }
+        Extras.MenuItem { text: "Open on the stronger graphics card"; icon: "video-display"; visible: ctx.app && menu.host.data_.strong === true; onClicked: menu.sh.run("sudosoc-menu strong " + menu.file(ctx.a)) }
         Extras.MenuItem { separator: true }
         Extras.MenuItem { text: ctx.pin ? "Unpin" : "Pin"; icon: ctx.pin ? "window-unpin" : "window-pin"; onClicked: menu.toggle("pinned", ctx.a.id) }
         Extras.MenuItem { text: "Add to a tab"; icon: "folder-new"; onClicked: menu.giving = ctx.a }

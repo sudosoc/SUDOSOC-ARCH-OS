@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""
+sudosoc-history - what changed on this system, when, by whom, and the way back.
+
+  sudosoc history                  the last changes
+  sudosoc history --json [n]       for programs
+  sudosoc history show ID          everything about one of them
+  sudosoc history undo ID          put it back
+  sudosoc history look             look for changed settings now (as root)
+
+Two kinds of thing are kept: programs that came, went or were updated, and
+files under /etc. Only files that everybody may read are looked at, so no
+password, key or saved network ever ends up in here.
+"""
+import fcntl
+import json
+import os
+import pwd
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+ETC = Path(os.environ.get("SUDOSOC_ETC", "/etc"))
+HOME = Path(os.environ.get("SUDOSOC_HISTORY", "/var/lib/sudosoc/history"))
+LOG = Path(os.environ.get("SUDOSOC_PACLOG", "/var/log/pacman.log"))
+REPO, WHO = HOME / "etc.git", HOME / "who.jsonl"
+# Written by programs all the time, or of no use to anyone.
+NOISE = re.compile(r"^(ld\.so\.cache|mtab|\.updated|\.pwd\.lock|adjtime|resolv\.conf|machine-id|cups/subscriptions\.conf.*|cni/.*|pacman\.d/gnupg/.*|ca-certificates/extracted/.*|ssl/certs/.*|udev/hwdb\.bin|.*[~-]|.*\.(bak|swp|O))$")
+# Never, even if somebody made one readable for all.
+SECRET = re.compile(r"(^|/)(g?shadow|sudoers|.*\.key|.*\.psk|.*_key|krb5\.keytab|private|secrets?|system-connections|wireguard|openvpn|wpa_supplicant|usbguard)(/|$|-|\.d/)", re.I)
+BIG = 512 * 1024
+
+
+def git(*a, check=False, data=None):
+    env = {"PATH": "/usr/bin", "HOME": "/nonexistent", "GIT_CONFIG_NOSYSTEM": "1", "LC_ALL": "C.UTF-8", "GIT_OPTIONAL_LOCKS": "0"}
+    return subprocess.run(["git", "-c", "safe.directory=*", "-c", "core.quotePath=false", "-c", "core.autocrlf=false", "-c", "core.fsmonitor=false", "-c", "gc.auto=200", "-c", "commit.gpgSign=false",
+                           "-c", "core.hooksPath=/dev/null", "-c", "user.name=SUDOSOC", "-c", "user.email=history@localhost", f"--git-dir={REPO}", f"--work-tree={ETC}", *a],
+                          cwd=ETC, env=env, input=data, capture_output=True, text=True, errors="replace", check=check)
+
+
+def caller():
+    """Who is behind this process: the kernel remembers who logged in."""
+    try:
+        uid = int(Path("/proc/self/loginuid").read_text())
+        if uid != 2**32 - 1:
+            return pwd.getpwuid(uid).pw_name
+    except (OSError, ValueError, KeyError):
+        pass
+    name = os.environ.get("SUDO_USER", "")
+    if not name and os.environ.get("PKEXEC_UID", "").isdigit():
+        try:
+            name = pwd.getpwuid(int(os.environ["PKEXEC_UID"])).pw_name
+        except KeyError:
+            pass
+    return name
+
+
+# ------------------------------------------------------------ writing it down
+
+def wanted():
+    out = []
+    for d, dirs, files in os.walk(ETC):
+        rel = os.path.relpath(d, ETC)
+        rel = "" if rel == "." else rel + "/"
+        dirs[:] = [x for x in dirs if not SECRET.search(rel + x) and not NOISE.match(rel + x + "/x") and x != ".git"]
+        for f in files + [x for x in dirs if os.path.islink(os.path.join(d, x))]:
+            p = rel + f
+            if NOISE.match(p) or SECRET.search(p) or "\n" in p:
+                continue
+            try:
+                s = os.lstat(os.path.join(d, f))
+            except OSError:
+                continue
+            if (s.st_mode & 0o170000) == 0o120000 or ((s.st_mode & 0o170000) == 0o100000 and s.st_mode & 0o004 and s.st_size < BIG):
+                out.append(p)
+    return out
+
+
+def look(why="", who=""):
+    """One entry in the books if anything under /etc is not as it was."""
+    HOME.mkdir(parents=True, exist_ok=True)
+    os.chmod(HOME, 0o755)
+    with open(HOME / "lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        first = not (REPO / "HEAD").exists()
+        if first:
+            git("init", "--quiet", "--initial-branch=main", check=True)
+        now = set(wanted())
+        gone = set(git("ls-files", "-z").stdout.split("\0")) - {""} - now
+        if gone:
+            git("update-index", "-z", "--force-remove", "--stdin", data="\0".join(sorted(gone)) + "\0", check=True)
+        git("update-index", "-z", "--add", "--replace", "--stdin", data="\0".join(sorted(now)) + "\0", check=True)
+        if git("diff", "--cached", "--quiet").returncode == 0 and not first:
+            return False
+        says = "The first look" if first else why or "Found changed"
+        r = git("commit", "--quiet", "--allow-empty", "-m", f"{says}\n\nwho={'' if first else who}")
+        # Readable for all, like everything that is in it.
+        subprocess.run(["chmod", "-R", "a+rX", str(REPO)])
+        return r.returncode == 0 and not first
+
+
+def pacman_hook():
+    """After every transaction: who did it, then what it did to /etc."""
+    parent = ""
+    try:
+        parent = Path(f"/proc/{os.getppid()}/cmdline").read_text().replace("\0", " ").strip()
+    except OSError:
+        pass
+    HOME.mkdir(parents=True, exist_ok=True)
+    who = caller()
+    with WHO.open("a") as f:
+        f.write(json.dumps({"t": int(time.time()), "who": who, "cmd": parent[:300]}) + "\n")
+    os.chmod(WHO, 0o644)
+    look("Changed by installing or updating programs", who)
+
+
+# ---------------------------------------------------------------- reading it
+
+ROW = re.compile(r"^\[([^\]]+)\] \[(ALPM|PACMAN)\] (.*)$")
+DID = re.compile(r"^(installed|removed|upgraded|downgraded|reinstalled) (\S+) \((.*)\)$")
+
+
+def programs(limit=400):
+    try:
+        with LOG.open(errors="replace") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 3_000_000))
+            rows = f.read().splitlines()
+    except OSError:
+        return []
+    who = []
+    try:
+        who = [json.loads(x) for x in WHO.read_text().splitlines()[-2000:]]
+    except (OSError, ValueError):
+        pass
+    out, cmd, now = [], "", None
+    for r in rows:
+        m = ROW.match(r)
+        if not m:
+            continue
+        try:
+            t = datetime.fromisoformat(m[1]).timestamp()
+        except ValueError:
+            continue
+        if m[2] == "PACMAN" and m[3].startswith("Running "):
+            cmd = m[3][8:].strip("'")
+        elif m[3] == "transaction started":
+            now = {"id": f"p{int(t)}", "kind": "programs", "t": int(t), "end": int(t), "cmd": cmd, "did": []}
+        elif m[3].startswith("transaction ") and now:
+            now["end"] = int(t)
+            if now["did"]:
+                out.append(now)
+            now = None
+        elif now is not None and (d := DID.match(m[3])):
+            now["did"].append([d[1], d[2], d[3]])
+    seen = {}
+    for e in out:                               # two within one second
+        n = seen[e["id"]] = seen.get(e["id"], 0) + 1
+        if n > 1:
+            e["id"] += f"-{n}"
+        w = next((x for x in reversed(who) if e["t"] - 2 <= x["t"] <= e["end"] + 180), None)
+        e["who"] = w["who"] if w else ""
+        e["what"] = say(e["did"])
+        e["undo"] = "snapshot" if any(d[0] in ("upgraded", "downgraded") for d in e["did"]) else "yes"
+    return out[-limit:]
+
+
+def say(did):
+    out = []
+    for word, name in (("installed", "Installed"), ("removed", "Removed"), ("upgraded", "Updated"), ("downgraded", "Went back to an older"), ("reinstalled", "Installed again")):
+        n = [d[1] for d in did if d[0] == word]
+        if n:
+            out.append(f"{name} {', '.join(n[:3])}" + (f" and {len(n) - 3} more" if len(n) > 3 else ""))
+    return ". ".join(out)
+
+
+def settings(limit=400):
+    if not (REPO / "HEAD").exists():
+        return []
+    r = git("log", f"-{limit}", "--no-renames", "--name-status", "-z", "--format=%x01%H%x02%ct%x02%P%x02%B%x02")
+    out = []
+    for c in r.stdout.split("\x01")[1:]:
+        h, t, parent, body, rest = c.split("\x02", 4)
+        if not parent:
+            continue
+        f = [x.strip("\n") for x in rest.split("\0") if x.strip("\n")]
+        files = [[f[i], f[i + 1]] for i in range(0, len(f) - 1, 2)]
+        why = body.split("\n", 1)[0]
+        m = re.search(r"^who=(.*)$", body, re.M)
+        names = [x[1] for x in files]
+        out.append({"id": "s" + h[:12], "kind": "settings", "t": int(t), "who": m[1] if m else "", "why": why, "files": files, "undo": "yes",
+                    "what": f"/etc/{names[0]}" + ({0: "", 1: " and one more file"}.get(len(names) - 1, f" and {len(names) - 1} more files")) if names else why})
+    return out
+
+
+def everything(limit=200):
+    return sorted(programs() + settings(), key=lambda e: e["t"], reverse=True)[:limit]
+
+
+def one(i):
+    e = next((e for e in programs(10**6) + settings(10**6) if e["id"] == i), None)
+    if not e:
+        sys.exit(f"There is no change called {i}.")
+    return e
+
+
+def show(e):
+    print(f"{datetime.fromtimestamp(e['t']):%A %d %B %Y, %H:%M}" + (f", by {e['who']}" if e["who"] else ""))
+    if e["kind"] == "programs":
+        print(e["cmd"] and f"Command: {e['cmd']}\n" or "")
+        for w, n, v in e["did"]:
+            print(f"  {w:<12} {n}  {v}")
+    else:
+        print(e["why"] + "\n")
+        print(git("show", "--no-renames", "--format=", e["id"][1:]).stdout.rstrip())
+
+
+# ------------------------------------------------------------- the way back
+
+def undo(e):
+    if os.geteuid():
+        os.execvp("sudo", ["sudo", sys.executable, os.path.realpath(__file__), "undo", e["id"]])
+    if e["kind"] == "programs":
+        if e["undo"] == "snapshot":
+            sys.exit("Updates are taken back all together, or programs stop fitting each other. Go back to a snapshot:  sudosoc snapshot")
+        come = [d[1] for d in e["did"] if d[0] == "installed"]
+        go = [d[1] for d in e["did"] if d[0] == "removed"]
+        have = set(subprocess.run(["pacman", "-Qq"], capture_output=True, text=True).stdout.split())
+        come, go = [x for x in come if x in have], [x for x in go if x not in have]
+        if not come and not go:
+            print("It is that way already.")
+            return 0
+        if come and (code := subprocess.run(["pacman", "-R", "--noconfirm", *come]).returncode):
+            return code
+        return subprocess.run(["pacman", "-S", "--needed", "--noconfirm", *go]).returncode if go else 0
+    h, later = e["id"][1:], []
+    for _, f in e["files"]:
+        if git("log", "--format=%h", f"{h}..HEAD", "--", f":(literal){f}").stdout.strip():
+            later.append(f)
+    if later:
+        sys.exit("Changed again since then, so it stays as it is: " + ", ".join(f"/etc/{x}" for x in later) + ". Take back the later change first.")
+    look()                                      # nothing that is there now may be lost
+    for _, f in e["files"]:
+        if git("log", "--format=%h", f"{h}..HEAD", "--", f":(literal){f}").stdout.strip():
+            sys.exit(f"/etc/{f} was changed a moment ago. Look at that change first.")
+    for word, f in e["files"]:
+        p = ETC / f
+        if word == "A":
+            if p.is_symlink() or p.is_file():
+                p.unlink()
+            print(f"Removed   {p}")
+            continue
+        mode = git("ls-tree", f"{h}^", "--", f":(literal){f}").stdout.split(" ", 1)[0]
+        old = subprocess.run(["git", "-c", "safe.directory=*", f"--git-dir={REPO}", "cat-file", "blob", f"{h}^:{f}"], capture_output=True)
+        if old.returncode:
+            sys.exit(f"The old version of {p} could not be read.")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if mode == "120000":
+            if p.is_symlink() or p.exists():
+                p.unlink()
+            p.symlink_to(old.stdout.decode())
+        else:
+            if p.is_symlink():
+                p.unlink()
+            fresh = not p.exists()
+            p.write_bytes(old.stdout)           # into the same file, which keeps its owner and rights
+            if fresh:
+                p.chmod(0o755 if mode == "100755" else 0o644)
+        print(f"Put back  {p}")
+    look(f"Put back: {e['what']}", caller())
+    print("Done. A service that reads one of these needs a restart to notice.")
+    return 0
+
+
+def main(a):
+    if not a:
+        rows = everything(30)
+        if not rows:
+            print("Nothing is written down yet.")
+        for e in rows:
+            print(f"  {datetime.fromtimestamp(e['t']):%d %b %H:%M}  {e['id']:<14} {e['who'] or '-':<10} {e['what'][:90]}")
+        return 0
+    if a[0] == "--json":
+        json.dump(everything(int(a[1]) if len(a) > 1 else 200), sys.stdout)
+        return 0
+    if a[0] == "look":
+        if os.geteuid():
+            os.execvp("sudo", ["sudo", sys.executable, os.path.realpath(__file__), *a])
+        print("Something had changed." if look(" ".join(a[1:]), caller() if a[1:] else "") else "Nothing has changed since the last look.")
+        return 0
+    if a[0] == "hook":
+        pacman_hook()
+        return 0
+    if a[0] in ("show", "undo") and len(a) == 2:
+        return show(one(a[1])) if a[0] == "show" else undo(one(a[1]))
+    print(__doc__.strip())
+    return 0 if a[0] in ("help", "-h", "--help") else 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except BrokenPipeError:
+        sys.exit(0)

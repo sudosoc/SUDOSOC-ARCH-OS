@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+#
+# sudosoc-hibernate - switch off with everything open, and come back to it.
+#
+#   sudosoc-hibernate status    key=value lines
+#   sudosoc-hibernate on        make the room for it and tell the boot loader
+#   sudosoc-hibernate try       do it once, to see that this machine comes back
+#   sudosoc-hibernate off       give the room back
+#
+# What is in memory is written to a file on the disk and read back at the next
+# start. The file is as big as the memory. On btrfs it lives in a subvolume of
+# its own, because a snapshot of one that holds a swap file is refused.
+set -uo pipefail
+
+# Names nobody else uses: you may have a swap file or an @swap of your own.
+DIR=/.sudosoc-swap FILE=/.sudosoc-swap/hibernate SUB=@sudosoc-swap
+STATE=/var/lib/sudosoc/hibernate
+GRUB="${GRUB_DEFAULTS:-/etc/default/grub}"
+INIT=/etc/mkinitcpio.conf
+
+root() { [[ $EUID -eq 0 ]] || exec sudo -- "$0" "$@"; }
+say()  { printf '%s\n' "$*"; }
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+get()  { sed -n "s/^$1=//p" "$STATE" 2>/dev/null; }
+fstype() { findmnt -no FSTYPE /; }
+uuid()   { findmnt -no UUID /; }
+mem_mb()  { awk '/^MemTotal/{print int($2/1024)+1}' /proc/meminfo; }
+free_mb() { df -m --output=avail / | tail -1 | tr -dc 0-9; }
+boot_id() { cat /proc/sys/kernel/random/boot_id; }
+
+# Set up by hand already, with a swap partition say. Then it is not ours to touch.
+own() { [[ -z "$(get offset)" ]] && grep -qw 'resume=[^ ]*' /proc/cmdline; }
+# Why it cannot be had here, or nothing.
+why_not() {
+    [[ -r /sys/power/state ]] && grep -qw disk /sys/power/state || { echo "the kernel does not offer it"; return; }
+    grep -q '\[\(integrity\|confidentiality\)\]' /sys/kernel/security/lockdown 2>/dev/null && { echo "Secure Boot has locked the kernel, and a locked kernel cannot do it"; return; }
+    case "$(fstype)" in btrfs|ext4|xfs) ;; *) echo "it is not possible on $(fstype)"; return ;; esac
+    [[ -f $GRUB ]] || compgen -G '/boot/loader/entries/*.conf' >/dev/null || { echo "this machine's boot loader is not one we know"; return; }
+    [[ -f $INIT ]] || echo "the boot image is not made by mkinitcpio"
+}
+
+params() { sed -E 's/(^| )resume(_offset)?=[^ "]*//g'; }     # without ours
+# put_params "resume=... resume_offset=..." ("" takes them out again)
+put_params() {
+    local new="$1" f line
+    if [[ -f $GRUB ]] && command -v grub-mkconfig >/dev/null; then
+        cp -- "$GRUB" "$GRUB.before-hibernate"
+        line="$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/\1/p' "$GRUB" | head -1 | params)"
+        sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"${line}${new:+ $new}\"|" "$GRUB"
+        if ! grub-mkconfig -o /boot/grub/grub.cfg >/tmp/sudosoc-grub.log 2>&1; then
+            cp -- "$GRUB.before-hibernate" "$GRUB"; tail -5 /tmp/sudosoc-grub.log >&2; return 1
+        fi
+        return 0
+    fi
+    for f in /boot/loader/entries/*.conf /efi/loader/entries/*.conf; do
+        grep -q '^options' "$f" 2>/dev/null || continue
+        line="$(sed -n 's/^options[[:space:]]*//p' "$f" | head -1 | params)"
+        sed -i "s|^options.*|options $line${new:+ $new}|" "$f"
+    done
+    if [[ -f /etc/kernel/cmdline ]]; then line="$(head -1 /etc/kernel/cmdline | params)"; printf '%s%s\n' "$line" "${new:+ $new}" >/etc/kernel/cmdline; fi
+    return 0
+}
+
+# The boot image must know how to read the memory back. With the systemd hook
+# it does; otherwise there is one called resume, after the disk is opened.
+put_hook() {
+    local now
+    now="$(sed -n 's/^HOOKS=(\(.*\))/\1/p' "$INIT" | tail -1)"
+    [[ -n $now ]] || return 1
+    [[ " $now " == *" systemd "* || " $now " == *" resume "* ]] && return 0
+    cp -- "$INIT" "$INIT.before-hibernate"
+    if [[ " $now " == *" filesystems "* ]]; then now="${now/filesystems/resume filesystems}"; else now="$now resume"; fi
+    sed -i "s|^HOOKS=(.*)|HOOKS=($now)|" "$INIT"
+    if ! mkinitcpio -P >/tmp/sudosoc-init.log 2>&1; then
+        # Some firmware warnings end in an error code; an image that is missing is what matters.
+        if grep -q 'ERROR' /tmp/sudosoc-init.log; then
+            cp -- "$INIT.before-hibernate" "$INIT"; mkinitcpio -P >/dev/null 2>&1
+            grep ERROR /tmp/sudosoc-init.log >&2; return 1
+        fi
+    fi
+    return 0
+}
+
+make_file() {
+    local mb="$1" top
+    if [[ "$(fstype)" == btrfs ]]; then
+        top="$(mktemp -d /run/sudosoc-top.XXXXXX)"
+        mount -o subvolid=5 "UUID=$(uuid)" "$top" || return 1
+        [[ -d "$top/$SUB" ]] || btrfs subvolume create "$top/$SUB" || { umount "$top"; return 1; }
+        umount "$top"; rmdir "$top"
+        mkdir -p "$DIR"
+        grep -qE "[[:space:]]${DIR}[[:space:]]" /etc/fstab || printf '# SUDOSOC: the file for hibernating\nUUID=%s\t%s\tbtrfs\tsubvol=/%s,noatime\t0 0\n' "$(uuid)" "$DIR" "$SUB" >>/etc/fstab
+        mountpoint -q "$DIR" || mount "$DIR" || return 1
+        btrfs filesystem mkswapfile --size "${mb}m" --uuid clear "$FILE" || return 1
+    else
+        mkdir -p "$DIR"; chmod 700 "$DIR"
+        # Written out in full: a file with holes cannot be used.
+        dd if=/dev/zero of="$FILE" bs=1M count="$mb" status=none || return 1
+        chmod 600 "$FILE"; mkswap "$FILE" >/dev/null || return 1
+    fi
+    # Below the compressed memory, so that it is only used when that is full.
+    grep -qF "$FILE" /etc/fstab || printf '%s\tnone\tswap\tdefaults,pri=1\t0 0\n' "$FILE" >>/etc/fstab
+    swapon -p 1 "$FILE"
+}
+offset() {
+    if [[ "$(fstype)" == btrfs ]]; then btrfs inspect-internal map-swapfile -r "$FILE"
+    else filefrag -v "$FILE" | awk '$1=="0:"{gsub(/\./,"",$4); print $4; exit}'; fi
+}
+undo() {
+    swapoff "$FILE" 2>/dev/null
+    [[ -f $FILE ]] && unlink "$FILE"
+    sed -i "\|$FILE|d" /etc/fstab
+    if mountpoint -q "$DIR"; then
+        local top; umount "$DIR"
+        top="$(mktemp -d /run/sudosoc-top.XXXXXX)"
+        mount -o subvolid=5 "UUID=$(uuid)" "$top" && { btrfs subvolume delete "$top/$SUB" >/dev/null; umount "$top"; }
+        rmdir "$top"
+    fi
+    sed -i "\|^# SUDOSOC: the file for hibernating|d; \|[[:space:]]${DIR}[[:space:]]|d" /etc/fstab
+    rmdir "$DIR" 2>/dev/null
+    [[ -f $STATE ]] && unlink "$STATE"
+    return 0
+}
+
+case "${1:-status}" in
+    status)
+        w="$(why_not)"; on=no
+        [[ -n "$(get offset)" ]] && on=yes
+        own && echo own=yes
+        echo "on=$on"; echo "why_not=$w"
+        echo "need_gb=$(( ($(mem_mb) + 1023) / 1024 ))"; echo "free_gb=$(( $(free_mb) / 1024 ))"
+        # The kernel learns where to look when it starts, so not before then.
+        if [[ $on == yes ]]; then grep -q "resume_offset=$(get offset)" /proc/cmdline && echo ready=yes || echo ready=restart; fi
+        # A trial that ended in a new start did not come back.
+        t="$(get tried)"; tried=no
+        [[ -n $t ]] && { [[ -n "$(get worked)" ]] && tried=worked || { [[ $t == "$(boot_id)" ]] && tried=now || tried=failed; }; }
+        echo "tried=$tried" ;;
+    on)
+        root on
+        w="$(why_not)"; [[ -z $w ]] || fail "It cannot be turned on: $w."
+        [[ -n "$(get offset)" ]] && { say "It is on already."; exit 0; }
+        own && { say "This machine can do it already: it was set up by hand."; exit 0; }
+        m="$(mem_mb)"
+        (( $(free_mb) > m + 5120 )) || fail "Not enough room: it needs $(( (m + 1023) / 1024 )) GB and 5 GB must stay free. $(( $(free_mb) / 1024 )) GB are free."
+        install -d -m 755 /var/lib/sudosoc
+        say "Making the file, $(( (m + 1023) / 1024 )) GB..."
+        make_file "$m" || { undo; fail "The file could not be made. Nothing was changed."; }
+        o="$(offset)"
+        [[ $o =~ ^[0-9]+$ ]] || { undo; fail "Could not tell where on the disk the file is. Nothing was changed."; }
+        say "Rebuilding the boot image. Do not switch off..."
+        put_hook || { undo; fail "The boot image could not be rebuilt. The old one is back in place."; }
+        put_params "resume=UUID=$(uuid) resume_offset=$o" || { undo; fail "The boot menu could not be written. The old one is back in place."; }
+        printf 'offset=%s\n' "$o" >"$STATE"; chmod 644 "$STATE"
+        say "On. Restart, and then try it once." ;;
+    try)
+        root try
+        [[ -n "$(get offset)" ]] || fail "Turn it on first:  sudosoc hibernate on"
+        grep -q "resume_offset=$(get offset)" /proc/cmdline || fail "Restart first: the kernel does not know about it yet."
+        sed -i '/^tried=\|^worked=/d' "$STATE"; echo "tried=$(boot_id)" >>"$STATE"; sync
+        say "Switching off. Turn the machine on again, and everything should be as you left it."
+        systemctl hibernate ;;
+    woke)       # called by systemd after it came back
+        root woke
+        [[ -n "$(get tried)" && -z "$(get worked)" ]] && echo "worked=$(date +%F)" >>"$STATE"
+        exit 0 ;;
+    off)
+        root off
+        put_params "" || fail "The boot menu could not be written, so nothing was changed."
+        undo; say "Off. The room is free again." ;;
+    *) sed -n '3,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

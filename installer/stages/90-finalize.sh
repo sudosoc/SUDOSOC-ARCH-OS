@@ -15,6 +15,14 @@ step_finalize() {
         else bad+=("$label"); fi
     }
 
+    stage=hardware
+    _check "spare kernel"         pkg_installed linux-lts
+    _check "memory protection"    bash -c 'systemctl is-enabled systemd-oomd.service && test -f /etc/systemd/zram-generator.conf'
+    _check "book of changes"      test -d /var/lib/sudosoc/history/etc.git
+    if [[ "${IS_VM:-0}" != "1" ]] && bash "$SUDOSOC_ROOT/bin/sudosoc-hardware" packages | grep -q '^nvidia-open-dkms'; then
+        _check "NVIDIA driver built"  bash -c 'sudo dkms status | grep -qi "nvidia.*installed"'
+    fi
+
     stage=windows
     _check "Wine"                                    have_cmd wine
     _check "winetricks"                              have_cmd winetricks

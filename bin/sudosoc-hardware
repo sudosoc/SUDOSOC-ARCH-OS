@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+#
+# sudosoc-hardware - what this machine is made of, and what it needs for it.
+#
+#   sudosoc-hardware             in words
+#   sudosoc-hardware status      key=value lines, for programs
+#   sudosoc-hardware packages    package<TAB>why, one per line
+#   sudosoc-hardware strong CMD  run CMD on the second, stronger graphics card
+#
+# It only reads. The installer's hardware stage is what installs the list.
+set -uo pipefail
+
+SYS="${SUDOSOC_SYS:-/sys}"              # another folder in the tests
+CPUINFO="${SUDOSOC_CPUINFO:-/proc/cpuinfo}"
+MODULES="${SUDOSOC_MODULES:-/usr/lib/modules}"
+
+rd() { cat "$SYS/$1" 2>/dev/null; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+VIRT="${SUDOSOC_VIRT-$(systemd-detect-virt 2>/dev/null)}"; VIRT="${VIRT:-none}"
+
+cpu() { case "$(grep -m1 vendor_id "$CPUINFO" 2>/dev/null)" in *GenuineIntel*) echo intel ;; *AuthenticAMD*) echo amd ;; *) echo other ;; esac; }
+
+# Every graphics card: vendor and device, as 0x10de 0x2860.
+cards() {
+    local d
+    for d in "$SYS"/bus/pci/devices/*/; do
+        case "$(cat "${d}class" 2>/dev/null)" in 0x03*) echo "$(cat "${d}vendor") $(cat "${d}device")" ;; esac
+    done
+}
+maker() { case "$1" in 0x10de) echo NVIDIA ;; 0x1002) echo AMD ;; 0x8086) echo Intel ;; 0x15ad) echo VMware ;; 0x1af4|0x1b36|0x1234) echo QEMU ;; 0x80ee) echo VirtualBox ;; *) echo "$1" ;; esac; }
+
+# NVIDIA's open driver is for Turing and newer: GTX 16, RTX 20 and what came
+# after. Their numbers start at 1e00. There is no driver in Arch for older ones.
+nvidia() {
+    local v d
+    while read -r v d; do
+        [[ $v == 0x10de ]] || continue
+        (( d >= 0x1e00 )) && { echo new; return; }
+        echo old; return
+    done < <(cards)
+    echo no
+}
+
+laptop() { compgen -G "$SYS/class/power_supply/BAT*" >/dev/null && echo yes || echo no; }
+vendor() { rd class/dmi/id/sys_vendor | tr -s ' '; }
+model()  { rd class/dmi/id/product_name | tr -s ' '; }
+is_asus() { [[ "$(vendor)" == ASUSTeK* && "$(laptop)" == yes ]]; }
+# Newer laptops have a sound chip that is silent without firmware of its own.
+sof() {
+    local d
+    for d in "$SYS"/bus/pci/devices/*/; do
+        case "$(cat "${d}class" 2>/dev/null)" in 0x0401*|0x0403*)
+            [[ "$(cat "${d}vendor" 2>/dev/null)" == 0x8086 || "$(laptop)" == yes ]] && return 0 ;;
+        esac
+    done
+    return 1
+}
+kernels() { local f; for f in "$MODULES"/*/pkgbase; do [[ -f $f ]] && cat "$f"; done | sort -u; }
+
+packages() {
+    local k
+    p() { printf '%s\t%s\n' "$1" "$2"; }
+    if [[ $VIRT != none ]]; then return; fi     # its host looks after the real parts
+    case "$(cpu)" in
+        intel) p intel-ucode "corrections for the processor, loaded at every start" ;;
+        amd)   p amd-ucode "corrections for the processor, loaded at every start" ;;
+    esac
+    sof && p sof-firmware "the sound chip"
+    p fwupd "firmware updates from the maker"
+    p power-profiles-daemon "power modes"
+    if [[ "$(nvidia)" == new ]]; then
+        # Built here, so that one package serves every kernel that is installed.
+        while read -r k; do p "$k-headers" "building the NVIDIA driver for $k"; done < <(kernels)
+        p dkms "building the NVIDIA driver"
+        p nvidia-open-dkms "the NVIDIA card"
+        p nvidia-utils "the NVIDIA card"
+        p lib32-nvidia-utils "the NVIDIA card, for Windows programs"
+        p nvidia-settings "the NVIDIA card's own panel"
+    fi
+    (( $(cards | wc -l) > 1 )) && p switcheroo-control "choosing between two graphics cards"
+    is_asus && { p asusctl "keyboard light, fans and power on ASUS laptops"; p rog-control-center "the window for them"; }
+    return 0
+}
+
+status() {
+    local v d l=""
+    while read -r v d; do l+="${l:+, }$(maker "$v")"; done < <(cards)
+    printf 'virtual=%s\ncpu=%s\ncards=%s\nnvidia=%s\nlaptop=%s\nvendor=%s\nmodel=%s\nasus=%s\nkernels=%s\n' \
+        "$VIRT" "$(cpu)" "$l" "$(nvidia)" "$(laptop)" "$(vendor)" "$(model)" "$(is_asus && echo yes || echo no)" "$(kernels | paste -sd' ')"
+    # Whether the driver is really in use, not only installed.
+    [[ -d "$SYS/module/nvidia" ]] && echo nvidia_running=yes || echo nvidia_running=no
+    { (( $(cards | wc -l) > 1 )) && have switcherooctl; } && echo two_cards=yes || echo two_cards=no
+}
+
+case "${1:-}" in
+    status) status ;;
+    packages) packages ;;
+    strong)
+        shift; [[ $# -gt 0 ]] || { echo "Which program?" >&2; exit 2; }
+        have switcherooctl && exec switcherooctl launch "$@"
+        exec "$@" ;;
+    "")
+        all="$(status)"; of() { sed -n "s/^$1=//p" <<<"$all"; }
+        r() { printf '  %-14s %s\n' "$1" "$2"; }
+        echo
+        r Machine "$(of vendor) $(of model)"
+        [[ $VIRT == none ]] || r Virtual "$VIRT"
+        r Processor "$(sed -n 's/^model name[^:]*: //p' "$CPUINFO" | head -1)"
+        r Graphics "$(of cards)"
+        case "$(of nvidia)" in
+            new) r NVIDIA "$([[ $(of nvidia_running) == yes ]] && echo "driver in use" || echo "driver not in use")" ;;
+            old) r NVIDIA "too old for the driver in Arch; the open nouveau driver is used" ;;
+        esac
+        r Kernels "$(of kernels)"
+        echo
+        while IFS=$'\t' read -r n w; do printf '  %s %-24s %s\n' "$(pacman -Qq "$n" >/dev/null 2>&1 && echo "[ok]" || echo "[--]")" "$n" "$w"; done < <(packages)
+        echo ;;
+    *) sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

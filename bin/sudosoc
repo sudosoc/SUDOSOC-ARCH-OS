@@ -19,6 +19,10 @@
 #   sudosoc update             everything: Arch, Flathub, the AUR and SUDOSOC,
 #                              with a snapshot if you want one, and a check after
 #   sudosoc snapshot ...       create, restore <name>, setup
+#   sudosoc history            what changed, who did it, and the way back
+#   sudosoc hardware           what this machine is made of, and its drivers
+#   sudosoc hibernate on|try   switch off with everything open
+#   sudosoc startup            what makes starting slow
 #   sudosoc open <file>        choose a Linux, Windows or Android program
 #   sudosoc inspect <file>     what a file really is
 #   sudosoc welcome            the first choices again
@@ -93,6 +97,10 @@ case "$cmd" in
     splash)            pass settings build-splash "$@" ;;
     update)            pass recovery sudosoc-update "$@" ;;
     snapshot)          pass recovery sudosoc-snapshot "$@" ;;
+    history)           pass hardware sudosoc-history "$@" ;;
+    hardware)          pass hardware sudosoc-hardware "$@" ;;
+    hibernate)         pass hardware sudosoc-hibernate "$@" ;;
+    startup)           pass hardware sudosoc-startup "$@" ;;
     open)              pass settings sudosoc-open "$@" ;;
     inspect)           pass settings sudosoc-inspect "$@" ;;
     share)             pass settings sudosoc-share "$@" ;;

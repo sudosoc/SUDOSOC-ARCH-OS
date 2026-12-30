@@ -102,7 +102,7 @@ setup() {
     if [[ $m == rsync ]]; then
         [[ "$(fstype)" == btrfs ]] && why="btrfs, but the system is not on a subvolume of its own"
         say "Measuring the system..."
-        need=$(du -sxk --exclude=/home --exclude=/root --exclude=/timeshift --exclude=/var/cache/pacman --exclude=/var/lib/waydroid --exclude=/swapfile / 2>/dev/null | awk '{print $1}')
+        need=$(du -sxk --exclude=/home --exclude=/root --exclude=/timeshift --exclude=/var/cache/pacman --exclude=/var/lib/waydroid --exclude=/swapfile --exclude=/.sudosoc-swap / 2>/dev/null | awk '{print $1}')
         free=$(df -k --output=avail / | tail -1 | tr -dc 0-9)
         # Only the first copy is a whole one.
         if [[ ! -d /timeshift/snapshots || -z "$(ls -A /timeshift/snapshots)" ]] && (( need * 13 / 10 > free )); then
@@ -140,7 +140,8 @@ setup() {
     "/home/**",
     "/root/**",
     "/var/lib/waydroid/**",
-    "/var/cache/pacman/pkg/**"
+    "/var/cache/pacman/pkg/**",
+    "/.sudosoc-swap/**"
   ],
   "exclude-apps" : []
 }
@@ -169,140 +170,6 @@ EOF
     say "On. A snapshot is taken before every upgrade."
 }
 
-take() {
-    open_top
-    local n; n="$(date +%Y-%m-%d_%H-%M-%S)"
-    mkdir "$TOP/$STORE/$n" && btrfs subvolume snapshot "$TOP$(main)" "$TOP/$STORE/$n/system" && printf '%s' "$1" >"$TOP/$STORE/$n/note" || return 1
-    b_menu; return 0
-}
-b_delete() {
-    open_top
-    [[ -n "$1" && -d "$TOP/$STORE/$1/system" ]] || return 1
-    # Subvolumes made inside it, innermost first, then itself.
-    local p
-    while read -r p; do btrfs subvolume delete "$TOP/$p" >/dev/null; done < <(btrfs subvolume list -o "$TOP/$STORE/$1/system" | sed 's/.* path //' | sort -r)
-    btrfs subvolume delete "$TOP/$STORE/$1/system" >/dev/null && { : >"$TOP/$STORE/$1/note"; unlink "$TOP/$STORE/$1/note"; rmdir "$TOP/$STORE/$1"; }
-    b_menu; return 0
-}
-# grub-btrfs lists every snapshot on the disk in the boot menu.
-b_menu() { [[ -x /etc/grub.d/41_snapshots-btrfs && -f /boot/grub/grub.cfg ]] && /etc/grub.d/41_snapshots-btrfs >/dev/null 2>&1; return 0; }
-b_restore() {
-    open_top
-    local n="$1" sv old src p rel; sv="$(main)"; src="$TOP/$STORE/$n/system"
-    old="$TOP/$STORE/$(date +%Y-%m-%d_%H-%M-%S)"
-    # What is running now is moved aside, not deleted: it becomes a snapshot
-    # too, so going back can itself be undone.
-    mkdir "$old" && mv "$TOP$sv" "$old/system" || return 1
-    if ! btrfs subvolume snapshot "$src" "$TOP$sv" >/dev/null; then mv "$old/system" "$TOP$sv"; rmdir "$old"; return 1; fi
-    printf 'The system as it was before going back to %s' "$n" >"$old/note"
-    # Subvolumes inside the system (systemd makes some) are not part of a
-    # snapshot; they move over as they are.
-    while read -r p; do
-        rel="${p#*"/system/"}"
-        [[ -d "$TOP$sv/$rel" ]] && rmdir "$TOP$sv/$rel" 2>/dev/null
-        mkdir -p "$(dirname "$TOP$sv/$rel")"; mv "$TOP/$p" "$TOP$sv/$rel" 2>/dev/null
-    done < <(btrfs subvolume list -o "$old/system" | sed 's/.* path //')
-    # The number of a subvolume changes; its name does not.
-    sed -i -E 's/,?subvolid=[0-9]+//; s/([[:space:]]),/\1/' "$TOP$sv/etc/fstab"
-    if mountpoint -q /boot && [[ -d "$TOP$sv$BOOTCOPY" ]]; then
-        rsync -rt --delete --exclude=/EFI --exclude=/efi --exclude=/loader --exclude=/grub "$TOP$sv$BOOTCOPY/" /boot/ && say "Kernel files put back."
-    fi
-    # Compared as text: what the kernel is told to mount must be a name too.
-    grep -q 'subvolid=' /proc/cmdline && say "NOTE: this machine's boot options name the subvolume by number. Run  sudo grub-mkconfig -o /boot/grub/grub.cfg  before restarting."
-    b_menu; return 0
-}
-
-# name<TAB>note, newest last
-list() { [[ "$(get mode)" == btrfs ]] && { b_list; return; }; timeshift --list --scripted 2>/dev/null | awk '$1 ~ /^[0-9]+$/ && match($0, /[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}/) {
-           n = substr($0, RSTART, RLENGTH); d = substr($0, RSTART + RLENGTH); sub(/^[ \t]*([OBHDWM]+([ \t]+[OBHDWM])*)?[ \t]*/, "", d); print n "\t" d }'; }
-
-setup() {
-    root setup
-    local m need=0 free why=""
-    m="$(mode)"
-    [[ $m == btrfs ]] || command -v timeshift >/dev/null || fail "Timeshift is not installed:  sudo pacman -S timeshift"
-    [[ -n "$(uuid)" ]] || fail "Could not tell which disk the system is on."
-    if [[ $m == rsync ]]; then
-        [[ "$(fstype)" == btrfs ]] && why="btrfs, but the system is not on a subvolume of its own"
-        say "Measuring the system..."
-        need=$(du -sxk --exclude=/home --exclude=/root --exclude=/timeshift --exclude=/var/cache/pacman --exclude=/var/lib/waydroid --exclude=/swapfile / 2>/dev/null | awk '{print $1}')
-        free=$(df -k --output=avail / | tail -1 | tr -dc 0-9)
-        if (( need * 13 / 10 > free )); then
-            install -d /var/lib/sudosoc; printf 'mode=\nreason=space\nneed_gb=%d\nfree_gb=%d\n' $((need/1048576+1)) $((free/1048576)) >"$STATE"; chmod 644 "$STATE"
-            fail "Not enough room: a copy needs about $((need/1048576+1)) GB and $((free/1048576)) GB are free. Nothing was turned on."
-        fi
-    fi
-    install -d /var/lib/sudosoc
-    if [[ $m == rsync ]]; then
-    install -d /etc/timeshift
-    [[ -f $CONF && ! -f $CONF.sudosoc-backup ]] && cp -a "$CONF" "$CONF.sudosoc-backup"
-    # Timeshift's own schedule stays off: snapshots are taken before changes,
-    # which is when they are worth having.
-    cat >"$CONF" <<EOF
-{
-  "backup_device_uuid" : "$(uuid)",
-  "parent_device_uuid" : "",
-  "do_first_run" : "false",
-  "btrfs_mode" : "false",
-  "include_btrfs_home_for_backup" : "false",
-  "include_btrfs_home_for_restore" : "false",
-  "stop_cron_emails" : "true",
-  "schedule_monthly" : "false",
-  "schedule_weekly" : "false",
-  "schedule_daily" : "false",
-  "schedule_hourly" : "false",
-  "schedule_boot" : "false",
-  "count_monthly" : "2",
-  "count_weekly" : "3",
-  "count_daily" : "5",
-  "count_hourly" : "6",
-  "count_boot" : "5",
-  "date_format" : "%Y-%m-%d %H:%M:%S",
-  "exclude" : [
-    "/home/**",
-    "/root/**",
-    "/var/lib/waydroid/**",
-    "/var/cache/pacman/pkg/**"
-  ],
-  "exclude-apps" : []
-}
-EOF
-    fi
-    { printf 'mode=%s\n' "$m"; [[ $m == btrfs ]] && printf 'subvol=%s\n' "$(main)"; } >"$STATE"; chmod 644 "$STATE"
-    install -d /etc/pacman.d/hooks
-    cat >/etc/pacman.d/hooks/05-sudosoc-snapshot.hook <<'EOF'
-[Trigger]
-Operation = Upgrade
-Type = Package
-Target = *
-
-[Action]
-Description = Taking a snapshot to go back to...
-When = PreTransaction
-Exec = /usr/local/bin/sudosoc-snapshot auto
-EOF
-    if [[ $m == rsync && -z "$(list)" ]]; then say "Taking the first one. It copies about $((need/1048576+1)) GB, so it takes a while; later ones copy only what changed.${why:+ ($why)}"; fi
-    # Not "on" until one has really been taken.
-    if ! take "The first one"; then
-        tail -n 5 /tmp/sudosoc-snapshot.log >&2
-        printf 'mode=\nreason=failed\n' >"$STATE"; rm -f /etc/pacman.d/hooks/05-sudosoc-snapshot.hook
-        fail "The first snapshot failed, so nothing was turned on."
-    fi
-    say "On. A snapshot is taken before every upgrade."
-}
-
-# On btrfs, snapshots can be started straight from the GRUB menu.
-boot_menu() {
-    [[ "$(mode)" == btrfs ]] && command -v grub-btrfsd >/dev/null || return 0
-    install -d /etc/systemd/system/grub-btrfsd.service.d
-    cat >/etc/systemd/system/grub-btrfsd.service.d/sudosoc.conf <<'EOF'
-[Service]
-ExecStart=
-ExecStart=/usr/bin/grub-btrfsd --syslog --timeshift-auto
-EOF
-    systemctl daemon-reload 2>/dev/null
-    systemctl enable --now grub-btrfsd.service >/dev/null 2>&1 || say "The boot menu will not list snapshots: grub-btrfsd did not start."
-}
 
 take() {
     # A kernel on its own boot partition is outside every snapshot, and an

@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""
+sudosoc-startup - how long starting takes, what takes it, and what can wait.
+
+  sudosoc startup              the time, and the slowest services
+  sudosoc startup --json       for programs
+  sudosoc startup later NAME   start it a minute after the desktop is there
+  sudosoc startup stop NAME    do not start it at all
+  sudosoc startup back NAME    as it was
+
+Only services that are known to be harmless to put off can be; the rest is
+shown and left alone.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+STATE = Path("/var/lib/sudosoc/startup.json")
+# name: (what it does, what is lost without it, may it be stopped as well)
+KNOWN = {
+    "NetworkManager-wait-online": ("Waits until the network is up before the rest goes on", "Programs that need the network at once may have to try twice", True),
+    "docker": ("Runs containers", "Containers do not start until you ask for one", True),
+    "containerd": ("The part under Docker", "Docker starts it when it needs it", True),
+    "libvirtd": ("Virtual machines", "Machines do not start by themselves", True),
+    "cups": ("Printing", "Printing starts with the first job", True),
+    "bluetooth": ("Bluetooth", "A Bluetooth keyboard does not work at the login screen", False),
+    "waydroid-container": ("Android", "Android takes longer to open the first time", True),
+    "fwupd": ("Firmware updates", "Nothing: it starts when it is asked", True),
+    "fwupd-refresh": ("Looks for firmware updates", "It looks a little later", True),
+    "man-db": ("The index of the manual pages", "It is made a little later", True),
+    "updatedb": ("The index of file names", "It is made a little later", True),
+    "plocate-updatedb": ("The index of file names", "It is made a little later", True),
+    "pkgfile-update": ("Which package a command is in", "It is made a little later", True),
+    "reflector": ("Looks for fast download servers", "It looks a little later", True),
+    "archlinux-keyring-wkd-sync": ("Renews the keys of the packagers", "It does so a little later", True),
+    "ModemManager": ("Mobile network cards", "A SIM card is found a little later", True),
+    "avahi-daemon": ("Finds printers and machines on the network", "They are found a little later", True),
+    "smb": ("Shares folders with Windows", "Shared folders are there a little later", True),
+    "nmb": ("Names for shared folders", "Shared folders are there a little later", True),
+    "sshd": ("Lets others log in over the network", "Nobody can log in from outside for the first minute", True),
+    "postgresql": ("A database", "It is there a little later", True),
+    "mariadb": ("A database", "It is there a little later", True),
+    "mysqld": ("A database", "It is there a little later", True),
+    "apache2": ("A web server", "It is there a little later", True),
+    "httpd": ("A web server", "It is there a little later", True),
+    "nginx": ("A web server", "It is there a little later", True),
+    "tor": ("The Tor network", "It is there a little later", True),
+    "grub-btrfsd": ("Keeps snapshots in the boot menu", "Snapshots made in the first minute are listed a little later", True),
+    "vmware-vmblock-fuse": ("Dragging files in and out of a VMware window", "It works a little later", True),
+}
+WHY = {
+    "plymouth-quit-wait": "Waits for the splash to end. It costs no time of its own",
+    "systemd-udev-settle": "Waits for every device to report",
+    "systemd-cryptsetup": "Opens the encrypted disk. Most of it is you, typing",
+    "systemd-journal-flush": "Moves the log to the disk",
+    "user@": "Your own session starting",
+    "firewalld": "The firewall",
+    "apparmor": "Loads the rules that keep programs in their place",
+    "auditd": "Writes down what matters for security",
+    "sddm": "The login screen",
+    "dev-": "The disk becoming ready",
+    "systemd-": "Part of the system itself",
+    "sudosoc-mode": "Lab or locked, applied at every start",
+}
+
+
+def ask(*a):
+    try:
+        r = subprocess.run(a, capture_output=True, text=True, timeout=30)
+        return r.stdout if r.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def seconds(t):
+    k = {"h": 3600, "min": 60, "s": 1, "ms": .001, "us": .000001}
+    return round(sum(float(n) * k[u] for n, u in re.findall(r"([\d.]+)(min|ms|us|h|s)\b", t)), 3)
+
+
+def moved():
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def about(name):
+    b = re.sub(r"\.(service|device|mount|socket)$", "", name)
+    if b in KNOWN:
+        return KNOWN[b]
+    return next((w for k, w in WHY.items() if b.startswith(k)), ""), "", None
+
+
+def times():
+    """({part: seconds}, seconds in all)"""
+    o = ask("systemd-analyze", "time").split("\n")[0]
+    parts = {k: seconds(v) for v, k in re.findall(r"((?:[\d.]+(?:min|ms|us|h|s)\s?)+)\((\w+)\)", o)}
+    m = re.search(r"= (.*)$", o)
+    return parts, seconds(m[1]) if m else sum(parts.values())
+
+
+def state():
+    parts, total = times()
+    was, rows = moved(), []
+    for r in ask("systemd-analyze", "blame", "--no-pager").splitlines():
+        t, _, name = r.strip().rpartition(" ")
+        if not name.endswith(".service"):
+            continue
+        what, lost, stop = about(name)
+        rows.append({"name": name, "s": seconds(t), "what": what, "lost": lost, "can": stop is not None, "stop": bool(stop), "now": was.get(name, "")})
+    rows.sort(key=lambda r: -r["s"])
+    # What was put off is not among the slow ones any more, but must be findable.
+    for n, how in was.items():
+        if n not in {r["name"] for r in rows}:
+            what, lost, stop = about(n)
+            rows.append({"name": n, "s": 0, "what": what, "lost": lost, "can": True, "stop": bool(stop), "now": how})
+    chain = [re.sub(r"^[^\w@]*", "", x).split(" ")[0] for x in ask("systemd-analyze", "critical-chain", "--no-pager").splitlines()[3:] if "+" in x]
+    for r in rows:
+        r["holds"] = r["name"] in chain         # the rest really waited for it
+    return {"parts": parts, "total": total, "rows": rows[:25] + [r for r in rows[25:] if r["now"]]}
+
+
+def change(what, name):
+    name = name if name.endswith(".service") else name + ".service"
+    _, _, stop = about(name)
+    if stop is None or (what == "stop" and not stop):
+        sys.exit(f"{name} is not one that can safely be {'stopped' if what == 'stop' else 'put off'}.")
+    if os.geteuid():
+        os.execvp("sudo", ["sudo", sys.executable, os.path.realpath(__file__), what, name])
+    was, base = moved(), name.removesuffix(".service")
+    timer = f"sudosoc-later@{base}.timer"
+
+    def ctl(*a):
+        return subprocess.run(["systemctl", *a]).returncode
+    if what == "back":
+        if name not in was:
+            print("It was not changed from here.")
+            return 0
+        ctl("disable", "--quiet", timer)
+        code = ctl("enable", "--quiet", name)
+        was.pop(name)
+    else:
+        if name not in was and ask("systemctl", "is-enabled", name).strip() not in ("enabled", "enabled-runtime"):
+            sys.exit(f"{name} is started by something else that needs it, so it cannot be put off from here.")
+        code = ctl("disable", "--quiet", name)
+        code = code or ctl("enable" if what == "later" else "disable", "--quiet", timer)
+        if code == 0:
+            was[name] = what
+    if code == 0:
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        STATE.write_text(json.dumps(was))
+        STATE.chmod(0o644)
+        print({"later": "It will start a minute after the desktop.", "stop": "It will not start by itself.", "back": "It starts as it did before."}[what])
+    return code
+
+
+def main(a):
+    if a[:1] == ["--json"]:
+        json.dump(state(), sys.stdout)
+        return 0
+    if len(a) == 2 and a[0] in ("later", "stop", "back"):
+        return change(*a)
+    if a:
+        print(__doc__.strip())
+        return 0 if a[0] in ("help", "-h", "--help") else 2
+    s = state()
+    print(f"\n  Started in {s['total']:.1f} s" + "".join(f"  {k} {v:.1f}" for k, v in s["parts"].items()) + "\n")
+    for r in s["rows"][:15]:
+        print(f"  {r['s']:6.1f} s  {r['name']:<42} {r['now'] and '[' + r['now'] + '] ' or ''}{r['what']}")
+    print("\n  Many run side by side, so these do not add up to the total.\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

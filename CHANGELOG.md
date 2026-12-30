@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+**Added**
+- The installer looks at the machine and brings what it needs: the processor's
+  corrections, NVIDIA's driver for GTX 16, RTX 20 and newer, sound firmware,
+  firmware updates, power modes, and ASUS laptop controls. `sudosoc hardware`.
+- A spare kernel (linux-lts), one line below the usual one in the boot menu.
+- Memory that is kept compressed, and a program that is closed, by name, before
+  a full memory brings the whole machine to a stop.
+- Settings > Power: power modes, the battery, and hibernating. It is off until
+  you turn it on, and is tried once to see that the machine comes back.
+- Settings > Start-up: how long starting takes, what takes it, and what can wait
+  a minute or stay off.
+- Settings > What changed: every program that came, went or was updated and every
+  changed file under /etc, with who did it and the way back. Files that hold
+  passwords or keys are never copied. `sudosoc history`.
+- A program can be started on the stronger of two graphics cards, once from its
+  right-click menu or always.
+
+**Fixed**
+- Snapshots on a disk that is not btrfs could be refused for want of room when
+  there was enough: an old copy of the code sat below the new one.
+
 **Removed**
 - GNOME and Hyprland from the installer. SUDOSOC OS is built on KDE Plasma, and
   the other two never had the menu, the bar or the dock. A machine that has one

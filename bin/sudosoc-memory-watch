@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Says so when a program was closed because the memory ran out.
+
+systemd-oomd does the closing, before the machine stops answering. Without
+this, the program would simply be gone and nobody would know why.
+"""
+import re
+import subprocess
+
+KILLED = re.compile(r"Killed (\S+) due to (.*)")
+
+
+def name(cgroup):
+    unit = cgroup.rstrip("/").rsplit("/", 1)[-1]
+    n = re.sub(r"\.(scope|service)$", "", unit).encode().decode("unicode_escape", "replace")
+    n = re.sub(r"^(app|dbus|flatpak)-", "", n)
+    n = re.sub(r"(@[\w-]+|-\d+)$", "", n)
+    n = n.rsplit(".", 1)[-1] if n.count(".") > 1 else n
+    return n.replace("-", " ").strip().capitalize() or "A program"
+
+
+def main():
+    p = subprocess.Popen(["journalctl", "-q", "-f", "-n0", "-o", "cat", "-u", "systemd-oomd.service"], stdout=subprocess.PIPE, text=True)
+    for row in p.stdout:
+        if m := KILLED.search(row):
+            subprocess.run(["notify-send", "-a", "SUDOSOC OS", "-u", "critical", "-i", "dialog-warning", f"{name(m[1])} was closed",
+                            "The memory was full and everything had begun to stand still. It was the one that used the most."])
+
+
+if __name__ == "__main__":
+    main()

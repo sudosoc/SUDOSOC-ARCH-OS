@@ -59,6 +59,24 @@ FILES=(
     /usr/local/bin/sudosoc-snapshot
     /usr/local/bin/sudosoc-update
     /usr/local/bin/sudosoc-share
+    /usr/local/bin/sudosoc-hardware
+    /usr/local/bin/sudosoc-hibernate
+    /usr/local/bin/sudosoc-startup
+    /usr/local/bin/sudosoc-history
+    /etc/grub.d/11_sudosoc
+    /etc/systemd/zram-generator.conf
+    /etc/sysctl.d/90-sudosoc-memory.conf
+    /etc/tmpfiles.d/sudosoc-memory.conf
+    /etc/systemd/user/app.slice.d/50-sudosoc.conf
+    /etc/systemd/oomd.conf.d/50-sudosoc.conf
+    /etc/systemd/user/sudosoc-memory-watch.service
+    /etc/systemd/user/graphical-session.target.wants/sudosoc-memory-watch.service
+    /etc/systemd/system/sudosoc-later@.timer
+    /etc/systemd/system/sudosoc-history.service
+    /etc/systemd/system/sudosoc-history.timer
+    /etc/systemd/system/timers.target.wants/sudosoc-history.timer
+    /usr/lib/systemd/system-sleep/sudosoc
+    /etc/pacman.d/hooks/99-sudosoc-history.hook
     /usr/local/bin/sudosoc-dock
     /usr/local/bin/sudosoc-bar
     /usr/local/bin/sudosoc-bar-state
@@ -177,11 +195,22 @@ shopt -s nullglob
 FILES+=(/usr/share/wallpapers/SUDOSOC-* /usr/share/color-schemes/SUDOSOC-*.colors)
 shopt -u nullglob
 
+# It has a file on the disk and a word in the boot menu; only it knows both.
+if [[ -s /var/lib/sudosoc/hibernate && -x /usr/local/bin/sudosoc-hibernate ]]; then
+    head "Hibernate"
+    FOUND=$((FOUND + 1))
+    if [[ "$APPLY" == "1" ]]; then sudo /usr/local/bin/sudosoc-hibernate off >/dev/null && gone "its file and boot option"
+    else act "remove its file and boot option"; fi
+fi
+
 head "Files"
 for f in "${FILES[@]}"; do
     [[ -e "$f" ]] || continue
     FOUND=$((FOUND + 1))
     if [[ "$f" == /etc/os-release ]]; then
+        grep -q SUDOSOC "$f" 2>/dev/null || { keep "$f (not ours - left alone)"; continue; }
+    fi
+    if [[ "$f" == /etc/systemd/zram-generator.conf ]]; then
         grep -q SUDOSOC "$f" 2>/dev/null || { keep "$f (not ours - left alone)"; continue; }
     fi
     if [[ "$f" == /etc/issue ]]; then

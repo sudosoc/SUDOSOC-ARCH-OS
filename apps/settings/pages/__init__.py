@@ -12,6 +12,7 @@ from collections import namedtuple
 from .about import About
 from .bar import Bar
 from .boot import Boot
+from .changes import Changes
 from .clock import Clock
 from .dock import Dock
 from .health import Health
@@ -20,9 +21,11 @@ from .look import Themes, Wallpapers
 from .menu_page import Menu
 from .overview import Overview
 from .picture import Picture
+from .power import Power
 from .security import Security
 from .shared import Shared
 from .snapshots import Snapshots
+from .startup import Startup
 from .terminal_page import Terminal
 from .updates import Updates
 
@@ -56,8 +59,8 @@ SECTIONS = (
         K("kcm_users", "Users", "account password"), Picture, K("kcm_regionandlang", "Language", "region format"), Clock,
         K("kcm_access", "Accessibility", "zoom reader sticky"), K("kcm_spellchecking", "Spelling"), K("kcmspellchecking", "Spelling"))),
     Section("Power and start", "preferences-system-power-management", "From switching on to going to sleep", (
-        K("kcm_powerdevilprofilesconfig", "Power", "sleep battery lid suspend"), Boot, K("kcm_smserver", "Leaving", "session logout restore"), K("kcm_sddm", "Login options", "automatic login"))),
-    Section("System", "utilities-system-monitor", "Keep it current, whole and recoverable", (Updates, Snapshots, Health, About)),
+        Power, K("kcm_powerdevilprofilesconfig", "Sleep and lid", "suspend screen dim brightness"), Startup, Boot, K("kcm_smserver", "Leaving", "session logout restore"), K("kcm_sddm", "Login options", "automatic login"))),
+    Section("System", "utilities-system-monitor", "Keep it current, whole and recoverable", (Updates, Snapshots, Changes, Health, About)),
     Section("Hardware", "preferences-devices-cpu", "What is inside this machine, and what it can do", (), (
         ("Processor and memory", (K("kcm_cpu", "Processor", "cpu cores"), K("kcm_memory", "Memory", "ram"), K("kcm_interrupts", "Interrupts"))),
         ("Graphics", (K("kcm_glx", "OpenGL"), K("kcm_vulkan", "Vulkan"), K("kcm_egl", "EGL"), K("kcm_opencl", "OpenCL"), K("kcm_vaapi", "Video decoding", "va-api acceleration"),

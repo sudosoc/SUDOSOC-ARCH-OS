@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 group="${1:-}"
 case "$group" in
-    desktop)  args="--desktop=kde --browser=firefox --only=base,desktop,branding,cursors,settings,recovery" ;;
+    desktop)  args="--desktop=kde --browser=firefox --only=base,hardware,desktop,branding,cursors,settings,recovery" ;;
     windows)  args="--only=base,windows,settings" ;;
     security) args="--only=base,security,hardening,settings" ;;
     android)  args="--android=vanilla --only=base,android,settings" ;;

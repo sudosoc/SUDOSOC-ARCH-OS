@@ -27,6 +27,7 @@ var LIST = [
     { name: "Default programs", icon: "preferences-desktop-default-applications", go: "Defaults" },
     { name: "Updates", icon: "system-software-update", go: "Updates" },
     { name: "Snapshots", icon: "sudosoc-snapshot", go: "Snapshots" },
+    { name: "What changed", icon: "view-history", go: "What changed" },
     { name: "System health", icon: "utilities-system-monitor", go: "Health" },
     { name: "Hardware", icon: "preferences-devices-cpu", go: "Hardware" },
     { name: "Advanced", icon: "systemsettings", go: "Advanced" }

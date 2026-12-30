@@ -43,7 +43,7 @@ Options:
   --desktop=kde|none                  KDE Plasma (default), or no desktop
   --android=gapps|vanilla|none        pick the Android image without being asked
   --browser=firefox|chromium|none     pick the browser without being asked
-  --skip=a,b,c                        skip stages: base desktop windows
+  --skip=a,b,c                        skip stages: base hardware desktop windows
                                       android security hardening branding settings cursors
                                       recovery
   --only=a,b,c                        run ONLY these stages (plus preflight),
@@ -108,6 +108,12 @@ run_stage() {
     [[ "$DRY_RUN" == "1" ]] || mark_stage "$name"
 }
 
+# An update names the parts it knew when it was written. What has been added
+# since belongs to it as well, so that is decided here, by the new version.
+if [[ "${SUDOSOC_UPDATING:-0}" == "1" && -n "$ONLY" ]]; then
+    for _s in hardware; do [[ ",$ONLY," == *",$_s,"* ]] || ONLY+=",$_s"; done
+fi
+
 main() {
     settle_desktop
     start_logging
@@ -137,6 +143,7 @@ main() {
 
     printf '\n%s%s%s\n' "$C_OFFWHITE$C_BOLD" "What will happen:" "$C_RESET"
     _plan_line base      "System update, multilib, AUR helper"
+    _plan_line hardware  "Drivers for this machine, a spare kernel, memory"
     _plan_line desktop   "Desktop: $(desktop_name), browser: ${BROWSER:-none}"
     _plan_line windows   "Windows layer: Wine + Bottles + Proton-GE"
     _plan_line android   "Android layer: Waydroid (${ANDROID:-none})"
@@ -166,6 +173,7 @@ main() {
     fi
 
     run_stage base      step_base
+    run_stage hardware  step_hardware
     run_stage desktop   step_desktop
     run_stage windows   step_windows
     run_stage android   step_android

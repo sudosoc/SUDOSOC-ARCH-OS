@@ -202,13 +202,32 @@ def run(pkg):
     os.execvp(term, [term, "-e", "bash", "-c", text])
 
 
+def strong():
+    """Is there a second graphics card to send a program to?"""
+    if not shutil.which("sudosoc-hardware"):
+        return False
+    return "two_cards=yes" in subprocess.run(["sudosoc-hardware", "status"], capture_output=True, text=True).stdout
+
+
+def on_strong(i):
+    """Start a program from the menu on the stronger graphics card, this once."""
+    import entry_editor
+    import open_with
+    f, _ = entry_editor.find(i)
+    if not f:
+        print(f"There is no program called {i}.", file=sys.stderr)
+        return 1
+    cmd = [x for x in open_with.command(entry_editor.read(f).get("Exec", ""), [""]) if x]
+    os.execvp("sudosoc-hardware", ["sudosoc-hardware", "strong", *cmd])
+
+
 def main(a):
     cmd, rest = (a[0] if a else "list"), a[1:]
     if cmd in ("-h", "--help", "help"):
         print(__doc__.strip())
         return 0
     if cmd == "data":                       # for the widgets
-        print(json.dumps({"kinds": kinds(), **tools()}, separators=(",", ":")))
+        print(json.dumps({"kinds": kinds(), "strong": strong(), **tools()}, separators=(",", ":")))
         return 0
     if cmd == "tools":
         t, words = tools(), " ".join(rest).lower()
@@ -221,6 +240,8 @@ def main(a):
                         print(f"  {'*' if t['tools'][n][1] else ' '} {n:24}{t['tools'][n][0][:80]}")
         print("\n* installed.  Open or get one:  sudosoc menu run <name>")
         return 0
+    if cmd == "strong" and rest:
+        return on_strong(rest[0])
     if cmd == "run" and rest:
         return run(rest[0])
     if cmd == "edit" and rest:

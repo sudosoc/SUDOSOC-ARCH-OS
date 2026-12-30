@@ -37,15 +37,18 @@ def read(f):
     return dict(re.findall(r"^([\w\-\[\]@.]+)\s*=\s*(.*)$", body, re.M))
 
 
-def write(i, name, icon, exec_, hidden):
-    """A copy with these four, everything else as it was."""
+def write(i, name, icon, exec_, hidden, strong=None):
+    """A copy with these, everything else as it was."""
     f, _ = find(i)
     text = f.read_text(errors="replace")
     head, sep, rest = re.split(r"(^\[(?!Desktop Entry\]))", text, maxsplit=1, flags=re.M) if re.search(r"^\[(?!Desktop Entry\])", text, re.M) else (text, "", "")
     old = read(f)
     if name != old.get("Name"):                 # or a translation of the old one would win
         head = re.sub(r"^Name\[[^\]]+\]=.*\n", "", head, flags=re.M)
-    for k, v in (("Name", name), ("Icon", icon), ("Exec", exec_), ("NoDisplay", "true" if hidden else "false"), (MARK, "true")):
+    rows = [("Name", name), ("Icon", icon), ("Exec", exec_), ("NoDisplay", "true" if hidden else "false"), (MARK, "true")]
+    if strong is not None:                      # the key every desktop reads for this
+        rows.append(("PrefersNonDefaultGPU", "true" if strong else "false"))
+    for k, v in rows:
         line = f"{k}={v}"
         head, n = re.subn(rf"^{k}\s*=.*$", lambda _: line, head, count=1, flags=re.M)
         if not n:
@@ -150,6 +153,11 @@ class Editor(QDialog):
         form.addRow("Name", self.name)
         form.addRow("Command", self.cmd)
         form.addRow("", self.hide_)
+        import menu
+        self.gpu = QCheckBox("Always on the stronger graphics card") if menu.strong() else None
+        if self.gpu:
+            self.gpu.setChecked(e.get("PrefersNonDefaultGPU") == "true")
+            form.addRow("", self.gpu)
         h.addLayout(form, 1)
         v.addLayout(h)
         box = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
@@ -173,7 +181,7 @@ class Editor(QDialog):
     def save(self):
         name, cmd = self.name.text().strip(), self.cmd.text().strip()
         if name and cmd:
-            write(self.i, name, self.icon, cmd, self.hide_.isChecked())
+            write(self.i, name, self.icon, cmd, self.hide_.isChecked(), self.gpu.isChecked() if self.gpu else None)
             self.accept()
 
 

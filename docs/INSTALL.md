@@ -59,7 +59,7 @@ Non-interactive:
 | `--desktop=` | `kde` (default) · `none` for a machine without a desktop |
 | `--android=` | `gapps` · `vanilla` · `none` |
 | `--browser=` | `firefox` (default) · `chromium` · `none` |
-| `--skip=` | comma list of `base,desktop,windows,android,security,hardening,branding,settings,cursors,recovery` |
+| `--skip=` | comma list of `base,hardware,desktop,windows,android,security,hardening,branding,settings,cursors,recovery` |
 | `--only=` | run only these stages, e.g. `--only=security` to redo one part |
 | `--restart` | ignore what an earlier run finished and do every stage again |
 | `--yes` | accept the default for every prompt |
