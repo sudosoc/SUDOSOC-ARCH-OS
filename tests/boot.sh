@@ -31,6 +31,7 @@ useradd -m -G wheel,systemd-journal tester; echo \"tester ALL=(ALL) NOPASSWD: AL
 mkdir -p /var/lib/systemd/linger; touch /var/lib/systemd/linger/tester
 mv /root/sudosoc /home/tester/sudosoc; chown -R tester: /home/tester/sudosoc
 sed -i \"s/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT=\\\"console=ttyS0 loglevel=4\\\"/; s/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=1/; s/^#\\?GRUB_DEFAULT=.*/GRUB_DEFAULT=saved/\" /etc/default/grub
+sed -i \"s/ autodetect//\" /etc/mkinitcpio.conf; mkinitcpio -P >/dev/null 2>&1 || true
 grub-install --target=i386-pc $loop >/dev/null 2>&1
 grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1
 cd /home/tester/sudosoc; runuser -u tester -- ./install.sh --only=hardware,recovery --yes 2>&1 | sed \"s/\\x1b\\[[0-9;]*m//g\" | grep -E \"\\[ok\\]|\\[!\\]|\\[x\\]|\\[--\\]\"
@@ -39,8 +40,8 @@ printf \"[Unit]\nDescription=The test\nAfter=multi-user.target user@1000.service
 systemctl enable -q boot-inside.service; systemctl mask -q serial-getty@ttyS0.service
 "'
 
-start() { timeout "${2:-420}" qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp 2 -m 2048 -drive "file=$disk,if=virtio,format=raw" -display none -serial "file:$work/$1.log" -no-reboot -nic none || true
-          sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r//g' "$work/$1.log" | grep -aE '^(\[ok\]|\[x\]|::)' || { echo "Start $1 said nothing. The end of it:"; tail -c 3000 "$work/$1.log"; }; }
+start() { timeout 300 qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp 2 -m 2048 -drive "file=$disk,if=virtio,format=raw" -display none -serial "file:$work/$1.log" -no-reboot -nic none || true
+          sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r//g' "$work/$1.log" | grep -aE '^(\[ok\]|\[x\]|::)' || { echo "Start $1 said nothing. The end of it:"; tail -c 3000 "$work/$1.log"; exit 1; }; }
 for n in 1 2 3 4 5; do echo "== start $n"; start "$n"; done
 cat "$work"/*.log | tr -d '\r' >"$work/all.txt"
 if grep -aq '^\[x\]' "$work/all.txt" || ! grep -aq '^:: finished' "$work/all.txt"; then echo "boot: something is wrong"; exit 1; fi
