@@ -25,7 +25,7 @@ mount -o subvol=@ ${loop}p2 /mnt; mkdir -p /mnt/home /mnt/var/log
 mount -o subvol=@home ${loop}p2 /mnt/home; mount -o subvol=@log ${loop}p2 /mnt/var/log
 pacstrap -c /mnt base linux grub btrfs-progs mkinitcpio sudo git python >/dev/null
 id=$(blkid -s UUID -o value ${loop}p2)
-genfstab -U /mnt | sed "s#^/dev/loop[0-9a-z]*#UUID=$id#" >/mnt/etc/fstab
+genfstab -U /mnt | grep -v "[[:space:]]swap[[:space:]]" | sed "s#^/dev/loop[0-9a-z]*#UUID=$id#" >/mnt/etc/fstab
 [ -e /mnt/etc/pacman.conf ] || cp /etc/pacman.conf /mnt/etc/; grep -q "^Server" /mnt/etc/pacman.d/mirrorlist || cp /etc/pacman.d/mirrorlist /mnt/etc/pacman.d/
 cp -r /src /mnt/root/sudosoc
 arch-chroot /mnt bash -euc "

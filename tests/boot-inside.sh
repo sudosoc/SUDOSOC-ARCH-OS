@@ -6,7 +6,7 @@ exec > >(while IFS= read -r l; do printf "%s\n" "$l" >/dev/ttyS0; done) 2>&1
 mark=/var/lib/boot-step; step="$(cat $mark 2>/dev/null || echo 1)"
 t() { local n="$1" o; shift; if o="$("$@" 2>&1)"; then echo "[ok] $n"; else echo "[x]  $n"; echo "$o" | tail -15; fi; }
 st() { local s; s="$(sudosoc-hibernate status)"; grep -qx "$1" <<<"$s" || { echo "$s"; return 1; }; }
-next() { echo "$1" >$mark; sync; }
+next() { echo "$1" >$mark; sync; sleep 1; }
 for _ in $(seq 60); do systemctl is-system-running 2>/dev/null | grep -q 'running\|degraded' && break; sleep 1; done
 echo; echo ":: step $step, kernel $(uname -r)"
 case "$step" in
