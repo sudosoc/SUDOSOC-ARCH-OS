@@ -305,3 +305,33 @@ def listen(name, window, go):
         c.readyRead.connect(got)
     server.newConnection.connect(asked)
     server.listen(full)
+
+
+def follow(window, args):
+    """When the theme changes, begin again in the new colours, in the same
+    place: args() is what the program would be started with to come back here.
+    Nothing that is still at work, or not yet applied, is cut off for it."""
+    from PyQt6.QtCore import QFileSystemWatcher
+    from PyQt6.QtWidgets import QApplication
+    STATE.mkdir(parents=True, exist_ok=True)
+    eye, wait = QFileSystemWatcher([str(STATE)], window), QTimer(window)
+    wait.setInterval(900)
+
+    def look():
+        if palette() == PAL:
+            wait.stop()
+            return
+        run = getattr(window, "runner", None)
+        if (run and run.busy()) or getattr(window, "dirty", lambda: False)() or QApplication.activeModalWidget():
+            return
+        wait.stop()
+        os.execv(sys.executable, [sys.executable, sys.argv[0], *args()])
+    wait.timeout.connect(look)
+
+    def told(_=""):
+        if (STATE / "theme").exists():
+            eye.addPath(str(STATE / "theme"))       # a file that is replaced is forgotten
+        wait.start()
+    eye.directoryChanged.connect(told)
+    eye.fileChanged.connect(told)
+    told()

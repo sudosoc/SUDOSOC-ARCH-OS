@@ -23,6 +23,8 @@
 - 138 line icons of our own, in the system's menus, trays and power buttons too.
 - The programs button can stand anywhere on the dock, with a picture, keys and a
   background of your choice.
+- Popups of our own, also for files being copied, with pause and stop.
+- Our windows that are open follow a change of theme by themselves.
 - Every theme has a day half, with four wallpapers made for it. Every button says what it does when pointed at.
 
 **Changed**

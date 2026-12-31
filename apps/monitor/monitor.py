@@ -760,6 +760,7 @@ def main():
     skin.dress(app)
     w = Monitor()
     skin.listen("monitor", w, w.go)
+    skin.follow(w, lambda: [PAGES[max(0, w.nav.currentRow())].key])
     w.show()
     w.go(want)
     return app.exec()

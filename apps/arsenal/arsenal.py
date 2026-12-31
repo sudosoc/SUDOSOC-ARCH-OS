@@ -948,6 +948,7 @@ def main():
     skin.dress(app)
     w = Arsenal()
     skin.listen("arsenal", w, w.asked)
+    skin.follow(w, lambda: [want] if want else [])
     w.show()
     if want:
         w.asked(want)

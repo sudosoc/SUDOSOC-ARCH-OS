@@ -363,6 +363,9 @@ class Settings(QWidget):
             self.nav.blockSignals(False)
         return True
 
+    def dirty(self):
+        return bool(getattr(self.pages.get(self.here, (None,))[0], "dirty", False))
+
     def closeEvent(self, e):
         if self.runner.busy() and QMessageBox.question(self, "Still working", "Something is still running. Close anyway? It will be stopped.") != QMessageBox.StandardButton.Yes:
             e.ignore()
@@ -458,6 +461,7 @@ def main():
     skin.dress(app)
     w = Settings()
     skin.listen("settings", w, w.go)
+    skin.follow(w, lambda: [w.here[1]])
     if want and not w.go(want):
         w.find.setText(want)
     w.show()
