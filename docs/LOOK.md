@@ -108,12 +108,13 @@ Programs with a logo of their own (Firefox, Wireshark, Krita...) keep it.
 | Set | Pictures |
 |---|---|
 | With the mark | crest, reactor, smoke, silk, skyline, orbit, mesh, vault, cubes, hive, plates, spectrum, shell, stillness |
+| By day | porcelain, morning, contour, draft |
 | Landscapes | blood-moon, eclipse, deep-blue, red-line, still-water, ash |
 | Cyber | threat-map, operator, hexdump, fingerprint, radar, bastion, circuit, rain, ghost, tunnel |
 | Neon and colour | neon-city, neon-grid, swarm, streams, girih, blueprint |
 
 All are drawn at 3840 x 2160 by the code in `branding/wallpapers/src`: `make-set.py`
-makes the first set, `cyber-set.py` the cyber and neon ones.
+makes the first set, `cyber-set.py` the cyber and neon ones, `day-set.py` those for the day.
 
 ## Settings, and the right click menu
 

@@ -23,7 +23,7 @@
 - 138 line icons of our own, in the system's menus, trays and power buttons too.
 - The programs button can stand anywhere on the dock, with a picture, keys and a
   background of your choice.
-- Every theme has a day half. Every button says what it does when pointed at.
+- Every theme has a day half, with four wallpapers made for it. Every button says what it does when pointed at.
 
 **Changed**
 - One system monitor: ours. Ctrl+Shift+Esc opens it, and Plasma's is gone.

@@ -76,6 +76,7 @@ class Wallpapers(Page):
     title, icon, about = "Wallpapers", "preferences-desktop-wallpaper", "Click a picture to use it"
     words = "wallpaper background picture desktop image"
     SETS = (("With the mark", "crest reactor smoke silk skyline orbit mesh vault cubes hive plates spectrum shell stillness"),
+            ("By day", "porcelain morning contour draft"),
             ("Cyber", "threat-map operator hexdump fingerprint radar bastion circuit rain ghost tunnel"),
             ("Neon and colour", "neon-city neon-grid swarm streams girih blueprint"), ("Landscapes", "blood-moon eclipse deep-blue red-line still-water ash"))
 
