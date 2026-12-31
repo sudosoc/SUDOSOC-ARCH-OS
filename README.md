@@ -41,6 +41,9 @@ sudosoc hardware           what this machine is made of, and its drivers
 sudosoc arsenal [words]    find programs and security tools, install, remove
 sudosoc dock               what is on the dock, and how it hides
 sudosoc bar                what the top bar shows, and where
+sudosoc keys               every shortcut on one board
+sudosoc fix <problem>      no sound, no internet, a printer: why, and a way out
+sudosoc clean              where the room on the disk went, and what can go
 sudosoc menu               the menu, and the security tools in it
 sudosoc monitor            everything the machine is doing
 sudosoc theme set <id>     change everything on screen at once

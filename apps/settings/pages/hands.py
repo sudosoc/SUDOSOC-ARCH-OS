@@ -97,6 +97,8 @@ class Screen(Drawing):
         p.drawPolygon(plate_path(f.width(), f.height(), 16))
         p.restore()
         # the foot
+        p.setPen(QPen(QColor(PAL["border"]), 2))
+        p.setBrush(QColor(PAL["bg"]))
         m = f.center().x()
         p.drawPolygon(QPolygonF([QPointF(m - 34, f.bottom()), QPointF(m + 34, f.bottom()), QPointF(m + 58, f.bottom() + 20), QPointF(m - 58, f.bottom() + 20)]))
         glyph("mark", 44, PAL["muted"]).paint(p, int(m - 22), int(f.center().y() - 22), 44, 44)
@@ -176,7 +178,7 @@ class Fingers(Drawing):
 
 
 class Hands(Page):
-    title, icon, about = "Gestures and corners", "sudosoc-glyph-hand", "What the corners of the screen and the fingers on the touchpad do"
+    title, icon, about = "Gestures", "sudosoc-glyph-hand", "What the corners of the screen and the fingers on the touchpad do"
     words = "hot corners edges touchpad swipe pinch gesture fingers command trigger"
 
     def build(self):

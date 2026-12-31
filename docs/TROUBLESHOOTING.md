@@ -8,6 +8,14 @@ sudosoc            # how things stand
 sudosoc doctor     # the full report, saved to a file you can share
 ```
 
+## Start here
+
+**Settings > System > Fix a problem**: say what does not work - sound, internet,
+Bluetooth, the screen, the printer, everything slow, no room. It looks step by
+step, says what the cause is, and asks before it repairs anything. In a terminal:
+`sudosoc fix sound`. When the network goes and does not come back, it offers
+itself. Where the room on the disk went, and what can go: *Clean up*, beside it.
+
 ## If an update broke something
 
 Ctrl+Alt+F3 if there is no desktop, log in, then:

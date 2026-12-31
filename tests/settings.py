@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT, out = Path(__file__).resolve().parent.parent, Path(sys.argv[1])
 os.environ["XDG_STATE_HOME"] = str(out)
 sys.argv = ["test"]
-sys.path[:0] = [str(ROOT / d) for d in ("apps/settings", "apps/common", "apps/welcome", "apps/arsenal", "apps/monitor")]
+sys.path[:0] = [str(ROOT / d) for d in ("apps/settings", "apps/common", "apps/welcome", "apps/arsenal", "apps/monitor", "apps/preview")]
 import sudosoc_settings as app  # noqa: E402
 
 failed = []
@@ -128,6 +128,59 @@ c.show()
 settle()
 if open_with.command('foo %U --x "a b" %i', ["/t/a b", "/t/c"]) != ["foo", "/t/a b", "/t/c", "--x", "a b"]:
     failed.append("Open with builds the wrong command")
+# the preview: a picture, a text, a list of an archive, and something that lies
+import zipfile  # noqa: E402
+import preview  # noqa: E402
+d = out / "look"
+d.mkdir(exist_ok=True)
+(d / "a.py").write_text('"""Several\nlines."""\nx = 1  # one\n')
+(d / "b.txt").write_bytes("caf\u00e9".encode("cp1252"))
+with zipfile.ZipFile(d / "c.zip", "w") as z:
+    z.write(d / "a.py", "a.py")
+(d / "d.pdf.exe").write_bytes(b"MZ" + bytes(500))
+preview.QPixmap(40, 30).save(str(d / "e.png"))
+p = preview.Preview([d / "a.py"])
+p.show()
+if len(p.files) < 4:
+    failed.append(f"The preview sees {len(p.files)} files beside it")
+for n in range(len(p.files)):
+    end = time.time() + 1
+    while time.time() < end:
+        settle(1)
+    now = p.stage.currentWidget()
+    seen = now.toPlainText() if hasattr(now, "toPlainText") else ""
+    if {"a.py": "x = 1", "b.txt": "caf\u00e9"}.get(p.file.name, "") not in seen:
+        failed.append(f"The preview of {p.file.name} shows {seen[:40]!r}")
+    if p.file.name == "d.pdf.exe" and p.warn.isHidden():
+        failed.append("The preview does not warn of two extensions")
+    p.step(1)
+p.close()
+# the board of shortcuts, with a desktop made up
+import board  # noqa: E402
+import keys  # noqa: E402
+if keys.spell([[int(app.Qt.Key.Key_Meta), 0, 0, 0], 16777250]) != ["Meta", "Meta"] or keys.number("Ctrl+Shift+Esc") != (app.Qt.KeyboardModifier.ControlModifier | app.Qt.KeyboardModifier.ShiftModifier).value | app.Qt.Key.Key_Escape.value:
+    failed.append(f"Keys are read wrongly: {keys.spell([[int(app.Qt.Key.Key_Meta), 0, 0, 0]])} {keys.number('Ctrl+Shift+Esc')}")
+keys.every = lambda: [{"id": f"i{n}", "comp": "kwin", "of": "KWin", "name": f"Thing {n}", "keys": [f"Meta+F{n % 12 + 1}"] if n % 3 else [], "first": [], "page": "Windows" if n < 30 else "Programs", "raw": "x"} for n in range(60)]
+b = board.Board()
+b.show()
+settle()
+shown = len(b.findChildren(board.Line))
+b.more.setChecked(True)
+settle()
+if (shown, len(b.findChildren(board.Line))) not in ((40, 60), (40, 100)):
+    failed.append(f"The board shows {shown} and then {len(b.findChildren(board.Line))} shortcuts")
+b.close()
+# answers of the commands, on their pages
+pg = w.page("Fix a problem")
+pg.now = "sound"
+pg.fill("sound", json.dumps([{"tone": "bad", "name": "Volume", "says": "Muted.", "label": "Let it be heard", "cmd": ["true"], "root": False, "open": ""}]))
+if pg.rows.count() != 1 or pg.rows.itemAt(0).widget().fix.text() != "Let it be heard":
+    failed.append("A repair has no button")
+pg = w.page("Clean up")
+pg.fill(0, json.dumps({"kinds": [{"id": "trash", "name": "Trash", "about": "x", "then": "y", "size": 5e6, "root": False}]}))
+pg.draw(0, json.dumps({"free": 5, "total": 10, "parts": [{"id": "free", "name": "Free", "size": 5}, {"id": "x", "name": "X", "size": 5}]}))
+if pg.can.count() != 1:
+    failed.append("Clean up lists nothing")
 # an action that fails has to say so in words, and one that works too
 says = []
 w.runner.finished.connect(lambda c, s: (says.append((c, s)), q.quit()))

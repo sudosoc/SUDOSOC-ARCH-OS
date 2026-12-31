@@ -13,6 +13,7 @@ boot menu together.
 ```
 sudosoc-theme list
 sudosoc-theme set arctic      # system files, then this session
+sudosoc-theme light           # by day; dark goes back
 sudosoc-theme off             # plain Plasma and your old panels again
 ```
 
@@ -21,7 +22,29 @@ Its menu sorts programs by where they came from: Linux, Windows or Android. It
 is its own Plasma shell package (`com.sudosoc.desktop`), so the panel layout you
 had before is not modified - `off` brings it back.
 
+Every theme has a day half and a night half that belong together. By day the
+icons, the mark and the glass change with the rest.
+
+## The lock and login screens
+
+**Settings > Look > Lock screen** has twelve designs. Any of them is a start:
+drag the pieces about - clock, date, weather, what is playing, battery, a line of
+your own and more - give each a style, a size and a colour, put your own picture
+behind, and keep it under a name. The login screen can be made to look like it.
+
+```
+sudosoc lock use console        a ready design, or one of yours
+sudosoc lock save mine
+sudosoc lock login              the login screen too
+```
+
 ## The top bar
+
+At its right end are two centres. The first has the switches of every day as
+tiles: network, Bluetooth, protection, sound, light, power. Click one to switch
+it, its arrow to choose, and the pencil to say which there are. The second keeps
+what programs told you, by program, with the month and *Do not disturb*, for an
+hour or until you say. It keeps quiet by itself while you share the screen.
 
 The lamp says how open the machine is: green and Locked, or amber and Lab with
 the time it has left. Click it for the switch, the scope, your address, updates
@@ -42,7 +65,9 @@ sudosoc bar reset
 command of each, its shape, colour, place and size, how running programs are
 marked, and what stands beside them. The button with nine squares, or `Meta+A`,
 stretches the dock into every program, sorted into folders by what they are for.
-Drag one onto another to make a folder, or out of a folder to let it go;
+The button itself can stand anywhere among the programs: drag it. Its picture,
+its keys and what is behind the open drawer - dimmed, blurred, glass - are on the
+same page. Drag one onto another to make a folder, or out of a folder to let it go;
 right-click for the rest.
 
 ```

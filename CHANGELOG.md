@@ -1,5 +1,38 @@
 # Changes
 
+## 0.12.0 - 2026-12-31
+
+**Added**
+- A control centre and a notification centre on the bar, in place of a row of
+  small icons.
+- Settings > System > Fix a problem: finds why there is no sound, no internet, no
+  printer and so on, step by step, and asks before each repair. `sudosoc fix`.
+- Settings > System > Clean up: where the room on the disk went, and what can go,
+  each with what you would notice. `sudosoc clean`.
+- Space in the file manager shows what is in a file. Nothing in it runs.
+- One search for programs, files and what is in them, Settings, actions and
+  security tools by what you want to do.
+- Meta+Shift+T copies words out of anything on the screen, Arabic and English.
+- Meta+/ shows every shortcut on one board, each a click from being another.
+- Settings > Desktop > Gestures: corners, edges and touchpad, each with an action
+  or a command of yours.
+- The welcome asks for the network and your picture, and copies files from a
+  Windows on the same computer.
+- Settings > Look > Lock screen: twelve designs, ten kinds of pieces to place by
+  hand, and the login screen to match.
+- 138 line icons of our own, in the system's menus, trays and power buttons too.
+- The programs button can stand anywhere on the dock, with a picture, keys and a
+  background of your choice.
+- Every theme has a day half. Every button says what it does when pointed at.
+
+**Changed**
+- One system monitor: ours. Ctrl+Shift+Esc opens it, and Plasma's is gone.
+- The box drawn on the desktop with the mouse is ours, in the colours of the theme.
+
+**Fixed**
+- *Switch user* and the on-screen keyboard of the lock screen did nothing.
+- By day some icons stayed white, and parts of the desktop stayed dark.
+
 ## 0.11.0 - 2026-12-31
 
 **Added**

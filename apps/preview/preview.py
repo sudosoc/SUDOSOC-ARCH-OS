@@ -400,7 +400,7 @@ class Preview(QWidget):
                 t = raw.decode(enc)
                 break
             except UnicodeDecodeError as e:
-                if enc == "utf-8" and e.start > len(raw) - 4:       # cut in the middle of a letter
+                if enc == "utf-8" and len(raw) == TEXT and e.start > len(raw) - 4:       # cut in the middle of a letter
                     t = raw[:e.start].decode()
                     break
         if ext in ("md", "markdown"):

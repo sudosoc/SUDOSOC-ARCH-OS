@@ -147,6 +147,11 @@ turn off — you may well have wanted them anyway.
 
 ## After installing
 
+The first login asks a few things: clock and keyboard, network, a look, your
+picture, how closed the system is, and whether to copy your files from a Windows
+on the same computer, which is opened for reading only. Every page can be
+skipped, and *Settings > System > About* opens it again.
+
 Reboot. The binder module and the new user groups both need it.
 
 The first time you log in, Welcome asks for the time zone, the keyboard, a look,

@@ -8,6 +8,8 @@
 #   day.sh paper           prints to a pretend printer and looks at the page
 #   day.sh vpn             an OpenVPN and a WireGuard file go in, on, off, out
 #   day.sh sharing         a folder is shared, read, written to and shut again
+#   day.sh helpers         finding a fault, cleaning up, previews in their box,
+#                          words out of a picture, the search, files of Windows
 #   day.sh doors           what sharing does to the firewall (security group)
 #   day.sh open <pictures> opens files the way a double click does (needs a
 #                          session; tests/session.sh calls this)
@@ -146,6 +148,44 @@ doors)
     lan unshare others && rules | grep -q samba; say $? "And while one is left"
     lan unshare "day 1" && ! rules | grep -q samba; say $? "It shuts with the last"
     lan open phone && rules | grep -q kdeconnect && lan close phone && ! rules | grep -q "kdeconnect\|mdns"; say $? "The phone has a door of its own" ;;
+helpers)
+    make_files
+    for p in sound network bluetooth screen printer slow space; do sudosoc-fix "$p" --json | python3 -c 'import json, sys; l = json.load(sys.stdin); assert l and all(s["says"] for s in l)'; say $? "sudosoc fix $p"; done
+    sudo systemctl stop cups.socket cups.service cups.path 2>/dev/null; sudosoc-fix printer | grep -q "It is off"; say $? "It sees that printing is off"
+    sudo env "PATH=$PATH" sudosoc-fix printer --do 0 && systemctl -q is-active cups.socket; say $? "And its repair turns it on"
+    mkdir -p ~/.cache/thumbnails/large ~/.cache/someprogram; head -c 5000000 /dev/urandom | tee ~/.cache/thumbnails/large/x.png >~/.cache/someprogram/y; echo mine >~/.config/mine
+    sudosoc-clean | grep -q thumbnails; say $? "The small pictures are listed"
+    sudosoc-clean thumbnails cache --yes && [[ ! -e ~/.cache/thumbnails/large && ! -e ~/.cache/someprogram && -e ~/.config/mine ]]; say $? "They go, and settings stay"
+    sudosoc-clean map | grep -q Programs; say $? "The disk is added up"
+    QT_QPA_PLATFORM=offscreen timeout 120 python3 - <<'P'; say $? "A document, a PDF and an archive have a preview"
+import sys, time
+sys.path[:0] = ["/usr/lib/sudosoc/preview", "/usr/lib/sudosoc"]
+import preview as v
+from pathlib import Path
+a = v.QApplication(["x"]); w = v.Preview([Path("/tmp/day") / n for n in ("note.docx", "note.pdf", "sheet.xlsx", "box.zip")]); w.show(); bad = 0
+for n in range(4):
+    end = time.time() + 40
+    while time.time() < end and isinstance(w.stage.currentWidget(), v.QLabel): a.processEvents(); time.sleep(.02)
+    ok = not isinstance(w.stage.currentWidget(), v.QLabel); bad |= not ok
+    print("  ", w.file.name, "shown" if ok else w.stage.currentWidget().text()); w.step(1)
+w.close(); sys.exit(bad)
+P
+    python3 -c 'from PIL import Image, ImageDraw, ImageFont; import glob
+i = Image.new("RGB", (620, 90), "#101114"); ImageDraw.Draw(i).text((14, 24), "Connection refused: port 8443", font=ImageFont.truetype(glob.glob("/usr/share/fonts/**/JetBrains*Regular.ttf", recursive=True)[0], 20), fill="#ddd"); i.save("words.png")'
+    sudosoc-grab words.png | grep -q "refused: port 8443"; say $? "Words are read off a picture"
+    dbus-run-session -- busctl --user call com.sudosoc.search /runner org.kde.krunner1 Match s "scan ports" | grep -q nmap; say $? "The search knows what scans ports"
+    dbus-run-session -- busctl --user call com.sudosoc.search /runner org.kde.krunner1 Match s "wifi" | grep -q "page:Connections"; say $? "And the pages of Settings"
+    # A Windows in a folder: whether a partition is found needs a machine with one.
+    mkdir -p win/Windows win/Users/{Sam/Documents,Public/Documents}; head -c 300000 /dev/urandom >win/Users/Sam/Documents/plan.bin; ln -sfn /nowhere "win/Users/Sam/Documents/My Music"
+    python3 - <<'P'; say $? "Files of Windows are copied, and nothing else"
+import importlib.machinery, importlib.util
+from pathlib import Path
+l = importlib.machinery.SourceFileLoader("b", "/usr/local/bin/sudosoc-bring"); m = importlib.util.module_from_spec(importlib.util.spec_from_loader("b", l)); l.exec_module(m)
+m.disks = lambda: [{"path": "/dev/x", "mountpoint": "/tmp/day/win", "label": "", "fstype": "ntfs", "size": 9}]
+assert [p["name"] for p in m.look()[0]["people"]] == ["Sam"] and m.copy("/dev/x", "../..", ["Documents"]) == 2 and m.copy("/dev/x", "Sam", ["Documents"]) == 0
+t = m.home("Documents") / "From Windows"; assert sorted(p.name for p in t.iterdir()) == ["plan.bin"]
+P
+    ;;
 open)
     out="$2"; make_files
     while read -r f prog; do

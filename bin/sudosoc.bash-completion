@@ -1,7 +1,7 @@
 _sudosoc() {
     local cur="${COMP_WORDS[COMP_CWORD]}" w=""
     if (( COMP_CWORD == 1 )); then
-        w="status settings arsenal dock bar menu monitor terminal scope theme mode everyday vpn lan run android splash update snapshot history hardware hibernate startup open inspect share welcome doctor upgrade version help"
+        w="status settings arsenal dock bar menu monitor terminal lock control keys hands search preview grab bring fix clean scope theme mode everyday vpn lan run android splash update snapshot history hardware hibernate startup open inspect share welcome doctor upgrade version help"
     else
         case "${COMP_WORDS[1]}" in
             settings) w="overview look themes wallpapers desktop display sound network keyboard shortcuts programs everyday vpn windows android shared mode users power boot startup history updates snapshots health about" ;;
@@ -16,7 +16,15 @@ _sudosoc() {
             startup) w="later stop back" ;;
             hardware) w="status packages strong" ;;
             share) w="setup status add" ;;
-            open|inspect) mapfile -t COMPREPLY < <(compgen -f -- "$cur"); return ;;
+            fix) w="sound network bluetooth screen printer slow space" ;;
+            clean) w="map large packages orphans journal crashes thumbnails cache trash flatpak wine build --yes" ;;
+            control) w="wifi bluetooth plane volume mute mic output bright night power vpn day dark" ;;
+            lock) w="use save forget picture login weather test people switch" ;;
+            keys) w="board list set" ;;
+            hands) w="set off reset do" ;;
+            search) w="on off inside leave take again" ;;
+            bring) w="any copy" ;;
+            open|inspect|preview|grab) mapfile -t COMPREPLY < <(compgen -f -- "$cur"); return ;;
             mode) w="locked lab" ;;
             everyday) w="status install later" ;;
             vpn) [[ "${COMP_WORDS[2]}" == add ]] && { mapfile -t COMPREPLY < <(compgen -f -- "$cur"); return; }; w="add on off remove" ;;

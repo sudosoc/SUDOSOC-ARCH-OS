@@ -174,13 +174,14 @@ def says(f, here=None):
 
 
 COMMANDS = (
-    ("Every day", (("sudosoc", "bin/sudosoc"), ("sudosoc update", "bin/sudosoc-update"), ("sudosoc open", "apps/common/open_with.py"), ("sudosoc share", "bin/sudosoc-share"), ("sudosoc everyday", "bin/sudosoc-everyday"), ("sudosoc-filetypes", "bin/sudosoc-filetypes"))),
+    ("Every day", (("sudosoc", "bin/sudosoc"), ("sudosoc update", "bin/sudosoc-update"), ("sudosoc open", "apps/common/open_with.py"), ("sudosoc share", "bin/sudosoc-share"), ("sudosoc everyday", "bin/sudosoc-everyday"), ("sudosoc-filetypes", "bin/sudosoc-filetypes"), ("sudosoc preview", "apps/preview/preview.py"), ("sudosoc grab", "bin/sudosoc-grab"), ("sudosoc search", "bin/sudosoc-search"), ("sudosoc bring", "bin/sudosoc-bring"))),
     ("Networks", (("sudosoc vpn", "bin/sudosoc-vpn"), ("sudosoc lan", "bin/sudosoc-lan"))),
-    ("The desktop", (("sudosoc theme", "bin/sudosoc-theme"), ("sudosoc menu", "apps/common/menu.py"), ("sudosoc dock", "apps/common/dock.py"), ("sudosoc bar", "apps/common/bar.py"),
+    ("The desktop", (("sudosoc theme", "bin/sudosoc-theme"), ("sudosoc menu", "apps/common/menu.py"), ("sudosoc dock", "apps/common/dock.py"), ("sudosoc bar", "apps/common/bar.py"), ("sudosoc control", "bin/sudosoc-control"), ("sudosoc lock", "bin/sudosoc-lock"),
+                     ("sudosoc keys", "apps/common/keys.py"), ("sudosoc hands", "bin/sudosoc-hands"),
                      ("sudosoc terminal", "apps/terminal/sudosoc_terminal.py"), ("sudosoc monitor", "apps/monitor/monitor.py"))),
     ("Security work", (("sudosoc mode", ("installer/stages/55-hardening.sh", "/usr/local/bin/sudosoc-mode")), ("sudosoc scope", "bin/sudosoc-scope"), ("sudosoc inspect", "apps/common/inspect_file.py"))),
     ("This machine", (("sudosoc hardware", "bin/sudosoc-hardware"), ("sudosoc startup", "bin/sudosoc-startup"), ("sudosoc hibernate", "bin/sudosoc-hibernate"))),
-    ("The way back", (("sudosoc snapshot", "bin/sudosoc-snapshot"), ("sudosoc history", "bin/sudosoc-history"), ("sudosoc doctor", "bin/sudosoc-doctor"))),
+    ("The way back", (("sudosoc fix", "bin/sudosoc-fix"), ("sudosoc clean", "bin/sudosoc-clean"), ("sudosoc snapshot", "bin/sudosoc-snapshot"), ("sudosoc history", "bin/sudosoc-history"), ("sudosoc doctor", "bin/sudosoc-doctor"))),
     ("Android", (("sudosoc android", ("installer/stages/40-android.sh", "/usr/local/bin/sudosoc-android")),)),
 )
 

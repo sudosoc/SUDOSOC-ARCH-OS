@@ -40,6 +40,27 @@ LibreOffice, GIMP, OBS, KeePassXC and everything made with GTK.
 *Settings > Look > Other programs* gives any of them its own look back.
 LibreOffice is the exception: its colours are in its own options.
 
+## What is in a file
+
+**Space** in the file manager shows it: a picture, a film, pages of a PDF or an
+office document, code, a font, or the list of an archive. Left and right go to
+the files beside it, Enter opens it. Nothing in the file runs: an office document
+is turned into pages in a box with no network and no macros. At the foot is its
+fingerprint, and a red line says when a file is not what its name claims.
+
+## One search
+
+The menu and `Alt+Space` look in the same places: programs, your files and what
+is written in them, sums, pages of Settings, things to do ("lock", "dark"), and
+security tools by what you want to do. *scan ports* finds Nmap, installed or not.
+**Settings > Desktop > Search** says what is looked through. Hidden folders and
+vaults never are.
+
+## Words from the screen
+
+`Meta+Shift+T`, then drag a box: the words in it are on the clipboard, Arabic and
+English, from a picture, a film or another machine's window. It all happens here.
+
 ## Arsenal
 
 The one place programs and security tools come from. It replaces the separate
@@ -104,9 +125,18 @@ Some entries that did the same job as another are left out of the menu; the
 list, and why, is in `branding/menus/hidden.txt`. To bring one back, delete its
 file from `/usr/local/share/applications`.
 
+## Shortcuts
+
+`Meta+/` shows every shortcut on one board, read from KDE each time. Click one and
+press other keys. `sudosoc keys list` prints them.
+
+**Settings > Desktop > Gestures** has the corners and edges of the screen and the
+touchpad in a drawing. Each does something from a list, or a command of yours.
+The corners are off until you use them.
+
 ## The monitor
 
-`Meta+Esc`, or `sudosoc monitor`. *Needs a look* on the dashboard lists what is
+`Ctrl+Shift+Esc`, `Meta+Esc`, or `sudosoc monitor`. *Needs a look* on the dashboard lists what is
 wrong now, and each line leads to its page. Under *Processes*, amber marks a
 program that runs from a temporary folder, from memory alone, whose file was
 deleted, or that calls itself part of the kernel and is not; point at it for the

@@ -15,12 +15,20 @@
 #   sudosoc monitor [page]     everything the machine is doing
 #   sudosoc terminal ...       the terminal, and how it looks
 #   sudosoc scope ...          the targets security tools may be aimed at
+#   sudosoc lock ...           how the lock and login screens look
+#   sudosoc control ...        network, sound, light and power from one place
+#   sudosoc keys               every shortcut on one board
+#   sudosoc hands ...          corners of the screen and touchpad gestures
+#   sudosoc search ...         what the one search looks through
+#   sudosoc preview <file>     what is in a file, without opening it
+#   sudosoc grab               copy words out of anything on the screen
 #   sudosoc splash [style]     the boot splash
 #   sudosoc update             everything: Arch, Flathub, the AUR and SUDOSOC,
 #                              with a snapshot if you want one, and a check after
 #   sudosoc everyday           a program for each everyday job
 #   sudosoc vpn ...            private networks from the file you were given
 #   sudosoc lan ...            folders, printers and phones on your own network
+#   sudosoc bring              your files from a Windows on this computer
 #   sudosoc snapshot ...       create, restore <name>, setup
 #   sudosoc history            what changed, who did it, and the way back
 #   sudosoc hardware           what this machine is made of, and its drivers
@@ -29,6 +37,8 @@
 #   sudosoc open <file>        choose a Linux, Windows or Android program
 #   sudosoc inspect <file>     what a file really is
 #   sudosoc welcome            the first choices again
+#   sudosoc fix <problem>      no sound, no internet, printer...: why, and a way out
+#   sudosoc clean              where the room on the disk went, and what can go
 #   sudosoc doctor             a full report, for when something is wrong
 #   sudosoc upgrade            the same as update
 #   sudosoc upgrade <part>     one part of the installer again: security, windows
@@ -98,6 +108,7 @@ case "$cmd" in
     terminal)          pass settings sudosoc-terminal "$@" ;;
     scope)             pass settings sudosoc-scope "$@" ;;
     splash)            pass settings build-splash "$@" ;;
+    lock|control|keys|hands|search|preview|grab|bring|fix|clean) pass settings "sudosoc-$cmd" "$@" ;;
     update)            pass recovery sudosoc-update "$@" ;;
     everyday)          pass everyday sudosoc-everyday "$@" ;;
     vpn)               pass everyday sudosoc-vpn "$@" ;;

@@ -10,7 +10,8 @@
 # Printed letters are read well, handwriting is not.
 set -uo pipefail
 case "${1:-}" in -h|--help|help) sed -n '3,10p' "$0" | sed 's/^# \{0,3\}//'; exit 0 ;; esac
-say() { if [[ -t 1 ]]; then echo "$*"; else notify-send -a "Copy text" -i sudosoc-glyph-text "$1" "${2:-}"; fi; }
+said=0; [[ -t 1 || -n "${1:-}" ]] && said=1          # asked in a terminal, or for a file: answer there
+say() { if (( said )); then echo "$*"; else notify-send -a "Copy text" -i sudosoc-glyph-text "$1" "${2:-}"; fi; }
 command -v tesseract >/dev/null || { say "Tesseract is not installed" "sudosoc upgrade settings"; exit 1; }
 tmp="$(mktemp -d)"; trap 'rm -r -- "$tmp"' EXIT
 if [[ -n "${1:-}" ]]; then
@@ -38,6 +39,6 @@ have="$(tesseract --list-langs 2>/dev/null | grep -xE 'eng|ara' | sort -r | past
 text="$(tesseract "$tmp/b.png" - -l "$have" --psm 6 2>/dev/null | sed 's/[[:space:]]*$//' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
 text="${text//[$'\u200e\u200f\f']/}"
 [[ -n "${text//[[:space:]]/}" ]] || { say "No words there" "Try a larger box, with some room around the letters."; exit 1; }
-if command -v wl-copy >/dev/null && [[ -n "${WAYLAND_DISPLAY:-}" ]]; then printf '%s' "$text" | wl-copy
-elif command -v busctl >/dev/null; then busctl --user call org.kde.klipper /klipper org.kde.klipper.klipper setClipboardContents s "$text" >/dev/null; fi
-if [[ -t 1 ]]; then printf '%s\n' "$text"; else say "Copied" "${text:0:220}"; fi
+if command -v wl-copy >/dev/null && [[ -n "${WAYLAND_DISPLAY:-}" ]]; then printf '%s' "$text" | wl-copy 2>/dev/null
+elif [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then busctl --user call org.kde.klipper /klipper org.kde.klipper.klipper setClipboardContents s "$text" >/dev/null; fi
+if (( said )); then printf '%s\n' "$text"; else say "Copied" "${text:0:220}"; fi

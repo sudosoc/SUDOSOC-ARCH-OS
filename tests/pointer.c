@@ -1,4 +1,6 @@
-/* Moves the pointer the way a hand would: pointer X Y [X Y ...] [click] */
+/* Moves the pointer the way a hand would, and presses keys:
+     pointer X Y [X Y ...] [click|down|up] [wait MS] [push DX DY] [keys 125+53]
+   keys are the numbers of linux/input-event-codes.h, held together. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,6 +32,23 @@ int main(int c, char **a)
             usleep(300000);
             org_kde_kwin_fake_input_button(in, 0x110, 1); wl_display_roundtrip(d); usleep(60000);
             org_kde_kwin_fake_input_button(in, 0x110, 0); wl_display_roundtrip(d);
+            continue;
+        }
+        if (!strcmp(a[i], "down") || !strcmp(a[i], "up")) {
+            org_kde_kwin_fake_input_button(in, 0x110, a[i][0] == 'd'); wl_display_roundtrip(d); usleep(60000);
+            continue;
+        }
+        if (!strcmp(a[i], "wait") && i + 1 < c) { usleep(1000 * atoi(a[++i])); continue; }
+        if (!strcmp(a[i], "push") && i + 2 < c) {           /* against an edge, as a hand does that wants something of it */
+            double dx = atof(a[i + 1]), dy = atof(a[i + 2]); i += 2;
+            for (int s = 0; s < 40; s++) { org_kde_kwin_fake_input_pointer_motion(in, wl_fixed_from_double(dx), wl_fixed_from_double(dy)); wl_display_roundtrip(d); usleep(15000); }
+            continue;
+        }
+        if (!strcmp(a[i], "keys") && i + 1 < c) {
+            int k[4], n = 0;
+            for (char *t = strtok(a[++i], "+"); t && n < 4; t = strtok(NULL, "+")) k[n++] = atoi(t);
+            for (int s = 0; s < n; s++) { org_kde_kwin_fake_input_keyboard_key(in, k[s], 1); wl_display_roundtrip(d); usleep(40000); }
+            for (int s = n; s--;) { org_kde_kwin_fake_input_keyboard_key(in, k[s], 0); wl_display_roundtrip(d); usleep(40000); }
             continue;
         }
         double x = atof(a[i]), y = atof(a[++i]);
