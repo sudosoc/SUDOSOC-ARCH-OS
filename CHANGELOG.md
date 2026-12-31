@@ -6,6 +6,16 @@
 - [os.sudosoc.com](https://os.sudosoc.com): the guides, a manual of every command,
   hardware, changes and the licence, made from this repository (`site/build.py`).
 - How to put the system on an external disk, in docs/INSTALL.md.
+- A program for each everyday job: video, music, office, mail, notes, pictures,
+  recording, passwords, remote screens, torrents, scanning. A machine that is
+  updated is asked first. `sudosoc everyday`.
+- About a thousand kinds of file open in the right program. Your own choices win.
+- Firefox, Thunderbird, LibreOffice, GIMP, OBS, KeePassXC and GTK programs follow
+  the theme. Settings > Look > Other programs gives one its own look back.
+- Settings > Network: VPN from a file, folders shared with other machines,
+  printers and scanners. Each opens its door in the firewall and shuts it again.
+- Settings > System > File backup: your own files on an external disk.
+- A test that lives through an ordinary day, which every release has to pass.
 
 **Fixed**
 - On a fresh Arch the download mirrors were not ranked by speed: the program that

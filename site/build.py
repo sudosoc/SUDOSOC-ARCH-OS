@@ -174,7 +174,8 @@ def says(f, here=None):
 
 
 COMMANDS = (
-    ("Every day", (("sudosoc", "bin/sudosoc"), ("sudosoc update", "bin/sudosoc-update"), ("sudosoc open", "apps/common/open_with.py"), ("sudosoc share", "bin/sudosoc-share"))),
+    ("Every day", (("sudosoc", "bin/sudosoc"), ("sudosoc update", "bin/sudosoc-update"), ("sudosoc open", "apps/common/open_with.py"), ("sudosoc share", "bin/sudosoc-share"), ("sudosoc everyday", "bin/sudosoc-everyday"), ("sudosoc-filetypes", "bin/sudosoc-filetypes"))),
+    ("Networks", (("sudosoc vpn", "bin/sudosoc-vpn"), ("sudosoc lan", "bin/sudosoc-lan"))),
     ("The desktop", (("sudosoc theme", "bin/sudosoc-theme"), ("sudosoc menu", "apps/common/menu.py"), ("sudosoc dock", "apps/common/dock.py"), ("sudosoc bar", "apps/common/bar.py"),
                      ("sudosoc terminal", "apps/terminal/sudosoc_terminal.py"), ("sudosoc monitor", "apps/monitor/monitor.py"))),
     ("Security work", (("sudosoc mode", ("installer/stages/55-hardening.sh", "/usr/local/bin/sudosoc-mode")), ("sudosoc scope", "bin/sudosoc-scope"), ("sudosoc inspect", "apps/common/inspect_file.py"))),

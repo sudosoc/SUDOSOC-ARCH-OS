@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 group="${1:-}"
 case "$group" in
-    desktop)  args="--desktop=kde --browser=firefox --only=base,hardware,desktop,branding,cursors,settings,recovery" ;;
+    desktop)  args="--desktop=kde --browser=firefox --only=base,hardware,desktop,everyday,branding,cursors,settings,recovery" ;;
     windows)  args="--only=base,windows,settings" ;;
     security) args="--only=base,security,hardening,settings" ;;
     android)  args="--android=vanilla --only=base,android,settings" ;;
@@ -45,6 +45,9 @@ if grep -F '[--]' install.log | grep -vE "$allowed"; then echo "^ these should h
 echo "== installed"; as bash tests/inside.sh "$group" installed || bad=1
 docker restart -t 60 "$box" >/dev/null; settle
 echo "== after a restart"; as bash tests/inside.sh "$group" rebooted || bad=1
+if [[ "$group" == desktop ]]; then
+    for part in kinds paper vpn sharing; do echo "== an ordinary day: $part"; docker exec -u tester -w /home/tester/sudosoc -e TERM=dumb -e LANG=C.UTF-8 -e HOME=/home/tester -e USER=tester "$box" timeout 900 bash tests/day.sh "$part" || bad=1; done
+fi
 if [[ "$group" == desktop ]] && compgen -G '/dev/dri/*' >/dev/null; then
     echo "== a real session"
     docker exec "$box" pacman -S --noconfirm --needed wayland plasma-wayland-protocols gcc spectacle >/dev/null

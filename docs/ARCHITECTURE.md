@@ -8,7 +8,8 @@ installer/
   stages/NN-name.sh     one file per stage, sourced in order
 bin/                    commands: sudosoc, sudosoc-theme, sudosoc-doctor,
                         sudosoc-update, sudosoc-snapshot, sudosoc-share,
-                        sudosoc-scope, build-splash, build-grub, build-bridges
+                        sudosoc-scope, sudosoc-everyday, sudosoc-filetypes, sudosoc-vpn,
+                        sudosoc-lan, build-splash, build-grub, build-bridges
 apps/
   arsenal/              the store: store.py knows what there is and where from,
                         cards.py draws the grid, words.py has both languages
@@ -25,6 +26,7 @@ branding/
   identity/             core.py holds the colours, the corner and the mark;
                         art.py draws the icons; gen_*.py turn a palette into files
   shell/                login, lock, power, startup, launcher, drawer, top bar, panel layout
+  looks/                what makes Firefox and Thunderbird read our colours
   avatars/              account pictures: packs.py draws them, gen.py makes the files
   menus/                right click entries and the Create New templates
   boot/ cursors/ fonts/ sounds/ terminal/ wallpapers/
@@ -75,9 +77,14 @@ Monday, because Arch moves even when this project does not. It also starts a rea
 pretend graphics card, moves the pointer, and keeps the pictures. A container has
 no boot menu and no Android, so those are still checked by hand.
 
+`tests/day.sh` is an ordinary day, part of the `desktop` group: a real file of
+each kind opens in the program it should, a page comes out of a pretend printer,
+VPN files go in, a folder is shared and shut again. Nothing is released unless
+it passes.
+
 `tests/boot.sh` makes a disk with Arch on btrfs and starts it five times in a
 virtual machine: which kernel comes up, the spare one, a full memory, hibernating
-and coming back. It needs `/dev/kvm`, and runs with the full installs.
+and coming back, and a broken update undone from a snapshot. It needs `/dev/kvm`, and runs with the full installs.
 
 ## Where things end up
 

@@ -224,6 +224,55 @@ def search(k):
 def fonts(k):
     return k.under() + k.r(4, 10, 40, 44, "W", 7) + k.p("M24,17 L37,46 H31 L28.6,40 H19.4 L17,46 H11 Z M24,28 L21.4,35 H26.6 Z", k.ink, extra='fill-rule="evenodd"') + k.badge("text_fields", "R", 36, 33, 26)
 
+# ------------------------------------------------------------------ everyday work
+# One sheet of paper, and what goes on it: the office programs are a family.
+def writer(k):
+    return k.paper(k.r(17, 12, 17, 3.6, k.line) + k.lines(17, 20, (29, 29, 24, 29, 18), 5.6) + k.r(17, 48, 11, 3, "B")) + k.badge("edit", "B", 38, 35, 24)
+
+def calc(k):
+    grid = k.r(16, 18, 32, 34, "#FFFFFF", stroke="#8B8F97", w=1.4) + k.r(16, 18, 32, 7, "E")
+    grid += k.p("M16,32 H48 M16,39 H48 M16,46 H48 M26,18 V52 M37,18 V52", stroke="#8B8F97", w=1.4) + k.r(26.7, 32.7, 9.6, 5.6, k.line)
+    return k.paper(grid)
+
+def impress(k):
+    return (k.p("M20,60 L30,42 M44,60 L34,42", stroke="M", w=4) + k.r(4, 8, 56, 37, "W", 7) + k.r(4, 8, 56, 5, "R", 5) + k.r(12, 27, 7, 12, "B") + k.r(22, 21, 7, 18, k.line)
+            + k.r(32, 31, 7, 8, "B") + k.lines(43, 21, (11, 11, 8), 6))
+
+def drawing(k):
+    return k.paper(k.o(26, 25, 8.5, "B") + k.r(28, 29, 17, 15, "R", 4) + k.p("M16,50 L26,34 L35,50 Z", "Y"))
+
+def formula(k):
+    return k.paper(k.p("M17,33 L21,31 L26,43 L33,19 H47", stroke="#3A3F47", w=3) + k.p("M34,28 L43,41 M43,28 L34,41", stroke=k.line, w=3.4))
+
+def office(k):
+    return (k.p("M8,16 H36 V54 H8 Z", "#8E8A80", extra='transform="rotate(-9 22 36)"') + k.p("M20,8 H44 L55,19 V58 H20 Z", "W") + k.p("M44,8 L55,19 H44 Z", "#A9A59B")
+            + k.r(25, 16, 13, 3.6, k.line) + k.lines(25, 24, (24, 24), 5.4) + k.r(25, 36, 6, 15, "B") + k.r(34, 41, 6, 10, "E") + k.r(43, 33, 6, 18, "R"))
+
+def notebook(k):
+    s = k.under(rx=20) + k.r(12, 5, 42, 54, "R", 7) + k.r(18, 9, 32, 46, "W", 4) + k.lines(23, 18, (21, 21, 14, 21), 7)
+    return s + "".join(k.r(8, 11 + i * 9, 9, 3.6, "M") for i in range(5)) + k.p("M40,5 H47 V22 L43.5,18.5 L40,22 Z", "B")
+
+def keysafe(k):
+    return (k.under() + k.r(6, 6, 52, 50, "K", 8, stroke="#FFFFFF55", w=1.2) + k.r(11, 11, 42, 40, "S", 5, stroke="#FFFFFF22", w=1) + k.o(25, 31, 9, "M") + k.o(25, 31, 4.6, "#10151F")
+            + k.p("M33,28.6 H49 V40 H44.4 V34 H41 V38 H36.6 V34 H33 Z", "M") + k.r(12, 56, 10, 4, "M") + k.r(42, 56, 10, 4, "M") + k.r(4, 14, 4, 9, "R") + k.r(4, 40, 4, 9, "R"))
+
+def studio(k):
+    return (k.r(3, 9, 44, 36, "K", 6, stroke="#FFFFFF44", w=1) + k.r(7, 13, 36, 28, "S", 4) + k.p("M7,41 V34 L18,23 L27,33 L32,28 L43,37 V41 Z", "B") + k.r(15, 45, 20, 4, "K") + k.r(10, 49, 30, 4, "M")
+            + k.o(46, 44, 15.5, "#0A0B0D") + k.o(46, 44, 13.5, "M") + k.o(46, 44, 10.4, "S") + k.o(46, 44, 6.4, "R"))
+
+def distant(k):
+    """One screen inside another machine: working at a distance."""
+    return (k.r(3, 5, 40, 29, "M", 5) + k.r(5.6, 7.6, 34.8, 23.8, "S", 4) + k.p("M11,14 L16,19 L11,24", stroke=k.white, w=2.8) + k.r(18, 22, 8, 2.6, k.line)
+            + k.r(24, 27, 37, 26, "M", 5) + k.r(26.6, 29.6, 31.8, 20.8, "B", 4) + k.r(37, 53, 11, 4, "K") + k.r(32, 57, 21, 3.4, "M") + k.p("M37,33 L49,40 L43.4,41.6 L41,47 Z", k.white, "#0A0B0D", 1))
+
+def files_safe(k):
+    return (k.under(rx=24) + k.r(4, 30, 56, 25, "K", 6, stroke="#FFFFFF44", w=1) + k.r(4, 30, 56, 6, "M", 5) + k.o(50, 46, 2.6, "E") + k.r(10, 43, 24, 3, "#6E747E") + k.r(10, 48.5, 16, 3, "#6E747E")
+            + k.p("M32,3 L48,19 H39 V34 H25 V19 H16 Z", "R", "#0A0B0D", 1.4, extra='transform="rotate(180 32 19)"'))
+
+def paint(k):
+    return picture(k) + k.p("M34,50 L56,17 L62,21 L41,54 Z", "K", "#0A0B0D", 1) + k.p("M34,50 L41,54 L37,60 L28,61 Q32,57 34,50 Z", "R", "#0A0B0D", 1)
+
+
 # ------------------------------------------------------------------ net and mail
 def browser(k):
     return k.under(rx=18) + k.globe(30, 30, 25) + k.p("M37,31 L60,41 L49,46 L44,58 Z", "R", k.white, 2)
@@ -594,26 +643,30 @@ def question(k):
 # size; "things" only from 24 pixels up, because a tray or a toolbar asks
 # for the same names and wants a single-colour glyph.
 APPS = {
+    writer: "libreoffice-writer", calc: "libreoffice-calc", impress: "libreoffice-impress", drawing: "libreoffice-draw", formula: "libreoffice-math", office: "libreoffice-startcenter libreoffice-main libreoffice",
+    notebook: "org.kde.marknote marknote", keysafe: "keepassxc org.keepassxc.KeePassXC", studio: "com.obsproject.Studio obs", distant: "org.remmina.Remmina remmina krdc org.kde.krdc",
+    files_safe: "kup", paint: "gimp",
     terminal_own: "sudosoc-terminal", terminal: "utilities-terminal org.kde.konsole konsole yakuake org.kde.yakuake xterm-color_48x48",
     rewind: "sudosoc-snapshot timeshift com.linuxmint.timeshift", welcome: "sudosoc-welcome", arsenal: "sudosoc-arsenal", settings_own: "sudosoc-settings", gears: "systemsettings preferences-system org.kde.systemsettings preferences-desktop preferences-other",
     monitor_graph: "sudosoc-monitor utilities-system-monitor org.kde.plasma-systemmonitor org.kde.ksysguard ksysguardd preferences-system-performance",
     board: "kinfocenter org.kde.kinfocenter hwinfo", bug: "org.kde.drkonqi drkonqi tools-report-bug applications-debugging", wallet: "kwalletmanager kwalletmanager2 org.kde.kwalletmanager5 wallet-open wallet-closed",
     key: "org.kde.kleopatra kleopatra kgpg preferences-desktop-cryptography preferences-desktop-user-password pinentry", firewall: "firewall-config preferences-security-firewall",
     folder_open: "system-file-manager org.kde.dolphin dolphin", notes: "accessories-text-editor kwrite org.kde.kwrite knotes", code: "kate org.kde.kate kdevelop org.kde.kdevelop",
-    archive: "ark org.kde.ark utilities-file-archiver", calculator: "accessories-calculator kcalc org.kde.kcalc", picture: "gwenview org.kde.gwenview graphics-viewer",
+    archive: "ark org.kde.ark utilities-file-archiver", calculator: "qalculate-qt qalculate accessories-calculator kcalc org.kde.kcalc", picture: "gwenview org.kde.gwenview graphics-viewer",
     reader: "okular org.kde.okular graphics-viewer-document", browser: "internet-web-browser web-browser konqueror falkon org.kde.falkon preferences-web-browser-shortcuts",
-    mail: "internet-mail mail-client kmail org.kde.kmail", store: "plasmadiscover org.kde.discover muondiscover system-software-install",
+    mail: "org.mozilla.Thunderbird thunderbird internet-mail mail-client kmail org.kde.kmail", store: "plasmadiscover org.kde.discover muondiscover system-software-install",
     update: "system-software-update", partitions: "partitionmanager org.kde.partitionmanager preferences-system-disks", usage: "filelight org.kde.filelight disk-quota",
     search: "kfind org.kde.kfind krunner preferences-desktop-search preferences-desktop-baloo plasma-search baloo", nodes: "network-manager nm-connection-editor preferences-system-network preferences-system-network-connection",
-    download: "kget org.kde.kget ktorrent org.kde.ktorrent", usb: "usb-creator-kde", calendar: "office-calendar korganizer org.kde.korganizer view-calendar-holiday",
+    download: "qbittorrent org.qbittorrent.qBittorrent kget org.kde.kget ktorrent org.kde.ktorrent", usb: "usb-creator-kde", calendar: "office-calendar korganizer org.kde.korganizer view-calendar-holiday",
     contacts: "office-address-book kaddressbook", capture: "spectacle org.kde.spectacle accessories-screenshot-tool ksnapshot", help_: "help-browser system-help khelpcenter org.kde.khelpcenter",
-    action: "system-run preferences-desktop-launch-feedback", music: "elisa org.kde.elisa juk org.kde.juk", movie: "dragonplayer org.kde.dragonplayer haruna org.kde.haruna",
+    action: "system-run preferences-desktop-launch-feedback", music: "strawberry org.strawberrymusicplayer.strawberry elisa org.kde.elisa juk org.kde.juk", movie: "mpv dragonplayer org.kde.dragonplayer haruna org.kde.haruna",
     webcam: "kamoso org.kde.kamoso qv4l2 qvidcap", fonts: "kfontview preferences-desktop-font-installer org.kde.kfontview preferences-desktop-font", palette: "kvantum preferences-desktop-theme-applications",
     picker: "kcolorchooser org.kde.kcolorchooser", brush: "kolourpaint org.kde.kolourpaint", scanner: "skanlite org.kde.skanlite skanpage org.kde.skanpage", news: "akregator org.kde.akregator",
     chat: "konversation org.kde.konversation", emoji: "preferences-desktop-emoticons-app org.kde.plasma.emojier preferences-desktop-emoticons", log: "utilities-log-viewer ksystemlog org.kde.kjournaldbrowser preferences-log",
     book: "org.kde.arianna accessories-dictionary assistant", android: "waydroid", tiles: "sudosoc-open kmenuedit org.kde.kmenuedit preferences-desktop-menu-edit", wine: "wine winecfg winetricks", panes: "wine-windows-app",
-    clock: "kalarm org.kde.kalarm ktimer kronometer org.kde.kronometer clock-app preferences-system-time", zoom: "kmag sudosoc-inspect", speaker: "multimedia-volume-control kmix preferences-desktop-sound", character: "accessories-character-map kcharselect",
-    database: "kexi org.kde.kexi",
+    clock: "org.kde.kclock kclock kalarm org.kde.kalarm ktimer kronometer org.kde.kronometer clock-app preferences-system-time", zoom: "kmag sudosoc-inspect", speaker: "multimedia-volume-control kmix preferences-desktop-sound", character: "accessories-character-map kcharselect",
+    database: "libreoffice-base kexi org.kde.kexi",
+    printer: "cups",
     # small utilities that come with packages the desktop needs
     icons_: "designer", language: "linguist", cpu: "hwloc", router: "qdbusviewer", easel: "lighttable", activities: "klipper", tower: "xorg qemu",
 }

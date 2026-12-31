@@ -15,7 +15,7 @@ t() {  # t "what" command...
     if out="$("$@" 2>&1)"; then printf '  [ok] %s%s\n' "$name" "${out:+ - ${out##*$'\n'}}"
     else printf '  [x]  %s\n%s\n' "$name" "$(sed 's/^/         /' <<<"$out" | tail -n 25)"; bad=$((bad + 1)); fi
 }
-mapfile -t scripts < <(printf '%s\n' ./*.sh installer/common.sh installer/stages/*.sh tests/*.sh bin/sudosoc bin/sudosoc-doctor bin/sudosoc-snapshot bin/sudosoc-hardware bin/sudosoc-hibernate bin/sudosoc-share bin/build-* apps/*/bridge/build.sh)
+mapfile -t scripts < <(printf '%s\n' ./*.sh installer/common.sh installer/stages/*.sh tests/*.sh bin/sudosoc bin/sudosoc-doctor bin/sudosoc-snapshot bin/sudosoc-hardware bin/sudosoc-hibernate bin/sudosoc-share bin/everyday-setup bin/build-* apps/*/bridge/build.sh)
 
 parses()  { local f; for f in "${scripts[@]}" bin/*.bash-completion branding/terminal/*.sh; do bash -n "$f" || return 1; done; echo "${#scripts[@]} scripts"; }
 t "Shell scripts parse" parses

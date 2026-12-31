@@ -61,6 +61,9 @@ sudosoc-terminal set scheme=crimson prompt=blocks; sleep 1.5; shot 11-terminal-c
 sudosoc-terminal --drop; sleep 3; shot 12-terminal-drop
 python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat; a, b = (Image.open(f).convert("L").crop((300, 0, 1600, 60)) for f in sys.argv[1:]); sys.exit(ImageStat.Stat(ImageChops.difference(a, b)).mean[0] < 1)' "$out/1-desktop.png" "$out/12-terminal-drop.png"; say $? "The drop-down comes from the top edge"
 grep -A6 Traceback ~/.local/state/sudosoc/terminal.log && say 1 "The terminal reports no errors"; pkill -f sudosoc_terminal.py
+# An ordinary day: files are opened the way a double click does.
+shot_to() { spectacle -b -n -f -o "$1" >/dev/null 2>&1; sleep 2; }; export -f shot_to
+MOZ_ENABLE_WAYLAND=1 SHOT=shot_to bash "$here/day.sh" open "$out" || bad=1
 grep -E "hide|status" "$out/plasmashell.log" | head -5
 grep -E "com\.sudosoc.*(Error|not (defined|a )|Unable|Cannot)" "$out/plasmashell.log" | grep -v "Binding loop" | sort -u | head; say $(( ${PIPESTATUS[0]} == 0 )) "Our widgets report no errors"
 pkill plasmashell; pkill kwin_wayland

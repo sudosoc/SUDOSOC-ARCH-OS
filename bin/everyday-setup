@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# What the everyday programs need switched on. Run as root by the installer and
+# by  sudosoc everyday install  ; running it again changes nothing.
+set -uo pipefail
+on() { systemctl list-unit-files "$1" >/dev/null 2>&1 && systemctl enable "$1" >/dev/null 2>&1; [[ -d /run/systemd/system ]] && systemctl start "$1" >/dev/null 2>&1; return 0; }
+
+# --- printing. The service itself starts when something asks for it.
+if [[ -f /usr/lib/systemd/system/cups.socket ]]; then on cups.socket; fi
+if [[ -f /etc/avahi/avahi-daemon.conf ]]; then
+    # Printers on a USB cable are found through avahi as well. It keeps to this
+    # machine until you look for printers on the network: Settings > Print and
+    # scan, or  sudosoc-lan open printers
+    if ! grep -q '^# SUDOSOC' /etc/avahi/avahi-daemon.conf; then
+        sed -i '0,/^\[server\]/s//&\n# SUDOSOC: this machine only. sudosoc-lan changes the next line.\nallow-interfaces=lo/' /etc/avahi/avahi-daemon.conf
+    fi
+    on avahi-daemon.service
+    # Names that end in .local, which is what such printers are called.
+    if [[ -e /usr/lib/libnss_mdns_minimal.so.2 ]] && ! grep -q '^hosts:.*mdns' /etc/nsswitch.conf; then
+        sed -i.sudosoc-backup '/^hosts:/s/\(resolve\|files\|dns\)/mdns_minimal [NOTFOUND=return] &/' /etc/nsswitch.conf
+    fi
+fi
+[[ -f /usr/lib/systemd/system/ipp-usb.service ]] && on ipp-usb.service
+
+# --- file types and small pictures
+/usr/local/bin/sudosoc-filetypes write || true
+/usr/local/bin/sudosoc-theme place 2>/dev/null || true
+exit 0

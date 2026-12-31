@@ -79,7 +79,7 @@ Non-interactive:
 | `--desktop=` | `kde` (default) · `none` for a machine without a desktop |
 | `--android=` | `gapps` · `vanilla` · `none` |
 | `--browser=` | `firefox` (default) · `chromium` · `none` |
-| `--skip=` | comma list of `base,hardware,desktop,windows,android,security,hardening,branding,settings,cursors,recovery` |
+| `--skip=` | comma list of `base,hardware,desktop,everyday,windows,android,security,hardening,branding,settings,cursors,recovery` |
 | `--only=` | run only these stages, e.g. `--only=security` to redo one part |
 | `--restart` | ignore what an earlier run finished and do every stage again |
 | `--yes` | accept the default for every prompt |
@@ -161,6 +161,42 @@ sudosoc-run-exe program.exe    # or just double-click the .exe
 
 Double-clicking an `.apk` installs it into the Android layer; double-clicking an
 `.exe` or `.msi` runs it under Wine.
+
+### Printers and scanners
+
+Printing is on, and starts when something is printed. A printer on a cable is
+found by itself. For one on the network, turn on *Look for printers on the
+network* in **Settings > Network > Print and scan**: it opens one door in the
+firewall, to your own network only. Printers since about 2015 need no driver.
+
+### VPN
+
+Double-click the `.ovpn` file you were given, or add it, or WireGuard's `.conf`,
+in **Settings > Network > VPN**. It stays off until you switch it on, after a
+restart as well.
+
+```
+sudosoc vpn add work.ovpn
+sudosoc vpn on work
+```
+
+### A folder for other machines
+
+**Settings > Network > File sharing**. Nothing is shared until you share a
+folder; the service and its door in the firewall open with the first and shut
+with the last. Only private addresses are let in, always with a password, which
+is not the one you log in with. Others may read, and write only if you say so.
+
+```
+sudosoc lan share ~/Pictures
+sudosoc lan password
+```
+
+### Copies of your own files
+
+Snapshots keep the system and leave your documents out. For those, **Settings >
+System > File backup** copies folders to an external disk whenever it is plugged
+in, keeps older versions, and brings single files back.
 
 ### One folder for all three
 

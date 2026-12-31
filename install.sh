@@ -43,7 +43,7 @@ Options:
   --desktop=kde|none                  KDE Plasma (default), or no desktop
   --android=gapps|vanilla|none        pick the Android image without being asked
   --browser=firefox|chromium|none     pick the browser without being asked
-  --skip=a,b,c                        skip stages: base hardware desktop windows
+  --skip=a,b,c                        skip stages: base hardware desktop everyday windows
                                       android security hardening branding settings cursors
                                       recovery
   --only=a,b,c                        run ONLY these stages (plus preflight),
@@ -111,7 +111,7 @@ run_stage() {
 # An update names the parts it knew when it was written. What has been added
 # since belongs to it as well, so that is decided here, by the new version.
 if [[ "${SUDOSOC_UPDATING:-0}" == "1" && -n "$ONLY" ]]; then
-    for _s in hardware; do [[ ",$ONLY," == *",$_s,"* ]] || ONLY+=",$_s"; done
+    for _s in hardware everyday; do [[ ",$ONLY," == *",$_s,"* ]] || ONLY+=",$_s"; done
 fi
 
 main() {
@@ -145,6 +145,7 @@ main() {
     _plan_line base      "System update, multilib, AUR helper"
     _plan_line hardware  "Drivers for this machine, a spare kernel, memory"
     _plan_line desktop   "Desktop: $(desktop_name), browser: ${BROWSER:-none}"
+    _plan_line everyday  "A program for every job: video, office, mail, printing"
     _plan_line windows   "Windows layer: Wine + Bottles + Proton-GE"
     _plan_line android   "Android layer: Waydroid (${ANDROID:-none})"
     _plan_line security  "Security tools + the Arsenal manager"
@@ -175,6 +176,7 @@ main() {
     run_stage base      step_base
     run_stage hardware  step_hardware
     run_stage desktop   step_desktop
+    run_stage everyday  step_everyday
     run_stage windows   step_windows
     run_stage android   step_android
     run_stage security  step_security

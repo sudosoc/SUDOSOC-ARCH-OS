@@ -165,6 +165,8 @@ _security_one_store() {
     log "One place for programs..."
     pac_install flatpak || true
     if have_cmd flatpak; then
+        # The colours of the theme, for programs that come in a box.
+        run sudo flatpak override --filesystem=xdg-config/gtk-3.0:ro --filesystem=xdg-config/gtk-4.0:ro || true
         run_sh "sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo" \
             || warn "Flathub could not be added. Arsenal offers it again on its first page."
         # About a minute; without it Flathub's programs appear later.

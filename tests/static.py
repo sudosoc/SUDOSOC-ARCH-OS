@@ -12,7 +12,7 @@ import gen_icons  # noqa: E402
 from PIL import Image  # noqa: E402
 
 wrong = []
-py = [p for p in ROOT.rglob("*.py") if ".git" not in p.parts] + [ROOT / "bin/sudosoc-theme", ROOT / "bin/sudosoc-update"]
+py = [p for p in ROOT.rglob("*.py") if ".git" not in p.parts] + [ROOT / "bin/sudosoc-theme", ROOT / "bin/sudosoc-update"] + [ROOT / "bin" / f"sudosoc-{x}" for x in ("everyday", "filetypes", "vpn", "lan")]
 for p in py:
     try:
         ast.parse(p.read_text(), str(p))

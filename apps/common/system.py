@@ -101,7 +101,7 @@ class Runner(QObject):
     def busy(self):
         return self.proc is not None and self.proc.state() != QProcess.ProcessState.NotRunning
 
-    def run(self, args, doing, done="Done.", root=False, then=None):
+    def run(self, args, doing, done="Done.", root=False, then=None, stdin=None):
         if self.busy():
             self.line.emit("Still working on the last thing.")
             return False
@@ -125,6 +125,9 @@ class Runner(QObject):
         self.started.emit(doing)
         self.line.emit(f"\n{datetime.now():%H:%M:%S}  {doing}\n$ " + " ".join(args))
         self.proc.start(args[0], args[1:])
+        if stdin is not None:               # never shown, and never on a command line
+            self.proc.write(stdin.encode())
+            self.proc.closeWriteChannel()
         return True
 
     def _read(self):

@@ -27,6 +27,8 @@ step_settings() {
     _settings_arsenal
     _settings_one_of_each
     _settings_apply
+    # By now every program has its entry: ours, Windows' and Android's.
+    if have_cmd sudosoc-filetypes && [[ "${DRY_RUN:-0}" != "1" ]]; then sudo sudosoc-filetypes write || true; fi
 
     ok "Settings installed - open it from the menu or: sudosoc-settings"
 }

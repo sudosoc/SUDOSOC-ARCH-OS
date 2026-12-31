@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""
+sudosoc-everyday - one strong program for each everyday job.
+
+  sudosoc everyday                    each job, and what does it here
+  sudosoc everyday install [JOB...]   the ones that are missing, or these
+  sudosoc everyday later              do not ask about them again
+  sudosoc everyday packages           what the installer would install
+
+A job that a program of yours already does is left to it: with VLC on the
+machine no second player is installed, unless you name the job.
+"""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ANSWER = Path("/var/lib/sudosoc/everyday")
+# job, what it is for, its package, its menu entry, and others that do the same
+JOBS = (
+    ("video", "Films and clips", "Haruna", "haruna", "org.kde.haruna", "vlc mpv-git smplayer celluloid kaffeine dragon"),
+    ("music", "Music", "Strawberry", "strawberry", "org.strawberrymusicplayer.strawberry", "elisa clementine amarok rhythmbox audacious spotify spotify-launcher deadbeef"),
+    ("office", "Documents, sheets, slides", "LibreOffice", "libreoffice-fresh", "libreoffice-startcenter", "libreoffice-still onlyoffice-bin onlyoffice-desktopeditors wps-office freeoffice"),
+    ("mail", "Mail and calendar", "Thunderbird", "thunderbird", "org.mozilla.Thunderbird", "kmail evolution geary betterbird-bin mailspring"),
+    ("calculator", "Calculator", "Qalculate", "qalculate-qt", "io.github.Qalculate.qalculate-qt", "kcalc qalculate-gtk gnome-calculator speedcrunch"),
+    ("notes", "Notes", "Marknote", "marknote", "org.kde.marknote", "obsidian joplin-desktop logseq-desktop-bin qownnotes zettlr"),
+    ("pictures", "Editing pictures", "GIMP", "gimp", "gimp", "krita photogimp"),
+    ("recording", "Recording and streaming", "OBS Studio", "obs-studio", "com.obsproject.Studio", "obs-studio-git obs-studio-browser"),
+    ("passwords", "Passwords", "KeePassXC", "keepassxc", "org.keepassxc.KeePassXC", "bitwarden 1password proton-pass"),
+    ("remote", "Other computers' screens", "Remmina", "remmina", "org.remmina.Remmina", "krdc rustdesk-bin"),
+    ("downloads", "Downloads and torrents", "qBittorrent", "qbittorrent", "org.qbittorrent.qBittorrent", "transmission-qt transmission-gtk ktorrent deluge"),
+    ("scanner", "Scanning paper", "Skanpage", "skanpage", "org.kde.skanpage", "skanlite simple-scan xsane"),
+    ("camera", "Camera", "Kamoso", "kamoso", "org.kde.kamoso", "cheese guvcview snapshot"),
+    ("clock", "Alarms and timers", "Clock", "kclock", "org.kde.kclock", "gnome-clocks"),
+    ("phone", "Your phone", "KDE Connect", "kdeconnect", "org.kde.kdeconnect.app", "gsconnect valent"),
+)
+# What makes them work together: no window of their own, nothing to choose.
+SUPPORT = (
+    ("Remote screens", "freerdp libvncserver"),
+    ("Paper", "cups cups-pk-helper print-manager ipp-usb sane-airscan ghostscript gutenprint foomatic-db-engine avahi nss-mdns"),
+    ("Network", "samba wsdd networkmanager-openvpn wireguard-tools"),
+    ("Your files", "kup bup rsync"),
+    ("Small pictures of files", "kdegraphics-thumbnailers ffmpegthumbs kdesdk-thumbnailers kimageformats qt6-imageformats libheif taglib"),
+    ("Every kind of file", "unrar gst-libav gst-plugins-bad gst-plugins-ugly gst-plugins-good icoutils"),
+    ("Letters", "ttf-liberation ttf-carlito ttf-caladea noto-fonts noto-fonts-emoji noto-fonts-cjk"),
+)
+
+
+def installed():
+    return set(subprocess.run(["pacman", "-Qq"], capture_output=True, text=True).stdout.split())
+
+
+def look():
+    """Every job: (job, about, name, package, entry, what does it here, by whom)."""
+    have, out = installed(), []
+    for job, about, name, pkg, entry, others in JOBS:
+        other = next((o for o in others.split() if o in have), "")
+        out.append({"job": job, "about": about, "name": name, "package": pkg, "entry": entry, "state": "ours" if pkg in have else "other" if other else "missing", "other": other})
+    return out
+
+
+def packages(jobs=()):
+    have = installed()
+    rows = [r for r in look() if (r["job"] in jobs if jobs else r["state"] == "missing")]
+    want = [r["package"] for r in rows if r["package"] not in have]
+    if not jobs or "remote" in jobs:
+        want += [p for p in SUPPORT[0][1].split() if p not in have]
+    if not jobs:
+        want += [p for _, ps in SUPPORT[1:] for p in ps.split() if p not in have]
+    return want
+
+
+def answer(what):
+    """Kept for the machine, not the user: an update asks once."""
+    if ANSWER.exists() and ANSWER.read_text().strip() == what:
+        return
+    subprocess.run(["sudo", "sh", "-c", 'mkdir -p "$(dirname "$1")" && echo "$2" >"$1"', "sh", str(ANSWER), what], check=False)
+
+
+def main():
+    a = sys.argv[1:] or ["status"]
+    known = {j[0] for j in JOBS}
+    if a[0] == "status":
+        if "--json" in a:
+            print(json.dumps({"jobs": look(), "answer": ANSWER.read_text().strip() if ANSWER.exists() else "", "support": len([p for p in packages() if p not in {j[3] for j in JOBS}])}))
+            return 0
+        print()
+        for r in look():
+            does = {"ours": r["name"], "other": f"{r['other']}, yours", "missing": f"nothing yet  ({r['name']})"}[r["state"]]
+            print(f"  {r['about']:<28}{does}")
+        print()
+        return 0
+    if a[0] == "packages":
+        print("\n".join(packages(a[1:])))
+        return 0
+    if a[0] == "later":
+        answer("later")
+        return 0
+    if a[0] == "install":
+        wrong = [j for j in a[1:] if j not in known]
+        if wrong:
+            print(f"No such job: {', '.join(wrong)}\nThey are: {' '.join(j[0] for j in JOBS)}", file=sys.stderr)
+            return 2
+        want = packages(a[1:])
+        if not want:
+            print("Everything is there already.")
+            return 0
+        # A list that is days old names files the servers no longer have; a
+        # full update is not ours to start from here.
+        r = subprocess.run(["sudo", "pacman", "-S", "--needed", "--noconfirm", *want]).returncode
+        if r:
+            print("\nThat did not work. If a file was not found, update first:  sudosoc update", file=sys.stderr)
+            return r
+        if not a[1:]:
+            answer("yes")
+        subprocess.run(["sudo", "/usr/lib/sudosoc/everyday-setup"], check=False)
+        subprocess.run(["sudosoc-theme", "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

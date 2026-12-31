@@ -18,6 +18,9 @@
 #   sudosoc splash [style]     the boot splash
 #   sudosoc update             everything: Arch, Flathub, the AUR and SUDOSOC,
 #                              with a snapshot if you want one, and a check after
+#   sudosoc everyday           a program for each everyday job
+#   sudosoc vpn ...            private networks from the file you were given
+#   sudosoc lan ...            folders, printers and phones on your own network
 #   sudosoc snapshot ...       create, restore <name>, setup
 #   sudosoc history            what changed, who did it, and the way back
 #   sudosoc hardware           what this machine is made of, and its drivers
@@ -96,6 +99,9 @@ case "$cmd" in
     scope)             pass settings sudosoc-scope "$@" ;;
     splash)            pass settings build-splash "$@" ;;
     update)            pass recovery sudosoc-update "$@" ;;
+    everyday)          pass everyday sudosoc-everyday "$@" ;;
+    vpn)               pass everyday sudosoc-vpn "$@" ;;
+    lan)               pass everyday sudosoc-lan "$@" ;;
     snapshot)          pass recovery sudosoc-snapshot "$@" ;;
     history)           pass hardware sudosoc-history "$@" ;;
     hardware)          pass hardware sudosoc-hardware "$@" ;;

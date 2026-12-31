@@ -58,8 +58,18 @@ while True:
     id="$(sudosoc-history | awk '/boot-test.conf/{print $3" "$4" "$5; exit}' | grep -oE 's[0-9a-f]{12}')"
     t "And taken back" bash -c "sudosoc-history undo $id && ! test -e /etc/boot-test.conf"
     t "Starting can be measured" bash -c 'sudosoc-startup --json | python3 -c "import json,sys; s=json.load(sys.stdin); assert s[\"total\"] > 1 and s[\"rows\"], s"'
-    next 5; systemctl reboot ;;
+    # An update that went wrong, and the way back. The step is written first: it
+    # is part of what goes back.
+    next 5
+    t "A snapshot before the update" sudosoc-snapshot create "Before the update"
+    n="$(sudosoc-snapshot raw | grep "Before the update" | cut -f1)"
+    echo "a document" >/home/tester/kept.txt
+    t "The update breaks something" bash -c 'pacman -Rdd --noconfirm git && ! command -v git && touch /usr/bin/left-behind'
+    t "Going back to $n" sudosoc-snapshot restore "$n"
+    sync; systemctl reboot ;;
 5)
+    t "What the update broke is whole again" bash -c 'git --version && pacman -Qk git && ! test -e /usr/bin/left-behind'
+    t "Documents did not go back with it" grep -q "a document" /home/tester/kept.txt
     t "After that the usual one again" bash -c '! uname -r | grep -q lts'
     t "No service has failed" bash -c '[[ -z "$(systemctl --failed --no-legend --plain | tee /dev/stderr)" ]]'
     echo ":: finished"; sync; systemctl poweroff ;;

@@ -1,5 +1,45 @@
 # Programs, the menu and the dock
 
+## Everyday programs
+
+One strong program for each job, all from Arch's own repositories. About 2.7 GB,
+with printing, video formats and fonts.
+
+| Job | Program |
+|---|---|
+| Films and clips | Haruna |
+| Music | Strawberry |
+| Documents, sheets, slides | LibreOffice |
+| Mail and calendar | Thunderbird |
+| Calculator | Qalculate |
+| Notes | Marknote |
+| Pictures | GIMP |
+| Recording the screen | OBS Studio |
+| Passwords | KeePassXC |
+| Another computer's screen | Remmina |
+| Torrents | qBittorrent |
+| Scanner, camera, clock, phone | Skanpage, Kamoso, KClock, KDE Connect |
+
+A new installation brings them all; `--skip=everyday` leaves them out. A machine
+that is updated is asked once, and a job that a program of yours already does is
+left to it. **Settings > Programs > Everyday** lists what does each job.
+
+```
+sudosoc everyday                    what does each job, and what is missing
+sudosoc everyday install [job]      all that is missing, or one
+```
+
+**Files open in the right one.** About a thousand kinds have their program, an
+`.exe` goes to Windows and an `.apk` to Android. The list is
+`/etc/xdg/mimeapps.list` and is made again when programs come or go. What you
+choose yourself, by right-click or in *Settings > Programs > File types*, is
+kept in your own folder and always wins.
+
+**They follow the theme**, those that draw themselves too: Firefox, Thunderbird,
+LibreOffice, GIMP, OBS, KeePassXC and everything made with GTK.
+*Settings > Look > Other programs* gives any of them its own look back.
+LibreOffice is the exception: its colours are in its own options.
+
 ## Arsenal
 
 The one place programs and security tools come from. It replaces the separate

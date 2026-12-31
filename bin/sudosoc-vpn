@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""
+sudosoc-vpn - private networks from the file you were given.
+
+  sudosoc vpn                  the ones there are, and which is on
+  sudosoc vpn add FILE         an .ovpn file, or WireGuard's .conf
+  sudosoc vpn on|off NAME
+  sudosoc vpn remove NAME
+
+A new one is never switched on by itself, not even after a restart.
+"""
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+def nm(*a, **k):
+    try:
+        return subprocess.run(["nmcli", *a], capture_output=True, text=True, timeout=k.pop("timeout", 90), **k)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return subprocess.CompletedProcess(a, 1, "", str(e))
+
+
+def networks():
+    r = nm("-t", "-f", "NAME,UUID,TYPE,ACTIVE", "connection", "show")
+    if r.returncode:
+        return None
+    out = []
+    for line in r.stdout.splitlines():
+        # The fields are parted by colons, and a colon inside one has a backslash.
+        n, u, t, on = (x.replace("\\:", ":").replace("\\\\", "\\") for x in re.split(r"(?<!\\):", line))
+        if t in ("vpn", "wireguard"):
+            out.append({"name": n, "uuid": u, "kind": "WireGuard" if t == "wireguard" else "OpenVPN", "on": on == "yes"})
+    return out
+
+
+def kind(f):
+    """What a file is, from what is in it and not from its name."""
+    try:
+        text = Path(f).read_text(errors="replace")[:200000]
+    except OSError as e:
+        return None, f"It cannot be read: {e.strerror}."
+    if re.search(r"(?mi)^\s*\[Interface\]", text) and re.search(r"(?mi)^\s*PrivateKey\s*=", text):
+        return "wireguard", ""
+    if re.search(r"(?m)^\s*(client|remote\s+\S+|dev\s+(tun|tap))", text):
+        lost = [x for x in re.findall(r"(?m)^\s*(?:ca|cert|key|tls-auth|tls-crypt|pkcs12)\s+([^\s#;]+)", text) if x != "[inline]" and not (Path(f).parent / x).exists()]
+        if lost:
+            return None, f"It needs {', '.join(lost)}, which should be in the same folder and is not."
+        return "openvpn", ""
+    return None, "It is neither an OpenVPN nor a WireGuard file."
+
+
+def free_name(want):
+    have, name, i = {n["name"] for n in networks() or []}, want, 2
+    while name in have:
+        tail = str(i)
+        name, i = want[:15 - len(tail)] + tail, i + 1
+    return name
+
+
+def add(f):
+    k, why = kind(f)
+    if not k:
+        return False, why
+    if k == "openvpn" and not any(Path(p).exists() for p in ("/usr/lib/NetworkManager/VPN/nm-openvpn-service.name", "/etc/NetworkManager/VPN/nm-openvpn-service.name")):
+        return False, "OpenVPN is not installed. Get it with:  sudosoc everyday install"
+    before = {n["uuid"] for n in networks() or []}
+    if k == "wireguard":
+        # The file's name becomes the name of a network card: 15 letters at most.
+        name = free_name(re.sub(r"[^\w.-]", "", Path(f).stem)[:15] or "wireguard")
+        with tempfile.TemporaryDirectory(prefix="sudosoc-vpn-") as d:      # readable by this user alone
+            t = Path(d) / f"{name}.conf"
+            shutil.copyfile(f, t)
+            t.chmod(0o600)
+            r = nm("connection", "import", "type", "wireguard", "file", str(t))
+    else:
+        r = nm("connection", "import", "type", "openvpn", "file", str(Path(f).resolve()))
+    if r.returncode:
+        return False, (r.stderr or r.stdout).strip().removeprefix("Error: ") or "NetworkManager refused it."
+    new = [n for n in networks() or [] if n["uuid"] not in before]
+    for n in new:
+        # WireGuard ones start by themselves otherwise, now and at every boot.
+        nm("connection", "modify", n["uuid"], "connection.autoconnect", "no")
+        if n["kind"] == "WireGuard":
+            nm("connection", "down", n["uuid"])
+    return True, new[0]["name"] if new else Path(f).stem
+
+
+def find(name):
+    return next((n for n in networks() or [] if name in (n["name"], n["uuid"])), None)
+
+
+def ask(f):
+    """A double click on such a file."""
+    from PyQt6.QtWidgets import QApplication, QMessageBox
+    sys.path.insert(0, "/usr/lib/sudosoc")
+    import sudosoc_skin as skin
+    app = QApplication(sys.argv[:1])
+    skin.dress(app)
+    k, why = kind(f)
+    if not k:
+        QMessageBox.warning(None, "Add a VPN", f"{Path(f).name}\n\n{why}")
+        return 1
+    what = {"wireguard": "WireGuard", "openvpn": "OpenVPN"}[k]
+    if QMessageBox.question(None, "Add a VPN", f"Add {Path(f).name} to your networks?\n\nIt is a {what} file. While it is switched on, whoever gave it to you carries your traffic.") != QMessageBox.StandardButton.Yes:
+        return 0
+    ok, says = add(f)
+    (QMessageBox.information if ok else QMessageBox.warning)(None, "Add a VPN", f"{says} is in Settings > Network > VPN, and in the network list on the bar." if ok else says)
+    return 0 if ok else 1
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a == ["--json"]:
+        n = networks()
+        if a:
+            print(json.dumps({"there": n is not None, "networks": n or []}))
+        elif n is None:
+            print("NetworkManager does not answer.", file=sys.stderr)
+            return 1
+        else:
+            print("\n".join(f"  {'on ' if x['on'] else 'off'}  {x['kind']:<11}{x['name']}" for x in n) or "  None yet. Add one:  sudosoc vpn add FILE")
+        return 0
+    if a[0] in ("add", "ask") and len(a) == 2:
+        if a[0] == "ask":
+            return ask(a[1])
+        ok, says = add(a[1])
+        print(f"{says} is added. Switch it on:  sudosoc vpn on {says}" if ok else says, file=sys.stdout if ok else sys.stderr)
+        return 0 if ok else 1
+    if a[0] in ("on", "off", "remove") and len(a) == 2:
+        n = find(a[1])
+        if not n:
+            print(f"No VPN called {a[1]}.", file=sys.stderr)
+            return 1
+        r = nm("connection", {"on": "up", "off": "down", "remove": "delete"}[a[0]], n["uuid"])
+        if r.returncode:
+            print((r.stderr or r.stdout).strip().removeprefix("Error: "), file=sys.stderr)
+            return 1
+        print(f"{n['name']} is {'on' if a[0] == 'on' else 'off' if a[0] == 'off' else 'removed'}.")
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

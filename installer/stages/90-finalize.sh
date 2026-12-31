@@ -23,6 +23,13 @@ step_finalize() {
         _check "NVIDIA driver built"  bash -c 'sudo dkms status | grep -qi "nvidia.*installed"'
     fi
 
+    stage=everyday
+    if [[ "${DESKTOP:-kde}" != "none" && "$(cat /var/lib/sudosoc/everyday 2>/dev/null)" != "later" ]]; then
+        _check "a program for every job" bash -c '[[ -z "$(sudosoc-everyday packages)" ]]'
+        _check "file types"              grep -q sudosoc-filetypes /etc/xdg/mimeapps.list
+        _check "printing"                systemctl is-enabled cups.socket
+    fi
+
     stage=windows
     _check "Wine"                                    have_cmd wine
     _check "winetricks"                              have_cmd winetricks

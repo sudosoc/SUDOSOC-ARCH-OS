@@ -35,3 +35,13 @@ bvnc
 qv4l2
 qvidcap
 cmake-gui
+# the parts of KDE Connect; the program itself is there
+org.kde.kdeconnect.sms
+org.kde.kdeconnect.nonplasma
+# a web page about printers; Settings > Network has them
+cups
+# Haruna plays with it, and is the one with a window
+mpv
+# LibreOffice's own first page opens them, and so do their files
+libreoffice-base
+libreoffice-math

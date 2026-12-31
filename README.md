@@ -49,6 +49,9 @@ sudosoc scope set <net>    the targets security tools may be aimed at
 sudosoc terminal           the terminal, and how it looks
 sudosoc run <file.exe>     a Windows program
 sudosoc open <file>        open anything with Linux, Windows or Android
+sudosoc everyday           a program for each everyday job
+sudosoc vpn add <file>     a private network from the file you were given
+sudosoc lan share <folder> a folder for other machines on your network
 sudosoc share              one folder all three can see
 sudosoc upgrade <part>     one part of the installer again
 ```

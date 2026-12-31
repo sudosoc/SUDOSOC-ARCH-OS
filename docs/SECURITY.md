@@ -67,6 +67,16 @@ says so rather than reporting a clean sweep it did not make.
 
 What the switch is allowed to touch lives in `/etc/sudosoc/mode.conf`.
 
+### Doors that open and shut with what they are for
+
+| What you turn on | What opens, to private addresses only |
+|---|---|
+| The first shared folder | Samba, and the notice that lets Windows see the machine |
+| Printers on the network | mDNS, by which they are found |
+| Finding this machine from the phone | KDE Connect, and mDNS |
+
+`sudosoc lan` says which are open. Turning the thing off shuts its door.
+
 ### What is deliberately not hardened
 
 `kernel.unprivileged_userns_clone` is left alone, and that is a decision rather

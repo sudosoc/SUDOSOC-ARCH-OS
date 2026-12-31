@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""
+sudosoc-filetypes - which program opens which kind of file.
+
+  sudosoc-filetypes            what opens each common kind here
+  sudosoc-filetypes write      write the choices of the system (root)
+  sudosoc-filetypes check      kinds with a program that is not installed, or none
+
+The choices go to /etc/xdg/mimeapps.list. What you choose yourself, in Settings
+or by right-click, is kept in your own folder and always wins.
+"""
+import configparser
+import fnmatch
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+LIST = Path("/etc/xdg/mimeapps.list")
+MIME = Path("/usr/share/mime")
+APPS = [Path("/usr/local/share/applications"), Path("/usr/share/applications")]
+BROWSERS = "firefox chromium google-chrome brave-browser vivaldi-stable org.kde.falkon librewolf"
+W, C, I, D = ("libreoffice-" + x for x in ("writer", "calc", "impress", "draw"))
+# Kinds, and the programs for them, the first one that is installed. A later
+# line wins over an earlier one, so the general comes first.
+RULES = (
+    ("text/*", "org.kde.kate org.kde.kwrite"),
+    ("application/json application/xml application/toml application/yaml application/x-yaml application/javascript application/x-shellscript application/x-php application/sql application/x-perl application/x-ruby "
+     "application/typescript application/x-powershell application/x-zerosize application/ld+json application/schema+json application/x-subrip application/x-wine-extension-ini application/x-bat", "org.kde.kate org.kde.kwrite"),
+    ("image/*", "org.kde.gwenview"), ("application/x-krita", "org.kde.krita org.kde.gwenview"),
+    ("image/x-xcf image/vnd.adobe.photoshop image/x-compressed-xcf image/x-gimp-*", "gimp org.kde.gwenview"),
+    ("image/vnd.djvu image/vnd.djvu+multipage", "org.kde.okular"), ("image/x-emf image/x-wmf image/wmf image/emf", f"{D} org.kde.gwenview"),
+    ("video/*", "org.kde.haruna mpv vlc org.kde.dragonplayer"),
+    ("application/vnd.apple.mpegurl application/x-matroska application/mxf application/ogg application/vnd.rn-realmedia application/x-shockwave-flash application/vnd.ms-asf", "org.kde.haruna mpv vlc"),
+    ("audio/*", "org.strawberrymusicplayer.strawberry org.kde.elisa org.kde.haruna mpv vlc"),
+    ("application/xspf+xml audio/x-mpegurl audio/x-scpls application/x-cue", "org.strawberrymusicplayer.strawberry org.kde.elisa vlc"),
+    ("application/pdf application/x-gzpdf application/x-bzpdf application/postscript image/x-eps application/epub+zip application/x-mobipocket-ebook application/oxps application/vnd.ms-xpsdocument "
+     "application/x-cbr application/x-cbz application/x-cbt application/x-cb7 application/vnd.comicbook+zip application/vnd.comicbook-rar application/x-fictionbook+xml application/x-dvi application/vnd.ms-htmlhelp", "org.kde.okular"),
+    # Office
+    ("application/msword application/vnd.ms-word* application/vnd.openxmlformats-officedocument.wordprocessingml.* application/vnd.oasis.opendocument.text* application/rtf text/rtf application/x-abiword "
+     "application/vnd.wordperfect application/vnd.sun.xml.writer* application/vnd.stardivision.writer* application/x-hwp application/vnd.apple.pages application/vnd.ms-works", W),
+    ("application/vnd.ms-excel* application/vnd.openxmlformats-officedocument.spreadsheetml.* application/vnd.oasis.opendocument.spreadsheet* text/csv text/tab-separated-values text/spreadsheet application/x-dbf "
+     "application/vnd.sun.xml.calc* application/vnd.apple.numbers application/x-gnumeric application/vnd.lotus-1-2-3", f"{C}"),
+    ("application/vnd.ms-powerpoint* application/vnd.openxmlformats-officedocument.presentationml.* application/vnd.oasis.opendocument.presentation* application/vnd.sun.xml.impress* application/vnd.apple.keynote", I),
+    ("application/vnd.oasis.opendocument.graphics* application/vnd.visio* application/vnd.ms-visio* application/vnd.ms-publisher application/vnd.corel-draw application/x-pagemaker", D),
+    ("application/vnd.oasis.opendocument.formula* application/mathml+xml", "libreoffice-math"), ("application/vnd.oasis.opendocument.database application/vnd.oasis.opendocument.base", "libreoffice-base"),
+    # Archives and packages: looked into, never installed by a double click
+    ("application/zip application/x-tar application/x-*compressed* application/gzip application/x-gzip application/x-bzip* application/x-xz* application/x-lz* application/zstd application/x-zstd* application/vnd.rar application/x-rar* "
+     "application/x-7z* application/x-archive application/x-cpio* application/x-arj application/x-lha application/x-lzma* application/java-archive application/x-java-archive application/vnd.ms-cab-compressed application/x-deb "
+     "application/vnd.debian.binary-package application/x-rpm application/x-source-rpm application/x-alpm-package application/x-cd-image application/vnd.efi.iso application/x-iso9660-image application/vnd.efi.img application/x-apple-diskimage "
+     "application/x-ace application/x-stuffit application/x-tarz application/x-tzo application/x-lrzip* application/vnd.squashfs application/x-xar application/x-compress application/x-7z-compressed application/x-chrome-extension", "org.kde.ark"),
+    # Mail, dates and people
+    ("message/rfc822 application/mbox x-scheme-handler/mailto x-scheme-handler/mid application/vnd.ms-outlook", "org.mozilla.Thunderbird thunderbird org.kde.kmail2"),
+    ("text/calendar application/ics x-scheme-handler/webcal x-scheme-handler/webcals text/vcard text/x-vcard", "org.mozilla.Thunderbird thunderbird org.kde.korganizer org.kde.kate"),
+    # The web
+    ("text/html application/xhtml+xml x-scheme-handler/http x-scheme-handler/https x-scheme-handler/about x-scheme-handler/unknown application/x-mimearchive multipart/related", "@browser"),
+    ("application/x-bittorrent x-scheme-handler/magnet", "org.qbittorrent.qBittorrent org.kde.ktorrent transmission-qt"),
+    # Keys, far away screens, fonts, networks
+    ("application/x-keepass2 application/x-keepass", "org.keepassxc.KeePassXC"),
+    ("application/x-rdp application/x-remmina application/x-vnc x-scheme-handler/rdp x-scheme-handler/vnc x-scheme-handler/spice x-scheme-handler/remmina application/x-virt-viewer", "org.remmina.Remmina-file org.remmina.Remmina org.kde.krdc"),
+    ("font/* application/x-font-* application/vnd.ms-opentype", "org.kde.kfontview"), ("application/x-openvpn-profile application/x-wireguard-profile", "sudosoc-vpn"),
+    ("application/vnd.tcpdump.pcap application/x-pcapng", "org.wireshark.Wireshark wireshark"),
+    # The two other worlds
+    ("application/x-ms-dos-executable application/x-msdownload application/x-msi application/x-ms-shortcut application/vnd.microsoft.portable-executable application/x-dosexec application/x-wine-extension-msp", "sudosoc-wine-exe"),
+    ("application/vnd.android.package-archive", "sudosoc-apk-install"), ("application/vnd.flatpak.ref application/vnd.flatpak.repo application/vnd.flatpak x-scheme-handler/appstream x-scheme-handler/flatpak+https", "sudosoc-arsenal"),
+    ("inode/directory", "org.kde.dolphin"),
+)
+COMMON = ("text/plain text/markdown text/x-python text/csv text/html text/calendar text/vcard image/png image/jpeg image/gif image/webp image/svg+xml image/heif image/avif image/x-xcf image/vnd.adobe.photoshop "
+          "video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo audio/mpeg audio/flac audio/x-wav audio/ogg audio/mp4 application/pdf application/epub+zip application/msword "
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document application/vnd.oasis.opendocument.text application/rtf application/vnd.ms-excel application/vnd.openxmlformats-officedocument.spreadsheetml.sheet "
+          "application/vnd.oasis.opendocument.spreadsheet application/vnd.ms-powerpoint application/vnd.openxmlformats-officedocument.presentationml.presentation application/vnd.oasis.opendocument.presentation "
+          "application/zip application/x-tar application/x-compressed-tar application/vnd.rar application/x-7z-compressed application/x-cd-image application/json application/xml application/x-shellscript message/rfc822 "
+          "application/x-bittorrent application/x-keepass2 application/x-openvpn-profile font/ttf font/otf").split()
+
+
+def kinds():
+    """Every kind the machine knows, by every name it has."""
+    out = set()
+    for f in ("types", "aliases"):
+        try:
+            for r in (MIME / f).read_text().splitlines():
+                out |= set(r.split())
+        except OSError:
+            pass
+    return out
+
+
+def aliases():
+    """Second names, and the kind each one means. The desktop takes both for one
+    kind: image/pdf is application/pdf, and no picture."""
+    try:
+        return dict(r.split() for r in (MIME / "aliases").read_text().splitlines())
+    except (OSError, ValueError):
+        return {}
+
+
+def entry(name):
+    return next((d / f"{name}.desktop" for d in APPS if (d / f"{name}.desktop").exists()), None)
+
+
+def browser():
+    """The one chosen for the whole system, else the first there is."""
+    old = read(LIST).get("text/html", "")
+    if old and entry(old.removesuffix(".desktop")):
+        return old.removesuffix(".desktop")
+    return next((b for b in BROWSERS.split() if entry(b)), None)
+
+
+def read(f):
+    c = configparser.RawConfigParser(strict=False, delimiters=("=",))
+    c.optionxform = str
+    try:
+        c.read(f, encoding="utf-8")
+        return {k: v.split(";")[0] for k, v in c["Default Applications"].items()}
+    except (configparser.Error, KeyError, OSError):
+        return {}
+
+
+def choices():
+    out, known, same, loose = {}, kinds(), aliases(), {}
+    for patterns, programs in RULES:
+        who = browser() if programs == "@browser" else next((p for p in programs.split() if entry(p)), None)
+        if not who:
+            continue
+        for p in patterns.split():
+            for k in fnmatch.filter(known, p) if "*" in p else (p,):
+                if "*" in p and k in same:
+                    loose[same[k]] = who + ".desktop"
+                else:
+                    out[same.get(k, k)] = who + ".desktop"
+    out = {**loose, **out}
+    # What is text underneath, and has no better place to go.
+    editor = next((p for p in ("org.kde.kate", "org.kde.kwrite") if entry(p)), None)
+    up = {}
+    try:
+        for r in (MIME / "subclasses").read_text().splitlines():
+            a, b = r.split()
+            up.setdefault(a, set()).add(b)
+    except (OSError, ValueError):
+        pass
+    for k in known if editor else ():
+        seen, todo = set(), [k]
+        while todo:
+            x = todo.pop()
+            todo += up.get(x, set()) - seen
+            seen |= up.get(x, set())
+        if k not in out and seen & {"text/plain", "application/xml"} and k not in ("application/x-desktop", "application/x-mswinurl"):
+            out[k] = editor + ".desktop"
+    return {**out, **{a: out[k] for a, k in same.items() if k in out}}
+
+
+def write():
+    if os.geteuid() != 0:
+        os.execvp("sudo", ["sudo", sys.argv[0], "write"])
+    rows = choices()
+    # Kept from an older file: what somebody else put there and we have no word on.
+    rows = {**{k: v for k, v in read(LIST).items() if k not in rows and entry(v.removesuffix(".desktop"))}, **rows}
+    LIST.parent.mkdir(parents=True, exist_ok=True)
+    if LIST.exists() and "sudosoc-filetypes" not in LIST.read_text():
+        LIST.with_suffix(".list.sudosoc-backup").write_text(LIST.read_text())
+    LIST.write_text("# Written by sudosoc-filetypes, for every user. Your own choices are in\n# ~/.config/mimeapps.list and win over these.\n[Default Applications]\n"
+                    + "".join(f"{k}={v}\n" for k, v in sorted(rows.items())))
+    print(f"  {len(rows)} kinds of file have their program.")
+
+
+def opener(kind):
+    """What a double click would start, asked the way the desktop asks."""
+    return subprocess.run(["xdg-mime", "query", "default", kind], capture_output=True, text=True).stdout.strip()
+
+
+def name(desktop):
+    f = entry(desktop.removesuffix(".desktop")) or Path.home() / ".local/share/applications" / desktop
+    try:
+        return next((r[5:] for r in f.read_text().splitlines() if r.startswith("Name=")), desktop)
+    except OSError:
+        return desktop
+
+
+def main():
+    a = sys.argv[1] if len(sys.argv) > 1 else "show"
+    if a == "write":
+        write()
+    elif a == "show":
+        for k in COMMON:
+            o = opener(k)
+            print(f"  {k:<74}{name(o) if o else '-'}")
+    elif a == "check":
+        bad = [f"{k}: {v} is not installed" for k, v in read(LIST).items() if not entry(v.removesuffix(".desktop"))]
+        said = read(LIST)
+        bad += [f"{a} and {k} are one kind, with two programs" for a, k in aliases().items() if said.get(a, said.get(k)) != said.get(k)]
+        for k in COMMON:
+            o = opener(k)
+            if not o or not entry(o.removesuffix(".desktop")) and not (Path.home() / ".local/share/applications" / o).exists():
+                bad.append(f"{k}: nothing opens it")
+        print("\n".join(bad) if bad else f"  Every common kind of file has its program ({len(COMMON)} looked at).")
+        return 1 if bad else 0
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

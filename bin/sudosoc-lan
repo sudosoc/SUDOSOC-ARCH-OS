@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""
+sudosoc-lan - what other machines on your own network may reach here.
+
+  sudosoc lan                              what is open now
+  sudosoc lan share FOLDER [--name N] [--write]   for Windows, Mac, Linux, TVs
+  sudosoc lan unshare NAME
+  sudosoc lan password                     the one others type; read from stdin
+  sudosoc lan open|close printers          look for printers on the network
+  sudosoc lan open|close phone             let your phone find this machine
+
+Everything is shut until you open it, and is only ever opened to private
+addresses: the network at home, never the internet. The door in the firewall
+opens with the first shared folder and shuts with the last.
+"""
+import json
+import os
+import pwd
+import re
+import shutil
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+HOME_NET = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")
+DOORS = {"files": ("samba", "ws-discovery-udp", "ws-discovery-tcp"), "printers": ("mdns",), "phone": ("kdeconnect", "mdns")}
+SMB, SHARES = Path("/etc/samba/smb.conf"), Path("/etc/samba/sudosoc-shares.conf")
+ARMOR = Path("/etc/apparmor.d/local/usr.sbin.smbd-shares")
+AVAHI = Path("/etc/avahi/avahi-daemon.conf")
+STATE = Path("/var/lib/sudosoc/lan")
+MINE = "# Written by sudosoc-lan."
+CONF = f"""{MINE} Your own additions belong in a file of yours: change
+# the last line to include it, take this first line out, and it is left alone.
+[global]
+   workgroup = WORKGROUP
+   server string = %h
+   server role = standalone server
+   security = user
+   map to guest = never
+   server min protocol = SMB2_10
+   hosts allow = 127. 10. 172.16.0.0/12 192.168. 169.254.
+   hosts deny = ALL
+   load printers = no
+   printing = bsd
+   printcap name = /dev/null
+   disable spoolss = yes
+   include = {SHARES}
+"""
+
+
+def sh(*a, **k):
+    try:
+        return subprocess.run(a, capture_output=True, text=True, **k)
+    except OSError as e:
+        return subprocess.CompletedProcess(a, 127, "", str(e))
+
+
+def stop(why):
+    print(why, file=sys.stderr)
+    sys.exit(1)
+
+
+def person():
+    """Whose folders these are: the one who called sudo."""
+    n = os.environ.get("SUDO_USER") or (pwd.getpwuid(int(os.environ["PKEXEC_UID"])).pw_name if os.environ.get("PKEXEC_UID") else "")
+    return n if n and n != "root" else pwd.getpwuid(os.getuid()).pw_name
+
+
+# ------------------------------------------------------------------ firewall
+
+def opened():
+    return set(STATE.read_text().split()) if STATE.exists() else set()
+
+
+def door(which, on):
+    now = opened() | {which} if on else opened() - {which}
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text("\n".join(sorted(now)) + "\n")
+    doors()
+
+
+def doors():
+    """Make the firewall agree with what is written down."""
+    if not shutil.which("firewall-cmd") or sh("systemctl", "is-active", "firewalld").stdout.strip() != "active":
+        return
+    zone = "sudosoc-locked" if "sudosoc-locked" in sh("firewall-cmd", "--permanent", "--get-zones").stdout.split() else sh("firewall-cmd", "--get-default-zone").stdout.strip()
+    want = {s for w in opened() for s in DOORS.get(w, ())}
+    for s in {s for ss in DOORS.values() for s in ss}:
+        for net in HOME_NET:
+            sh("firewall-cmd", "--permanent", f"--zone={zone}", f"--{'add' if s in want else 'remove'}-rich-rule=rule family=\"ipv4\" source address=\"{net}\" service name=\"{s}\" accept")
+    sh("firewall-cmd", "--reload")
+
+
+# -------------------------------------------------------------------- folders
+
+def shares():
+    out = []
+    try:
+        text = SHARES.read_text()
+    except OSError:
+        return out
+    for m in re.finditer(r"(?ms)^\[(.+?)\]\n(.*?)(?=^\[|\Z)", text):
+        kv = dict(re.findall(r"^\s*(\w[\w ]*?) = (.*)$", m[2], re.M))
+        out.append({"name": m[1], "path": kv.get("path", ""), "write": kv.get("read only") == "no", "user": kv.get("valid users", "")})
+    return out
+
+
+def put(rows):
+    SHARES.parent.mkdir(parents=True, exist_ok=True)
+    SHARES.write_text(MINE + " Change it with that command, or in Settings.\n" + "".join(
+        f"[{r['name']}]\n   path = {r['path']}\n   valid users = {r['user']}\n   force user = {r['user']}\n   read only = {'no' if r['write'] else 'yes'}\n   browseable = yes\n   create mask = 0644\n   directory mask = 0755\n" for r in rows))
+    if not SMB.exists() or SMB.read_text().startswith(MINE):
+        SMB.write_text(CONF)
+    elif str(SHARES) not in SMB.read_text():
+        # Yours, and yours it stays: one line at the end of its own section.
+        s = SMB.read_text()
+        SMB.with_suffix(".conf.sudosoc-backup").write_text(s)
+        SMB.write_text(re.sub(r"(?mi)^\[global\][^\n]*\n", lambda m: m[0] + f"   include = {SHARES}\n", s, count=1) if re.search(r"(?mi)^\[global\]", s) else f"[global]\n   include = {SHARES}\n" + s)
+    if ARMOR.parent.is_dir():               # Samba's own profile knows /home and nothing else
+        esc = lambda p: re.sub(r'([\\"*?\[\]{}^])', r"\\\1", p)
+        ARMOR.write_text(MINE + "\n" + "".join(f'"{esc(r["path"])}/" r,\n"{esc(r["path"])}/**" {"lrwk" if r["write"] else "rk"},\n' for r in rows if not r["path"].startswith("/home/")))
+        if shutil.which("apparmor_parser") and Path("/etc/apparmor.d/usr.sbin.smbd").exists():
+            sh("apparmor_parser", "-r", "/etc/apparmor.d/usr.sbin.smbd")
+    bad = sh("testparm", "-s", str(SMB))
+    if bad.returncode:
+        stop("Samba does not accept the result:\n" + bad.stderr.strip()[-400:])
+    for s in ("smb.service", "wsdd.service"):
+        sh("systemctl", *(("enable", "--now") if rows else ("disable", "--now")), s)
+        if rows:
+            sh("systemctl", "reload-or-restart", s)
+    door("files", bool(rows))
+
+
+def share(a):
+    if not shutil.which("smbd"):
+        stop("Samba is not installed. Get it with:  sudosoc everyday install")
+    name = a[a.index("--name") + 1] if "--name" in a[:-1] else None
+    rest = [x for i, x in enumerate(a) if not x.startswith("--") and (i == 0 or a[i - 1] != "--name")]
+    if len(rest) != 1:
+        stop("One folder at a time.")
+    who = person()
+    p = Path(rest[0]).expanduser().resolve()
+    if not p.is_dir():
+        stop(f"{p} is not a folder.")
+    if re.search(r"[%\n\r\"]", str(p)):
+        stop("A folder with %, \" or a line break in its name cannot be shared.")
+    if str(p) in ("/", "/home", "/etc", "/boot", "/root", "/usr", "/var", "/run") or str(p).startswith(("/etc/", "/boot/", "/root/", "/proc", "/sys", "/dev")):
+        stop("That folder belongs to the system. Share one of yours.")
+    if sh("runuser", "-u", who, "--", "test", "-r", str(p), "-a", "-x", str(p)).returncode:
+        stop(f"{who} cannot open {p}, so it cannot be shared in that name.")
+    name = re.sub(r"[^\w .-]", "", name or p.name).strip()[:40]
+    if not name or name.lower() in ("global", "homes", "printers", "print$", "ipc$"):
+        stop("It needs another name:  --name NAME")
+    rows = [r for r in shares() if r["name"].lower() != name.lower()]
+    put(rows + [{"name": name, "path": str(p), "write": "--write" in a, "user": who}])
+    print(f"{p} is shared as {name}{'' if '--write' in a else ', to read only'}.")
+    if not has_password(who):
+        print("Set the password others will type:  sudosoc lan password")
+
+
+def unshare(name):
+    rows = shares()
+    left = [r for r in rows if r["name"] != name]
+    if len(left) == len(rows):
+        stop(f"Nothing is shared as {name}.")
+    put(left)
+    print(f"{name} is no longer shared." + ("" if left else " Nothing is, so the door is shut again."))
+
+
+def has_password(who):
+    return any(r.startswith(who + ":") for r in sh("pdbedit", "-L").stdout.splitlines())
+
+
+def password():
+    if sys.stdin.isatty():
+        from getpass import getpass
+        w = getpass("New password for shared folders: ")
+        if w != getpass("Again: "):
+            stop("They are not the same.")
+    else:
+        w = sys.stdin.readline().rstrip("\n")
+    if len(w) < 8:
+        stop("At least 8 characters: anyone on the network can try to guess it.")
+    r = sh("smbpasswd", "-s", "-a", person(), input=f"{w}\n{w}\n")
+    if r.returncode:
+        stop((r.stderr or r.stdout).strip())
+    sh("smbpasswd", "-e", person())
+    print("The password is set. It is only for shared folders; the one you log in with has not changed.")
+
+
+# --------------------------------------------------------- printers and phones
+
+def printers(on):
+    if AVAHI.exists():
+        s = AVAHI.read_text()
+        if on:
+            s = re.sub(r"(?m)^allow-interfaces=lo$", "#allow-interfaces=lo", s)
+        else:
+            s = re.sub(r"(?m)^#allow-interfaces=lo$", "allow-interfaces=lo", s)
+        AVAHI.write_text(s)
+        sh("systemctl", "reload-or-restart", "avahi-daemon.service")
+    door("printers", on)
+    print("Printers on your network will show up in a moment." if on else "Only printers on a cable are looked for now.")
+
+
+def address():
+    """The address others would use. Nothing is sent: this only asks which card would carry it."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.0.2.1", 9))
+            return s.getsockname()[0]
+        except OSError:
+            return ""
+
+
+def status():
+    who, now = person(), opened()
+    return {"samba": bool(shutil.which("smbd")), "shares": shares(), "printers": "printers" in now, "phone": "phone" in now, "files": "files" in now,
+            "running": sh("systemctl", "is-active", "smb.service").stdout.strip() == "active", "password": has_password(who) if os.geteuid() == 0 else None, "name": socket.gethostname(), "address": address(), "user": who}
+
+
+def main():
+    a = sys.argv[1:] or ["status"]
+    if a[0] == "status":
+        s = status()
+        if "--json" in a:
+            print(json.dumps(s))
+            return 0
+        print(f"\n  This machine   {s['name']}  {s['address']}")
+        for r in s["shares"]:
+            print(f"  Shared         {r['name']}  ({r['path']}, {'others may change it' if r['write'] else 'to read only'})")
+        print(f"  Shared folders {'open to your own network' if s['shares'] else 'none'}\n  Printers       {'on the network and on a cable' if s['printers'] else 'on a cable only'}\n  Phone          {'may find this machine' if s['phone'] else 'cannot find this machine'}\n")
+        return 0
+    ok = (a[0] == "share" and len(a) > 1) or (a[0] == "unshare" and len(a) == 2) or a == ["password"] or (a[0] in ("open", "close") and len(a) == 2 and a[1] in ("printers", "phone")) or a == ["doors"]
+    if not ok:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    if os.geteuid() != 0:
+        if a[0] == "share":                 # the folder is meant from here, not from root's place
+            a = [str(Path(x).expanduser().resolve()) if not x.startswith("--") and (i == 1 or a[i - 1] != "--name") and i else x for i, x in enumerate(a)]
+        os.execvp("sudo", ["sudo", sys.argv[0], *a])
+    if a[0] == "share":
+        share(a[1:])
+    elif a[0] == "unshare":
+        unshare(a[1])
+    elif a[0] == "password":
+        password()
+    elif a[0] == "doors":
+        doors()
+    elif a[1] == "printers":
+        printers(a[0] == "open")
+    else:
+        door("phone", a[0] == "open")
+        print("Your phone can find this machine now. Pair the two in KDE Connect." if a[0] == "open" else "Phones no longer find this machine.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

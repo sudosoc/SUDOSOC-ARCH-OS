@@ -404,6 +404,8 @@ install_identity_code() {
     run sudo install -m 644 "$b"/boot/make-boot.py /usr/lib/sudosoc/boot/
     run sudo install -m 644 "$b"/boot/styles/*.script /usr/lib/sudosoc/boot/styles/
     run sudo install -m 644 "$SUDOSOC_ROOT/apps/common/sudosoc_skin.py" /usr/lib/sudosoc/
+    run sudo install -d -m 755 /usr/lib/sudosoc/looks
+    run_sh "sudo install -m 644 '$b'/looks/* /usr/lib/sudosoc/looks/"
     run sudo cp -rT "$b/shell" /usr/share/sudosoc/shell
     # Palettes that no longer ship must not linger in the list.
     run_sh "sudo find /usr/share/sudosoc/themes -maxdepth 1 -name '*.json' -delete"
