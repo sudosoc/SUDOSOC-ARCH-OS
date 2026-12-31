@@ -359,7 +359,7 @@ class Settings(QWidget):
             for i in range(self.nav.count()):
                 if self.nav.item(i).data(KEY) == (s.title, None):
                     self.nav.setCurrentRow(i)
-                    QTimer.singleShot(0, lambda i=self.nav.item(i): self.nav.scrollToItem(i, self.nav.ScrollHint.PositionAtCenter))
+                    QTimer.singleShot(120, lambda i=self.nav.item(i): self.nav.scrollToItem(i, self.nav.ScrollHint.PositionAtCenter))
             self.nav.blockSignals(False)
         return True
 

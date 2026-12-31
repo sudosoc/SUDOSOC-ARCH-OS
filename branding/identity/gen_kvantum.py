@@ -16,7 +16,7 @@ from nine import Sheet
 def svg(c):
     s = Sheet()
     bg, sf, s2, bd = c["bg"], c["surface"], c["surface2"], c["border"]
-    tx, mu, ac, dp, ln = c["text"], c["muted"], c["accent"], c["deep"], c["line"]
+    tx, mu, ac, dp, ln = c["text"], c["muted"], c["accent"], c["sel"], c["line"]
     view = mix(bg, sf, .35)
     hov = mix(s2, tx, .08)
     # buttons, command and tool
@@ -71,7 +71,7 @@ def svg(c):
     s.box("progress-pattern-disabled", 3, bd, None, 0)
     s.box("slider-normal", 2, bd, None, 0)
     s.box("slider-toggled", 2, ln, None, 0)
-    for st, f in (("normal", tx), ("focused", "#FFFFFF"), ("pressed", ln), ("disabled", mu)):
+    for st, f in (("normal", tx), ("focused", c['seltext']), ("pressed", ln), ("disabled", mu)):
         s.element(f"slidercursor-{st}", 16, 16,
                   f'<path d="M6,0 H14 L10,16 H2 Z" fill="{f}" stroke="{bg}" stroke-width="1"/>')
     s.element("dial", 60, 60, f'<circle cx="30" cy="30" r="27" fill="{s2}" stroke="{bd}" stroke-width="2"/>')
@@ -118,7 +118,7 @@ def svg(c):
     A = {"down": "M1,4 L6,9 L11,4", "up": "M1,8 L6,3 L11,8",
          "left": "M8,1 L3,6 L8,11", "right": "M4,1 L9,6 L4,11",
          "plus": "M6,1 V11 M1,6 H11", "minus": "M1,6 H11"}
-    for st, f in (("normal", mu), ("focused", tx), ("pressed", "#FFFFFF"),
+    for st, f in (("normal", mu), ("focused", tx), ("pressed", c['seltext']),
                   ("toggled", tx), ("disabled", bd)):
         for n, d in A.items():
             for pre in ("arrow", "menuitem-arrow"):
@@ -257,6 +257,8 @@ min_height=+0.4font
 {P}frame.element=tbutton
 interior.element=tbutton
 {fr(6)}{tm(1, 2)}
+text.press.color={c['seltext']}
+text.toggle.color={c['seltext']}
 [ToolbarButton]
 inherits=PanelButtonTool
 
@@ -284,11 +286,17 @@ interior.element=lineedit
 interior=true
 interior.element=radio
 {tm(2, 3)}
+text.focus.color={tx}
+text.press.color={tx}
+text.toggle.color={tx}
 [CheckBox]
 {P}frame=false
 interior=true
 interior.element=checkbox
 {tm(2, 3)}
+text.focus.color={tx}
+text.press.color={tx}
+text.toggle.color={tx}
 [Focus]
 {P}frame=false
 interior=false
@@ -374,15 +382,15 @@ interior.element=progress-pattern
 {P}frame.element=itemview
 interior.element=itemview
 {fr(4)}{tm(3, 3)}
+text.normal.color={tx}
+text.focus.color={tx}
+text.press.color={c['seltext']}
+text.toggle.color={c['seltext']}
 [Splitter]
 {P}frame=false
 interior.element=splitter
 indicator.element=splitter-grip
 indicator.size=22
-text.normal.color={tx}
-text.focus.color={tx}
-text.press.color={c['seltext']}
-text.toggle.color={c['seltext']}
 
 [Scrollbar]
 {P}indicator.size=11
@@ -409,7 +417,7 @@ interior.element=menu
 {P}frame.element=menuitem
 interior.element=menuitem
 indicator.element=menuitem
-{fr(5)}{tm(2, 8)}text.focus.color=#FFFFFF
+{fr(5)}{tm(2, 8)}text.focus.color={c['seltext']}
 text.iconspacing=10
 min_height=1.9font
 
@@ -420,7 +428,7 @@ interior=false
 [MenuBarItem]
 {P}frame.element=menubaritem
 interior.element=menubaritem
-{fr(4)}{tm(2, 6)}text.focus.color=#FFFFFF
+{fr(4)}{tm(2, 6)}text.focus.color={c['seltext']}
 [TitleBar]
 {P}frame=false
 interior.element=titlebar
