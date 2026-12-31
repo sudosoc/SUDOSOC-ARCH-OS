@@ -1,10 +1,12 @@
+import hashlib
 import importlib.machinery
 import importlib.util
 import json
+import os
 import shutil
 from pathlib import Path
 
-from PyQt6.QtCore import QProcess, QRectF, QSize, Qt, QUrl, pyqtSlot, QObject
+from PyQt6.QtCore import QProcess, QRectF, QSize, Qt, QTimer, QUrl, pyqtSlot, QObject
 from PyQt6.QtGui import QColor, QPixmap
 from PyQt6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMessageBox, QVBoxLayout, QWidget
 
@@ -27,8 +29,11 @@ def tool():
 
 
 SCENE = Path("/usr/share/plasma/shells/com.sudosoc.desktop/contents/lockscreen")
-CARDS = (("card", "The way in", (("blade", "The slash, at the left"), ("split", "The slash, at the right"), ("centre", "A plate in the middle"), ("corner", "Small, in the corner"), ("strip", "A strip along the foot"), ("console", "A console"), ("bare", "Only the password"))),
-         ("tint", "Over the picture", (("", "The dark of the theme"), ("red", "Dark red"), ("blue", "Dark blue"), ("black", "Black"))))
+CARDS = (("card", "Its shape", (("glass", "Frosted glass, in the middle"), ("eclipse", "Eclipse: letters are sparks on a ring"), ("gate", "The gate: two leaves and the slash"), ("orb", "Orb: a ball of light that answers"), ("panel", "Panel: one pane from the top"), ("people", "People: everyone in a row"), ("island", "Island: one drop of glass"), ("console", "Console: a terminal on glass"))),
+         ("tint", "Over the picture", (("", "The colour of the theme"), ("red", "Dark red"), ("blue", "Dark blue"), ("black", "Black"))))
+TYPING = (("board", "Keyboard on the screen", (("auto", "Comes by itself"), ("button", "Only when its button is pressed"))),
+          ("pad", "What it shows", (("auto", "Goes by your password"), ("letters", "Always letters"), ("numbers", "Always a pad of figures"))),
+          ("echo", "When you type on the real one", (("fog", "Only the glass behind moves (safest)"), ("key", "The key lights up as well"), ("off", "Nothing moves"))))
 NAMES = {"clock": "Clock", "date": "Date", "calendar": "Calendar", "weather": "Weather", "media": "What is playing", "battery": "Battery", "network": "Network", "status": "Locked or Lab", "text": "Words of mine", "logo": "The mark"}
 GLYPH = {"clock": "clock", "date": "calendar", "calendar": "calendar", "weather": "partly", "media": "music", "battery": "battery", "network": "wifi", "status": "shield", "text": "text", "logo": "mark"}
 STYLES = {"big": "Large figures", "thin": "Thin figures", "stacked": "One over the other", "slash": "With the slash", "analog": "A watch face", "words": "In words", "binary": "Binary", "mono": "Like a console", "line": "On one line", "chip": "On a plate", "month": "A month",
@@ -52,15 +57,36 @@ class Hand(QObject):
 
 class LockScreen(Page):
     title, icon, about = "Lock screen", "preferences-desktop-screensaver", "What it shows, where each thing stands, and how you sign in"
-    words = "lock login sddm clock widgets weather calendar music password screen greeter design wallpaper picture"
+    words = "lock login sddm clock widgets weather calendar music password screen greeter design wallpaper picture keyboard keypad pin glass blur frost typing"
 
     def build(self):
-        self.t, self.look, self.at, self.own = tool(), None, -1, False
+        self.t, self.look, self.at = tool(), None, -1
+        self.small, self.queue, self.busy, self.press = {}, [], False, None
         c = self.card("Ready designs", "Start from one of these, then change what you like below.")
-        self.ready = c.add(Tiles(QSize(226, 128), self.paint))
+        self.ready = c.add(Tiles(QSize(272, 153), self.paint))
         self.ready.itemClicked.connect(lambda _: self.use())
         self.gone = button("Forget this one", self.forget, icon="trash")
         c.row(button("Keep mine under a name...", self.keep, icon="pin"), self.gone)
+
+        c = self.card("The way in", "What you see where the password is typed.")
+        self.how = Choices(CARDS, lambda k, v: self.change(**{k: v}), 1)
+        c.v.addLayout(self.how)
+        self.frost = Slide("Frosted", 0, 100, lambda v: self.change(frost=v), " %", step=5)
+        c.v.addLayout(self.frost)
+        self.dim = Slide("Darker", 0, 90, lambda v: self.change(dim=v), " %")
+        c.v.addLayout(self.dim)
+        self.grey = QCheckBox("The picture loses its colour while you sign in")
+        self.grey.clicked.connect(lambda on: self.change(grey=on))
+        c.add(self.grey)
+        self.shade = QCheckBox("Darker towards the foot, so that words there can be read")
+        self.shade.clicked.connect(lambda on: self.change(shade=on))
+        c.add(self.shade)
+        c.row(button("Another picture...", self.picture, icon="image"), button("The picture of the theme", lambda: self.behind("theme"), icon="undo"))
+
+        c = self.card("Typing", "The glass moves with every letter, so you know that it arrived. A letter of the real keyboard always moves it from the same place: nobody can read from it which one it was.")
+        self.keys = Choices(TYPING, self.type, 1)
+        c.v.addLayout(self.keys)
+        c.add(muted("\u201cGoes by your password\u201d: after you get in, one word is kept, figures or letters, and nothing else of it. A pad on the screen does tell others that the password is figures alone; choose \u201cAlways letters\u201d if that matters to you.", 12))
 
         c = self.card("Arrange it", "Drag anything to where you want it. It falls into place on the edges and the middle.")
         self.view = None
@@ -72,6 +98,9 @@ class LockScreen(Page):
             self.hand = Hand(self)
             self.view.rootContext().setContextProperty("hand", self.hand)
             c.add(self.view)
+        self.wait = QCheckBox("As it waits, before anybody touches it")
+        self.wait.clicked.connect(lambda on: self.view and self.view.rootObject() and self.view.rootObject().setProperty("waiting", on))
+        c.add(self.wait)
         self.add_ = QComboBox()
         self.add_.addItem("Add something...")
         for k, n in NAMES.items():
@@ -113,16 +142,6 @@ class LockScreen(Page):
         v.addLayout(h)
         w.add(self.edit)
 
-        c = self.card("Signing in, and the picture")
-        self.how = Choices(CARDS, lambda k, v: self.change(**{k: v}), 2)
-        c.v.addLayout(self.how)
-        self.dim = Slide("Darker", 0, 90, lambda v: self.change(dim=v), " %")
-        c.v.addLayout(self.dim)
-        self.shade = QCheckBox("Darker towards the foot, so that words there can be read")
-        self.shade.clicked.connect(lambda on: self.change(shade=on))
-        c.add(self.shade)
-        c.row(button("Another picture...", self.picture, icon="image"), button("The picture of the theme", lambda: self.behind("theme"), icon="undo"))
-
         c = self.card("Weather", "For the weather piece. Once an hour the place is sent to open-meteo.com, and nothing else; without a place, nothing is asked.")
         self.city = QLineEdit()
         self.city.setPlaceholderText("City")
@@ -137,46 +156,64 @@ class LockScreen(Page):
         c.add(n)
 
     # ------------------------------------------------------------- pictures
+    # Each design is drawn once by the lock screen itself, small, and kept.
     def paint(self, p, w, h, key):
-        l = self.all[key]["look"]
-        if not getattr(self, "wall", None):
-            f = next(iter(sorted(Path("/usr/share/wallpapers/SUDOSOC-blood-moon/contents").glob("screenshot.*"))), None)
-            self.wall = QPixmap(str(f)).scaled(w, h, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation) if f else QPixmap(w, h)
-        p.drawPixmap(0, 0, self.wall)
-        t = QColor({"red": "#3E080C", "blue": "#0B1A30", "black": "#000000"}.get(l["tint"], PAL["bg"]))
-        t.setAlphaF(min(.9, l["dim"] / 100 + .1))
-        p.fillRect(0, 0, w, h, t)
-        ink, line, plate = QColor("#F4F1EA"), QColor(PAL["line"]), QColor(8, 9, 11, 225)
-        for q in l["pieces"]:
-            k, s, st = q["k"], q["s"], q.get("style", "")
-            bw, bh = {"clock": (56 * s, 26 * s), "date": (40, 6), "calendar": (34, 30), "weather": (38, 12), "media": (44, 12), "text": (34, 6), "logo": (24, 8)}.get(k, (16, 5))
-            if k == "clock" and st in ("stacked", "analog", "words"):
-                bw, bh = 34 * s, 40 * s
-            x, y = 6 + (w - 12 - bw) * q["x"], 6 + (h - 12 - bh) * q["y"]
-            if k == "clock" and st == "analog":
-                p.setPen(ink)
-                p.drawEllipse(QRectF(x, y, bw, bw))
-                p.drawLine(int(x + bw / 2), int(y + bw / 2), int(x + bw / 2), int(y + 6))
-            elif k == "clock":
-                f = head_font(1)
-                f.setPixelSize(max(8, int(bh / (2 if st in ("stacked", "words") else 1))))
-                p.setFont(f)
-                p.setPen(ink)
-                p.drawText(QRectF(x - 20, y, bw + 40, bh), int(Qt.AlignmentFlag.AlignCenter), {"stacked": "10\n41", "slash": "10 / 41", "words": "ten\nforty", "binary": "::::", "mono": "10:41:07"}.get(st, "10:41"))
-            elif k in ("calendar", "weather", "media"):
-                p.fillRect(QRectF(x, y, bw, bh), plate)
-                p.fillRect(QRectF(x + 3, y + 3, bw * .5, 2), ink)
-            else:
-                p.fillRect(QRectF(x, y + bh / 2, bw, 2), ink if k != "logo" else line)
-        c = l["card"]
-        r = {"blade": (0, 0, .34, 1), "split": (.66, 0, .34, 1), "centre": (.33, .3, .34, .46), "corner": (.05, .58, .3, .34), "strip": (0, .8, 1, .2), "console": (.2, .3, .6, .4), "bare": (.36, .82, .28, .001)}[c]
-        p.fillRect(QRectF(r[0] * w, r[1] * h, r[2] * w, r[3] * h), plate)
-        fx, fy, fw = (r[0] + r[2] / 2) * w, (r[1] + r[3] * .62) * h, min(60, r[2] * w * .7)
-        p.setPen(line)
-        p.drawRect(QRectF(fx - fw / 2, fy, fw, 8))
-        if c in ("blade", "split"):
-            x = (r[0] + r[2]) * w if c == "blade" else r[0] * w
-            p.drawLine(int(x), 0, int(x) + (-14 if c == "blade" else 14), h)
+        f = self.kept(key)
+        if key not in self.small and f.exists():
+            self.small[key] = QPixmap(str(f))
+        m = self.small.get(key)
+        if m is None:
+            p.fillRect(0, 0, w, h, QColor(PAL["surface"]))
+            if key not in self.queue:
+                self.queue.append(key)
+                QTimer.singleShot(0, self.draw)
+            return
+        p.setRenderHint(p.RenderHint.SmoothPixmapTransform)
+        p.drawPixmap(QRectF(0, 0, w, h), m, QRectF(m.rect()))
+
+    def kept(self, key):
+        """Named after everything it depends on, so that a new theme or a new
+        version draws it again."""
+        s = SCENE / "Scene.qml"
+        t = f"{json.dumps(self.all[key]['look'], sort_keys=True)}{self.behind_()}{PAL}{s.stat().st_mtime if s.exists() else 0}"
+        return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "sudosoc/lock" / (hashlib.sha1(t.encode()).hexdigest()[:20] + ".png")
+
+    def draw(self):
+        if self.busy or not self.queue or not (QQuickWidget and (SCENE / "Preview.qml").exists()):
+            return
+        self.busy = True
+        if not self.press:
+            self.press = QQuickWidget()
+            self.press.setResizeMode(QQuickWidget.ResizeMode.SizeRootObjectToView)
+            self.press.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+            self.press.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
+            self.press.resize(544, 306)
+            self.press.setSource(QUrl.fromLocalFile(str(SCENE / "Preview.qml")))
+            self.press.show()
+        o, key = self.press.rootObject(), self.queue[0]
+        if not o or key not in self.all:
+            self.queue.pop(0)
+            self.busy = False
+            return
+        o.setProperty("wall", self.behind_())
+        o.setProperty("json", json.dumps(dict(self.all[key]["look"], typing={"board": "button"})))   # the shape, without the keyboard over it
+        for t in (60, 160):                      # the glass is some frames behind the picture
+            QTimer.singleShot(t, self.press.grabFramebuffer)
+        QTimer.singleShot(300, lambda: self.drawn(key))
+
+    def drawn(self, key):
+        m = QPixmap.fromImage(self.press.grabFramebuffer())
+        self.small[key] = m
+        if key in self.all and not m.isNull():
+            f = self.kept(key)
+            f.parent.mkdir(parents=True, exist_ok=True)
+            for old in sorted(f.parent.glob("*.png"), key=lambda x: x.stat().st_mtime)[:-60]:
+                old.unlink(missing_ok=True)
+            m.save(str(f))
+        self.queue = [k for k in self.queue if k != key]
+        self.busy = False
+        self.ready.viewport().update()
+        QTimer.singleShot(0, self.draw)
 
     # ------------------------------------------------------------- changing
     def shown(self):
@@ -194,6 +231,9 @@ class LockScreen(Page):
     def show_(self):
         l = self.look
         self.how.put(l)
+        self.keys.put(self.t.typing())
+        self.frost.put(l["frost"])
+        self.grey.setChecked(l["grey"])
         self.dim.put(l["dim"])
         self.shade.setChecked(l["shade"])
         if self.view:
@@ -202,7 +242,7 @@ class LockScreen(Page):
             o = self.view.rootObject()
             if o:
                 o.setProperty("wall", self.behind_())
-                o.setProperty("json", json.dumps(l))
+                o.setProperty("json", json.dumps(dict(l, typing=self.t.typing())))
         self.pick(self.at)
 
     def behind_(self):
@@ -225,6 +265,11 @@ class LockScreen(Page):
     def change(self, **k):
         self.look.update(k)
         self.put()
+
+    def type(self, k, v):
+        self.t.put(self.look, **{k: v})
+        self.show_()
+        self.app.say("Changed. You see it the next time it locks.", "ok")
 
     def use(self):
         k = self.ready.picked()
@@ -294,6 +339,7 @@ class LockScreen(Page):
 
     def behind(self, f):
         if self.t.picture(f):
+            self.small = {}
             self.app.say("Changed. You see it the next time it locks.", "ok")
         self.show_()
 

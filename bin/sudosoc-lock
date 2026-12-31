@@ -12,6 +12,14 @@ sudosoc-lock - how the lock screen looks, and what it shows.
                                     the password); "login reset" undoes that
   sudosoc-lock weather <city>|off   for the weather piece. Once an hour the place
                                     is sent to open-meteo.com, and nothing else
+  sudosoc-lock keyboard auto|button the keyboard on the screen: by itself, or only
+                                    when its button is pressed
+  sudosoc-lock keys auto|letters|numbers
+                                    letters, or a pad of figures. auto goes by what
+                                    your password was made of the last time
+  sudosoc-lock echo fog|key|off     what answers a letter of the real keyboard: the
+                                    glass behind (tells nobody which one it was),
+                                    the key on the screen as well, or nothing
   sudosoc-lock test                 see it without locking anything
   sudosoc-lock people               who else is signed in (JSON)
   sudosoc-lock switch new|<session>
@@ -38,7 +46,10 @@ LOOK, OWN, PLACE, PICTURE = CONFIG / "Look.qml", CONFIG / "mine.json", CONFIG / 
 SHELL = "com.sudosoc.desktop"
 KINDS = {"clock": ("big", "thin", "stacked", "slash", "analog", "words", "binary", "mono"), "date": ("line", "stacked", "chip"), "calendar": ("month",), "weather": ("card", "days", "plain"), "media": ("card",),
          "battery": ("small",), "network": ("small",), "status": ("small",), "text": ("head", "light", "body", "mono"), "logo": ("mark", "word")}
-CARDS = ("blade", "split", "centre", "corner", "strip", "console", "bare")
+CARDS = ("glass", "panel", "orb", "people", "eclipse", "gate", "island", "console")
+# What they were called up to 0.12.
+WERE = {"blade": "glass", "centre": "glass", "split": "orb", "corner": "island", "strip": "island", "bare": "island"}
+TYPING = {"board": ("auto", "button"), "pad": ("auto", "letters", "numbers"), "echo": ("fog", "key", "off")}
 
 
 def out(*cmd, timeout=6):
@@ -81,24 +92,39 @@ def clean(look):
         if p.get("hide"):
             q["hide"] = True
         pieces.append(q)
-    return {"card": look.get("card") if look.get("card") in CARDS else "blade", "dim": int(num(look.get("dim"), 0, 90, 12)), "tint": look.get("tint") if look.get("tint") in ("red", "blue", "black") else "",
+    card = WERE.get(look.get("card"), look.get("card"))
+    return {"card": card if card in CARDS else "glass", "frost": int(num(look.get("frost"), 0, 100, 100)), "grey": bool(look.get("grey")), "dim": int(num(look.get("dim"), 0, 90, 12)), "tint": look.get("tint") if look.get("tint") in ("red", "blue", "black") else "",
             "shade": look.get("shade") is not False, "pieces": pieces}
 
 
-def current():
+def kept():
     try:
         return json.loads(json.loads(re.search(r"json: (\".*\") }", LOOK.read_text())[1]))
     except (OSError, ValueError, TypeError):
-        return clean(ready()[0]["look"])
+        return {}
+
+
+def current():
+    k = kept()
+    # One from before 0.13 was drawn for cards that are gone.
+    return clean(k if "frost" in k else ready()[0]["look"])
+
+
+def typing(d=None):
+    """How the keyboard behaves. Not part of a design, so that choosing another
+    one leaves it alone."""
+    d = d if d is not None else kept().get("typing")
+    d = d if isinstance(d, dict) else {}
+    return {k: d[k] if d.get(k) in v else v[0] for k, v in TYPING.items()}
 
 
 def qml(look):
     return "import QtQml\nQtObject { readonly property string json: " + json.dumps(json.dumps(look)) + " }\n"
 
 
-def put(look):
+def put(look, **k):
     CONFIG.mkdir(parents=True, exist_ok=True)
-    LOOK.write_text(qml(clean(look)))
+    LOOK.write_text(qml(dict(clean(look), typing=typing(dict(typing(), **k)))))
 
 
 def save(name, look=None):
@@ -262,7 +288,7 @@ def switch(to):
 
 def login(what):
     if os.geteuid():
-        me = json.dumps(current())
+        me = json.dumps(dict(current(), typing=typing()))
         return subprocess.run(["pkexec" if not sys.stdin.isatty() else "sudo", sys.argv[0], "login", what or me]).returncode
     own, theme = Path("/etc/sudosoc/login.json"), Path("/usr/share/sddm/themes/sudosoc")
     if what == "reset":
@@ -270,7 +296,8 @@ def login(what):
         (theme / "Look.qml").unlink(missing_ok=True)
         print("The login screen is as it came.")
         return 0
-    look = clean(json.loads(what))
+    look = json.loads(what)
+    look = dict(clean(look), typing=typing(look.get("typing") or {}))
     own.parent.mkdir(parents=True, exist_ok=True)
     own.write_text(json.dumps(look))
     if theme.is_dir():
@@ -295,6 +322,13 @@ def main():
             return 2
         put(l["look"])
         print(f"  {l['name']}, from the next time it locks.")
+    elif c in ("keyboard", "keys", "echo"):
+        k = {"keyboard": "board", "keys": "pad"}.get(c, c)
+        if x not in TYPING[k]:
+            print(f"  {c} is {typing()[k]}. It can be: {', '.join(TYPING[k])}")
+            return 0 if not x else 2
+        put(current(), **{k: x})
+        print(f"  {c}: {x}, from the next time it locks.")
     elif c == "save" and x:
         save(x)
         print(f"  Kept as {x}.")

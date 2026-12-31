@@ -86,6 +86,14 @@ sudosoc-terminal set scheme=crimson prompt=blocks; sleep 1.5; shot 11-terminal-c
 sudosoc-terminal --drop; sleep 3; shot 12-terminal-drop
 python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat; a, b = (Image.open(f).convert("L").crop((300, 0, 1600, 60)) for f in sys.argv[1:]); sys.exit(ImageStat.Stat(ImageChops.difference(a, b)).mean[0] < 1)' "$out/1-desktop.png" "$out/12-terminal-drop.png"; say $? "The drop-down comes from the top edge"
 grep -A6 Traceback ~/.local/state/sudosoc/terminal.log && say 1 "The terminal reports no errors"; pkill -f sudosoc_terminal.py
+# Every way in, on the real lock screen: it opens, takes letters and has nothing to complain about.
+for d in glass eclipse gate orb panel people island console; do
+    sudosoc-lock use "$d" >/dev/null
+    timeout 11 /usr/lib/kscreenlocker_greet --testing --shell com.sudosoc.desktop >>"$out/lock.log" 2>&1 &
+    sleep 5; /tmp/pointer 900 500 920 520 wait 900 keys 31 keys 22 keys 32; shot "40-lock-$d"; wait $!
+done
+grep -E "com\.sudosoc.*(Error|not (defined|a )|unavailable)|falling back|did not load" "$out/lock.log" | sort -u | head -5; say $(( ${PIPESTATUS[0]} == 0 )) "Every lock screen opens without an error"
+sudosoc-lock use glass >/dev/null
 # An ordinary day: files are opened the way a double click does.
 shot_to() { spectacle -b -n -f -o "$1" >/dev/null 2>&1; sleep 2; }; export -f shot_to
 MOZ_ENABLE_WAYLAND=1 SHOT=shot_to bash "$here/day.sh" open "$out" || bad=1

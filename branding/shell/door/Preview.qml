@@ -6,23 +6,27 @@ Item {
     id: v
     property string json: "{}"
     property string wall
+    property string who: "You"
+    property string face
     property int chosen: -1
+    property bool waiting: false             // before anybody has touched it
     clip: true
+    function tell(i) { if (typeof hand !== "undefined") hand.picked(i) }
     Item {
         width: 1920; height: 1920 * v.height / Math.max(1, v.width)
         scale: v.width / 1920; transformOrigin: Item.TopLeft
-        Image { anchors.fill: parent; source: v.wall; fillMode: Image.PreserveAspectCrop; asynchronous: true }
-        Door { id: door; name: "You"; says: "Locked"; moves: false; login: "you"; buttons: [["sleep", "Sleep"], ["switch", "Switch user"], ["keyboard", "On-screen keyboard"]] }
+        Image { id: pic; anchors.fill: parent; source: v.wall; fillMode: Image.PreserveAspectCrop; sourceSize.width: 1920 }
+        Door { id: door; name: v.who; face: v.face; says: "Locked"; moves: false; login: "you"; kind: s.typing.pad === "numbers" ? "numbers" : "letters"; buttons: [["sleep", "Sleep"], ["switch", "Switch user"], ["keyboard", "On-screen keyboard"]] }
         Timer { interval: 1000; repeat: true; running: true; onTriggered: s.now = new Date() }
-        MouseArea { anchors.fill: parent; onClicked: hand.picked(-1) }
+        MouseArea { anchors.fill: parent; onClicked: v.tell(-1) }
         Scene {
             id: s
             anchors.fill: parent
-            door: door; edit: true; chosen: v.chosen
+            door: door; edit: true; under: pic; open: !v.waiting; chosen: v.chosen
             look: { try { return JSON.parse(v.json) } catch (e) { return ({}) } }
             facts: ({ battery: 80, network: "Home", mode: "locked", host: "sudosoc", up: "2 h 10 m" })
-            onChosenChanged: if (chosen !== v.chosen) hand.picked(chosen)
-            onChanged: (at, x, y) => hand.moved(at, x, y)
+            onChosenChanged: if (chosen !== v.chosen) v.tell(chosen)
+            onChanged: (at, x, y) => { if (typeof hand !== "undefined") hand.moved(at, x, y) }
         }
     }
 }

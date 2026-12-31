@@ -1,5 +1,21 @@
 # Changes
 
+## 0.13.0 - 2026-12-31
+
+**Added**
+- The lock and login screens are of frosted glass, with eight ways to type the
+  password: frosted, eclipse, the gate, orb, panel, people, island and console.
+- A glass keyboard that comes by itself, or a pad of figures for who signs in
+  with figures alone. It can be set to come only when asked.
+- The glass answers what is typed: from the key on the screen, or from one fixed
+  place for the real keyboard, so that it does not say which key it was. Lighting
+  the key as well is a choice.
+
+**Changed**
+- The twelve designs are new, and Settings shows each as it really looks. A
+  design chosen before is replaced by the first of them; the picture stays.
+- The way out is part of the picture: the glass clears when the password is right.
+
 ## 0.12.0 - 2026-12-31
 
 **Added**

@@ -51,7 +51,14 @@ def common(src, dest, c, images=("mark", "wordmark")):
 
 def door(src, dest, c):
     """The lock screen and the login screen are one scene: door/."""
-    common(src, dest, c, ("lockup", "mark"))
+    if dest.is_dir():                        # nothing of an older version stays behind
+        for f in dest.glob("*.qml"):
+            if f.name != "Look.qml":
+                f.unlink()
+    common(src, dest, c, ("lockup", "mark", "wordmark"))
+    (dest / "glass").mkdir(parents=True, exist_ok=True)
+    for f in (src / "door/glass").glob("*.qsb"):
+        shutil.copy(f, dest / "glass")
     for f in (src / "door").glob("*.qml"):
         shutil.copy(f, dest)
     looks = json.loads((src / "door/looks.json").read_text())

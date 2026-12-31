@@ -33,7 +33,7 @@ Item {
     function wake() { if (!open) { open = true } idle.restart() }
     function say(m) { if (m) { notification = m; hush.restart() } }
     function submit() {
-        if (free) { Qt.quit(); return }
+        if (free) { leave(); return }
         const p = secret.text;
         // Emptied now and not when the answer comes: a wrong password takes
         // PAM two seconds, and by then the next try is half typed.
@@ -42,9 +42,20 @@ Item {
         // typed during it is kept and sent when it ends.
         if (authenticator.pamTimeout === true) { pending = p; return }
         if (checking) { queued = p; return }     // the last answer is still being checked
-        checking = true;
+        checking = true; sort = root.sortOf(p);
         authenticator.respond(p);
     }
+    // Which keyboard to offer the next time: a pad for a password of figures
+    // alone. That one word is kept, for who has just got in, and nothing else of
+    // what was typed.
+    property string sort
+    function sortOf(p) { return /^[0-9]+$/.test(p) ? "numbers" : "letters" }
+    Settings { id: kept; location: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/sudosoc/lock/keyboard.ini"; property string sort: "letters" }
+    function leave() {
+        if (sort && kept.sort !== sort) { kept.sort = sort; kept.sync() }
+        sort = ""; door.beat("right"); scene.leaving = true; out.start();
+    }
+    Timer { id: out; interval: 400; onTriggered: Qt.quit() }
     onOpenChanged: { if (open) { start(); secret.input.forceActiveFocus() } else { secret.text = ""; stop() } }
     onClearPassword: { secret.text = ""; pending = ""; queued = ""; if (open) secret.input.forceActiveFocus() }
 
@@ -53,6 +64,7 @@ Item {
         ignoreUnknownSignals: true
         function onFailed(kind) {
             if (kind) return;
+            root.sort = "";
             root.say("That password is not right.");
             secret.shake();
             if (root.queued.length > 0) root.pending = root.queued;
@@ -62,7 +74,7 @@ Item {
             again.restart();
         }
         function onSucceeded() {
-            if (authenticator.hadPrompt) { Qt.quit() } else { root.free = true; root.open = true }
+            if (authenticator.hadPrompt) { root.leave() } else { root.free = true; root.open = true }
         }
         function onInfoMessageChanged() { root.say(authenticator.infoMessage) }
         function onErrorMessageChanged() { root.say(authenticator.errorMessage) }
@@ -74,7 +86,7 @@ Item {
     }
     function flush() {
         if (pending.length === 0) return;
-        const p = pending; pending = ""; checking = true;
+        const p = pending; pending = ""; checking = true; sort = sortOf(p);
         authenticator.respond(p);
     }
     Timer { id: again; interval: 3000; onTriggered: { root.start(); if (authenticator.pamTimeout !== true) root.flush() } }
@@ -83,7 +95,7 @@ Item {
     Timer { interval: 1000; repeat: true; running: root.open && !authenticator.unlocked && !root.free; onTriggered: root.start() }
     Timer { interval: 1000; repeat: true; running: true; onTriggered: root.now = new Date() }
     Timer { id: hush; interval: 4000; onTriggered: root.notification = "" }
-    Timer { id: idle; interval: 12000; onTriggered: if (secret.text.length === 0 && !root.free && !who.shown && !scene.keyboard) root.open = false; else restart() }
+    Timer { id: idle; interval: 20000; onTriggered: if (secret.text.length === 0 && !root.free && !who.shown) root.open = false; else restart() }
 
     SessionManagement { id: session }
     Connections { target: session; ignoreUnknownSignals: true; function onAboutToSuspend() { root.clearPassword() } }
@@ -97,6 +109,9 @@ Item {
         host: facts.item ? facts.item.facts.host || "sudosoc" : "sudosoc"
         face: kscreenlocker_userImage !== "" ? "file://" + kscreenlocker_userImage.split("/").map(encodeURIComponent).join("/") : ""
         free: root.free
+        kind: scene.typing.pad && scene.typing.pad !== "auto" ? scene.typing.pad : kept.sort
+        people: [{ name: name, face: face }].concat(root.others.map(o => ({ name: o.name, face: "" })))
+        onChoose: i => { if (i > 0) facts.item.run("switch " + root.others[i - 1].id) }
         note: [caps.locked ? "Caps Lock is on." : "", root.notification].filter(s => s).join("  ")
         bad: root.notification !== ""
         buttons: [["sleep", "Sleep", session.canSuspend], ["hibernate", "Hibernate", session.canHibernate], ["switch", "Switch user", !!facts.item], ["keyboard", "On-screen keyboard", true]].filter(b => b[2])
@@ -106,22 +121,24 @@ Item {
             if (what === "sleep") session.suspend();
             else if (what === "hibernate") session.hibernate();
             else if (what === "keyboard") { root.wake(); scene.keyboard = !scene.keyboard; root.secret.input.forceActiveFocus() }
-            else if (what === "switch") { root.wake(); who.trouble = ""; facts.item.run("people") }
+            else if (what === "switch") { root.wake(); who.trouble = ""; root.asked = true; facts.item.run("people") }
         }
     }
-    Loader { id: facts; source: "Facts.qml" }
+    property var others: []                  // who else is signed in
+    property bool asked: false
+    Loader { id: facts; source: "Facts.qml"; onLoaded: item.run("people") }
     Connections {
         target: facts.item
         ignoreUnknownSignals: true
         function onAnswered(what, out, code) {
-            if (what === "people") { try { who.list = JSON.parse(out) } catch (e) { who.list = [] } who.shown = true }
+            if (what === "people") { try { who.list = JSON.parse(out) } catch (e) { who.list = [] } root.others = who.list; if (root.asked) who.shown = true; root.asked = false }
             else if (what.startsWith("switch")) { if (code) { who.trouble = out.trim() || "The login screen did not answer."; who.shown = true } else who.shown = false }
         }
     }
     // What was chosen in Settings. Without the file, or with one that cannot be
     // read, it is as it came.
     Loader { id: mine; source: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/sudosoc/lock/Look.qml" }
-    readonly property var look: { try { if (mine.item) return JSON.parse(mine.item.json) } catch (e) { } return First.LOOK }
+    readonly property var look: { try { const l = JSON.parse(mine.item.json); if (l.frost !== undefined) return l } catch (e) { } return First.LOOK }   // one from before 0.13 has no glass in it
 
     MouseArea {
         property point last: Qt.point(-1, -1)
@@ -136,7 +153,7 @@ Item {
     Scene {
         id: scene
         anchors.fill: parent
-        look: root.look; door: door; open: root.open; now: root.now
+        look: root.look; door: door; open: root.open; under: typeof wallpaper === "undefined" ? null : wallpaper; now: root.now
         facts: facts.item ? facts.item.facts : ({})
         onAsk: what => { root.wake(); if (facts.item) facts.item.run(what) }
     }
@@ -150,7 +167,7 @@ Item {
         // The key that wakes the screen is usually the first letter of
         // the password, so it is not thrown away.
         if (!was && e.text.length === 1 && e.text >= " ") secret.text = e.text;
-        if (root.free && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) Qt.quit();
+        if (root.free && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) root.leave();
         e.accepted = true;
     }
 }

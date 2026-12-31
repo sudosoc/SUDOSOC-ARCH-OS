@@ -27,7 +27,10 @@ icons, the mark and the glass change with the rest.
 
 ## The lock and login screens
 
-**Settings > Look > Lock screen** has twelve designs. Any of them is a start:
+The password is typed behind frosted glass, and there are eight ways to do it:
+frosted, eclipse (each letter is a spark on a ring), the gate, orb, panel, people,
+island and console. **Settings > Look > Lock screen** has twelve designs made of
+them. Any of them is a start:
 drag the pieces about - clock, date, weather, what is playing, battery, a line of
 your own and more - give each a style, a size and a colour, put your own picture
 behind, and keep it under a name. The login screen can be made to look like it.
@@ -36,7 +39,20 @@ behind, and keep it under a name. The login screen can be made to look like it.
 sudosoc lock use console        a ready design, or one of yours
 sudosoc lock save mine
 sudosoc lock login              the login screen too
+sudosoc lock keyboard button    no keyboard on the screen until you ask for it
+sudosoc lock keys letters       never the pad of figures
+sudosoc lock echo key           light up the key as well
 ```
+
+The keyboard on the screen comes by itself: letters, or a pad when your password
+is figures alone. To know that, one word is kept after you got in, "letters" or
+"numbers", for each person. The pad tells whoever stands there that the password
+is figures; `sudosoc lock keys letters` hides that.
+
+The glass moves with every letter, so you know that it arrived. A key pressed on
+the screen starts the wave where it is. A letter of the real keyboard always
+starts it at the same place, so the screen does not say which one it was; `echo
+key` gives that up to light the key. Without graphics the glass is plain plates.
 
 ## The top bar
 

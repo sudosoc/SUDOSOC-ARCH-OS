@@ -1,12 +1,15 @@
 import QtQuick
 
-// The row of small buttons: sleep, switch user, keyboard...
+// The small buttons: sleep, switch user, keyboard...
 Row {
     id: r
     required property var door
-    spacing: 4
+    property var mist
+    property real side: 46
+    property bool named: false               // with their names below
+    spacing: named ? 34 : 10
     Repeater {
         model: r.door.buttons
-        SlantButton { required property var modelData; glyph: modelData[0]; label: modelData[1]; onClicked: r.door.press(modelData[0]) }
+        Round { required property var modelData; mist: r.mist; side: r.side; glyph: modelData[0]; label: r.named ? "" : modelData[1]; under: r.named ? modelData[1] : ""; onClicked: r.door.press(modelData[0]) }
     }
 }
