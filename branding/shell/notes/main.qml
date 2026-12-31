@@ -162,7 +162,7 @@ PlasmoidItem {
                             spacing: 3
                             RowLayout {
                                 spacing: 8
-                                Kirigami.Icon { visible: !nt.model.isInGroup; source: nt.model.applicationIconName || "sudosoc-glyph-bell"; implicitWidth: 18; implicitHeight: 18 }
+                                Kirigami.Icon { visible: !nt.model.isInGroup; source: nt.model.applicationIconName || (typeof nt.model.iconName === "string" && nt.model.iconName) || "sudosoc-glyph-bell"; implicitWidth: 18; implicitHeight: 18 }
                                 Words { Layout.fillWidth: true; text: nt.model.summary || nt.model.applicationName || "" }
                                 Small { text: { const d = nt.model.updated && !isNaN(nt.model.updated) ? nt.model.updated : nt.model.created, m = Math.floor((root.now - d) / 60000); return isNaN(m) ? "" : m < 1 ? "now" : m < 60 ? m + " min" : m < 1440 ? Math.floor(m / 60) + " h" : root.loc.toString(d, "d MMM") } }
                                 Round { side: 22; opacity: hit.containsMouse || containsMouse ? 1 : .4; glyph: "cancel"; says: "Clear"; onClicked: notes.close(nt.at) }
@@ -191,10 +191,10 @@ PlasmoidItem {
             }
             GridLayout {
                 id: month
-                readonly property int first: Qt.locale().firstDayOfWeek % 7
+                readonly property int first: Plasmoid.configuration.week % 7
                 readonly property int skip: (cal.at.getDay() - first + 7) % 7
                 Layout.fillWidth: true; columns: 7; columnSpacing: 2; rowSpacing: 2
-                Repeater { model: 7; Small { required property int index; Layout.fillWidth: true; Layout.preferredWidth: 1; horizontalAlignment: Text.AlignHCenter; text: root.loc.dayName((index + month.first) % 7, Locale.NarrowFormat) } }
+                Repeater { model: 7; Small { id: wd; required property int index; Layout.fillWidth: true; Layout.preferredWidth: 1; horizontalAlignment: Text.AlignHCenter; text: root.loc.dayName((index + month.first) % 7, Locale.NarrowFormat) ; HoverHandler { cursorShape: Qt.PointingHandCursor; id: over } TapHandler { onTapped: Plasmoid.configuration.week = (wd.index + month.first) % 7 } Hint { text: "Start the week here"; visible: over.hovered } } }
                 Repeater {
                     model: 42
                     Item {
