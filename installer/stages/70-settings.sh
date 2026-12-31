@@ -82,7 +82,7 @@ _settings_tools() {
 # pacman builds it again when Qt or KDE change under it.
 _settings_bridges() {
     local k to=/usr/lib/sudosoc/bridge
-    for k in kcm:settings term:terminal glass:glass; do
+    for k in kcm:settings term:terminal glass:glass peek:preview; do
         run sudo install -d -m 755 "$to/${k%:*}"
         run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/apps/${k#*:}/bridge/* '$to/${k%:*}/'"
     done
@@ -98,9 +98,11 @@ Target = kparts
 Target = kxmlgui
 Target = konsole
 Target = layer-shell-qt
+Target = kio
+Target = dolphin
 
 [Action]
-Description = Fitting Settings and the terminal to the new Qt and KDE...
+Description = Fitting Settings, the terminal and the preview to the new Qt and KDE...
 When = PostTransaction
 Exec = /bin/sh -c '/usr/lib/sudosoc/build-bridges || true'
 EOS
@@ -446,7 +448,9 @@ _settings_extras() {
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-share" /usr/local/bin/sudosoc-share
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-lock" /usr/local/bin/sudosoc-lock
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-drawer" /usr/local/bin/sudosoc-drawer
-    run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-control" /usr/local/bin/sudosoc-control
+    local c
+    for c in control fix clean grab bring; do run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-$c" "/usr/local/bin/sudosoc-$c"; done
+    pac_install rsync udisks2 wl-clipboard tesseract tesseract-data-eng tesseract-data-ara || warn "Without these the words on the screen cannot be copied."
     # What has to wait for a running desktop is done at the first one after an
     # installation or an update, and not again.
     write_root_file /etc/xdg/autostart/sudosoc-ready.desktop <<'EOS'
@@ -470,6 +474,24 @@ NoDisplay=true
 StartupNotify=false
 EOS
     [[ "${DRY_RUN:-0}" == "1" ]] || sudo /usr/lib/sudosoc/build-bridges glass || warn "The glass behind the drawer could not be built, so it comes without blur."
+    # Space in the file manager: what is in the file, without opening it.
+    pac_install poppler bubblewrap libarchive qt6-multimedia qt6-multimedia-ffmpeg || warn "Some kinds of files will have no preview."
+    run sudo install -D -m 755 "$SUDOSOC_ROOT/apps/preview/preview.py" /usr/lib/sudosoc/preview/preview.py
+    run sudo ln -sf /usr/lib/sudosoc/preview/preview.py /usr/local/bin/sudosoc-preview
+    write_root_file /usr/share/applications/sudosoc-preview.desktop <<'EOS'
+[Desktop Entry]
+Type=Application
+Name=Preview
+Name[ar]=معاينة
+Comment=What is in a file, without opening it
+Exec=sudosoc-preview %F
+Icon=sudosoc-glyph-eye
+StartupWMClass=sudosoc-preview
+NoDisplay=true
+EOS
+    if [[ "${DRY_RUN:-0}" != "1" ]] && have_cmd dolphin; then
+        sudo /usr/lib/sudosoc/build-bridges peek || warn "The file manager could not be taught to preview with Space. It is in the right-click menu."
+    fi
     run sudo install -d -m 755 /usr/lib/sudosoc/welcome /usr/share/kio/servicemenus /usr/share/templates
     run sudo install -m 755 "$SUDOSOC_ROOT/apps/welcome/welcome.py" /usr/lib/sudosoc/welcome/welcome.py
     run sudo ln -sf /usr/lib/sudosoc/welcome/welcome.py /usr/local/bin/sudosoc-welcome

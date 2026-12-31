@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+#
+# sudosoc-grab - copy the words out of anything on the screen.
+#
+#   sudosoc-grab            drag a box; the words in it are on the clipboard
+#   sudosoc-grab FILE       the words in a picture
+#
+# From a picture, a film, a window of another machine: whatever can be seen.
+# Arabic and English together. All of it happens here; nothing is sent anywhere.
+# Printed letters are read well, handwriting is not.
+set -uo pipefail
+case "${1:-}" in -h|--help|help) sed -n '3,10p' "$0" | sed 's/^# \{0,3\}//'; exit 0 ;; esac
+say() { if [[ -t 1 ]]; then echo "$*"; else notify-send -a "Copy text" -i sudosoc-glyph-text "$1" "${2:-}"; fi; }
+command -v tesseract >/dev/null || { say "Tesseract is not installed" "sudosoc upgrade settings"; exit 1; }
+tmp="$(mktemp -d)"; trap 'rm -r -- "$tmp"' EXIT
+if [[ -n "${1:-}" ]]; then
+    [[ -r "$1" ]] || { say "No such file" "$1"; exit 1; }
+    cp -- "$1" "$tmp/a.png"
+else
+    spectacle --region --background --nonotify --output "$tmp/a.png" >/dev/null 2>&1
+    for _ in $(seq 20); do [[ -s "$tmp/a.png" ]] && break; sleep .1; done
+    [[ -s "$tmp/a.png" ]] || exit 0                 # Esc: nothing was chosen
+fi
+# Letters on a screen are about half as tall as Tesseract likes them, and light
+# ones on a dark ground are turned round.
+python3 - "$tmp/a.png" "$tmp/b.png" <<'PY' || cp "$tmp/a.png" "$tmp/b.png"
+import sys
+from PIL import Image, ImageOps, ImageStat
+i = Image.open(sys.argv[1]).convert("L")
+if ImageStat.Stat(i).median[0] < 120:
+    i = ImageOps.invert(i)
+k = 3 if i.height < 400 else 2 if i.height < 1200 else 1
+i = ImageOps.autocontrast(i.resize((i.width * k, i.height * k), Image.LANCZOS))
+ImageOps.expand(i, 24, 255).save(sys.argv[2])
+PY
+have="$(tesseract --list-langs 2>/dev/null | grep -xE 'eng|ara' | sort -r | paste -sd+)"
+[[ -n "$have" ]] || { say "No language to read with" "pacman -S tesseract-data-eng tesseract-data-ara"; exit 1; }
+text="$(tesseract "$tmp/b.png" - -l "$have" --psm 6 2>/dev/null | sed 's/[[:space:]]*$//' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
+text="${text//[$'\u200e\u200f\f']/}"
+[[ -n "${text//[[:space:]]/}" ]] || { say "No words there" "Try a larger box, with some room around the letters."; exit 1; }
+if command -v wl-copy >/dev/null && [[ -n "${WAYLAND_DISPLAY:-}" ]]; then printf '%s' "$text" | wl-copy
+elif command -v busctl >/dev/null; then busctl --user call org.kde.klipper /klipper org.kde.klipper.klipper setClipboardContents s "$text" >/dev/null; fi
+if [[ -t 1 ]]; then printf '%s\n' "$text"; else say "Copied" "${text:0:220}"; fi

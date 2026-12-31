@@ -107,8 +107,8 @@ def glyph_svg(name, color, hot, weight=1.9):
     read_glyphs()
     a, b, fill, red = (GLYPHS.get(name, "").split("|") + ["", "", ""])[:4]
     st = f'fill="none" stroke-width="{weight}" stroke-linecap="square" stroke-miterlimit="8"'
-    return (f'<path d="{fill}" fill="{color}" fill-rule="evenodd"/><path d="{red}" fill="{hot}"/>'
-            f'<path d="{a}" stroke="{color}" {st}/><path d="{b}" stroke="{hot}" {st}/>')
+    parts = (fill, f'fill="{color}" fill-rule="evenodd"'), (red, f'fill="{hot}"'), (a, f'stroke="{color}" {st}'), (b, f'stroke="{hot}" {st}')
+    return "".join(f'<path d="{d}" {how}/>' for d, how in parts if d.strip())
 
 
 def glyph(name, size=18, color=None, weight=1.9, hot=None):
@@ -116,15 +116,11 @@ def glyph(name, size=18, color=None, weight=1.9, hot=None):
     from PyQt6.QtCore import QByteArray
     from PyQt6.QtGui import QPixmap
     from PyQt6.QtSvg import QSvgRenderer
-    read_glyphs()
     out = QIcon()
     for mode, c in ((QIcon.Mode.Normal, color or PAL["text"]), (QIcon.Mode.Disabled, PAL["muted"])):
-        # lines, red lines, filled, red filled: see glyphs.js. On white, no red.
-        a, b, fill, red = (GLYPHS.get(name, "").split("|") + ["", "", ""])[:4]
+        # On white, no red.
         h = c if mode == QIcon.Mode.Disabled or str(c).upper() == "#FFFFFF" else hot or PAL.get("line", c)
-        st = f'fill="none" stroke-width="{weight}" stroke-linecap="square" stroke-miterlimit="8"'
-        r = QSvgRenderer(QByteArray((f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{fill}" fill="{c}" fill-rule="evenodd"/><path d="{red}" fill="{h}"/>'
-                                     f'<path d="{a}" stroke="{c}" {st}/><path d="{b}" stroke="{h}" {st}/></svg>').encode()))
+        r = QSvgRenderer(QByteArray(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">{glyph_svg(name, c, h, weight)}</svg>'.encode()))
         for k in (1, 2):
             px = QPixmap(size * k, size * k)
             px.fill(Qt.GlobalColor.transparent)
@@ -172,9 +168,9 @@ class Card(Plate):
         self.v.setSpacing(10)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         if title:
-            t = QLabel(title)
-            t.setFont(head_font(13.5))
-            self.v.addWidget(t)
+            self.title = QLabel(title)
+            self.title.setFont(head_font(13.5))
+            self.v.addWidget(self.title)
         if subtitle:
             s = muted(subtitle)
             s.setWordWrap(True)

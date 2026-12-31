@@ -69,6 +69,12 @@ PlasmoidItem {
 
     Loader { id: net; source: "LiveNet.qml" }
     Loader { id: snd; source: "LiveSound.qml" }
+    // A connection that goes and does not come back within half a minute is worth
+    // a word, once, with a way to find out why. One you switched off is not.
+    readonly property bool away: !!(net.item && /limited|disconnect|unavail|none/.test(net.item.picture)) && s.plane.on === false && (s.wifi.on || !s.wifi.have)
+    property bool had: false
+    onAwayChanged: if (!away) had = true
+    Timer { interval: 30000; running: root.away && root.had; onTriggered: { root.had = false; sh.run("sudosoc-fix network --offer") } }
 
     readonly property var tiles: ({
         wifi: { name: "Wi-Fi", glyph: s.wifi.on ? "wifi" : "wifi-off", have: s.wifi.have, on: s.wifi.on, says: !s.wifi.on ? "Off" : s.wifi.name || "Not connected", more: "wifi", act: () => set("wifi", "wifi " + (s.wifi.on ? "off" : "on")) },

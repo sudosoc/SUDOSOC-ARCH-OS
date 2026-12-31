@@ -8,6 +8,7 @@ Welcome - the first few choices, asked once.
 Nothing is changed while you go through it. The last page lists what will
 happen and does it, one line at a time.
 """
+import json
 import os
 import re
 import shutil
@@ -21,9 +22,9 @@ for _d in (HERE.parent / "settings", HERE.parent / "common", HERE.parent):
         sys.path.insert(0, str(_d))
 
 from PyQt6.QtCore import QSize, Qt, QTimeZone  # noqa: E402
-from PyQt6.QtGui import QIcon, QKeySequence, QShortcut  # noqa: E402
+from PyQt6.QtGui import QIcon, QImage, QKeySequence, QShortcut  # noqa: E402
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QCompleter, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton,  # noqa: E402
-                             QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
+                             QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 import sudosoc_skin as skin  # noqa: E402
 
@@ -72,8 +73,11 @@ class Welcome(QWidget):
             QShortcut(QKeySequence(k), self, lambda: self.next.isEnabled() and self.forward())
         self.hello()
         self.region()
+        self.net()
         self.look()
+        self.face()
         self.protection()
+        self.bring()
         self.programs()
         self.finish()
         self.go(0)
@@ -135,7 +139,7 @@ class Welcome(QWidget):
         return out
 
     def hello(self):
-        v = self.page("sudosoc-welcome", "Welcome to SUDOSOC ARCH OS", "A few choices, about a minute. Everything here can be changed later in Settings.")
+        v = self.page("sudosoc-welcome", "Welcome to SUDOSOC ARCH OS", "A few choices, a few minutes. Any of them can be left as it is with Next. Everything here can be changed later in Settings.")
         for icon, name, line in (("utilities-terminal", "Three systems in one", "Linux programs, Windows .exe files and Android apps, in one menu."),
                                  ("sudosoc-arsenal", "Arsenal", "Security tools to browse and install without the terminal."),
                                  ("sudosoc-settings", "Settings", "One place for everything, with a search box."),
@@ -181,6 +185,117 @@ class Welcome(QWidget):
         rows.append(("Leave it as it is", now and f"Now: {now}"))
         self.keys = self.pick(v, rows, next((i for i, k in enumerate(KEYS) if k[1] == now), len(KEYS) if now else 1))
         v.addStretch(1)
+
+    def net(self):
+        self.net_at = self.stack.count()
+        v = self.page("preferences-system-network", "The network", "For updates, programs and the right time. It can wait, too")
+        self.net_row = self.Row("Connection")
+        v.addWidget(self.net_row)
+        self.wifi = QVBoxLayout()
+        self.wifi.setSpacing(6)
+        v.addLayout(self.wifi)
+        v.addStretch(1)
+
+    def net_look(self):
+        def state(c, o):
+            on = "full" in o or "limited" in o or "portal" in o
+            self.net_row.set("ok" if "full" in o else "warn" if on else "off", "Connected." if "full" in o else "Connected, but the world is not reached. This network may want you to sign in on its page." if on else
+                             "Not connected. Plug in a cable, or choose a network below." if c == 0 else "The network service did not answer.")
+        self.system.probe(["nmcli", "-t", "-f", "CONNECTIVITY", "general"], state)
+        self.system.probe(["sudosoc-control", "wifi", "list"], self.net_fill)
+
+    def net_fill(self, c, o):
+        while self.wifi.count():
+            self.wifi.takeAt(0).widget().deleteLater()
+        try:
+            nets = json.loads(o)
+        except ValueError:
+            nets = []
+        for n in nets[:8]:
+            b = QPushButton(f"{n['name']}" + ("   connected" if n.get("on") else ""))
+            b.setIcon(skin.glyph("wifi", 18))
+            b.setStyleSheet("text-align:left; padding-left:14px;")
+            b.setEnabled(not n.get("on"))
+            b.clicked.connect(lambda _=0, n=n: self.net_join(n["id"]))
+            self.wifi.addWidget(b)
+
+    def net_join(self, name):
+        """The desktop's own window asks for the password, so it is kept where
+        all the others are."""
+        self.net_row.set("warn", f"Connecting to {name}...")
+        self.system.probe(["sudosoc-control", "wifi", "join", name], lambda c, o: (self.net_look() if c == 0 else self.net_row.set("bad", (o.splitlines() or ["It did not connect."])[-1])), 130000)
+
+    def face(self):
+        from pages import picture
+        v = self.page("user-identity", "A picture for your name", "At login, on the lock screen and in the menu. A photo of your own can be used from Settings")
+        self.picture, self.had_face = picture, picture.current()
+        packs = picture.packs()
+        self.faces = picture.Faces()
+        self.faces.chosen.connect(lambda f: setattr(self, "new_face", f))
+        self.new_face = ""
+        if packs:
+            line = QHBoxLayout()
+            for k in list(packs)[:6]:
+                b = QPushButton(k)
+                b.setCheckable(True)
+                b.setAutoExclusive(True)
+                b.setChecked(line.count() == 0)
+                b.clicked.connect(lambda _=0, k=k: self.faces.put(packs[k]))
+                line.addWidget(b, 1)
+            v.addLayout(line)
+            self.faces.put(packs[next(iter(packs))])
+        v.addWidget(self.faces)
+        v.addStretch(1)
+
+    def bring(self):
+        self.bring_at = self.stack.count()
+        v = self.page("folder-download", "Files from Windows", "If this computer has a Windows, your files there can be copied over. It is opened for reading only")
+        self.bring_says = skin.muted("Looking for one...")
+        self.bring_says.setWordWrap(True)
+        v.addWidget(self.bring_says)
+        self.bring_box = QVBoxLayout()
+        self.bring_box.setSpacing(6)
+        v.addLayout(self.bring_box)
+        v.addStretch(1)
+        self.bring_go = QPushButton("Look inside")
+        self.bring_go.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.bring_go.clicked.connect(self.bring_open)
+        self.bring_go.hide()
+        self.bring_box.addWidget(self.bring_go)
+        self.brings, self.looked = [], False
+
+    def bring_look(self):
+        if not self.looked:
+            self.looked = True
+            self.system.probe(["sudosoc-bring", "any"], self.bring_any)
+
+    def bring_any(self, c, _):
+        self.bring_go.setVisible(c == 0)
+        self.bring_says.setText("There is a disk that Windows uses. Opening it may ask for your password." if c == 0 else "There is no Windows on this computer. Nothing to do here.")
+
+    def bring_open(self):
+        self.bring_go.hide()
+        self.bring_says.setText("Looking, and adding up how large everything is...")
+        self.system.probe(["sudosoc-bring", "--json"], self.bring_fill, 600000)
+
+    def bring_fill(self, c, o):
+        try:
+            found = json.loads(o)
+        except ValueError:
+            found = []
+        locked = [x for x in found if x["locked"]]
+        people = [(x["disk"], p) for x in found for p in x["people"]]
+        self.bring_says.setText("Choose what to copy. Each goes into your folder of the same name, inside From Windows." if people else
+                                "There is one, locked with BitLocker. Open it in the file manager with its key, then open this again from Settings." if locked else "It has no Windows with files of anybody on it.")
+        for disk, p in people:
+            t = QLabel(p["name"])
+            t.setFont(skin.head_font(12.5))
+            self.bring_box.addWidget(t)
+            for k in p["kinds"]:
+                b = QCheckBox(f"{k['id']}   {k['size'] / 1e9:.1f} GB")
+                b.setFont(skin.head_font(11))
+                self.bring_box.addWidget(b)
+                self.brings.append((b, disk, p["name"], k["id"]))
 
     def look(self):
         from pages.look import Themes
@@ -234,6 +349,15 @@ class Welcome(QWidget):
         self.share.setFont(skin.head_font(11))
         self.share.setChecked(True)
         v.addWidget(self.share)
+        v.addSpacing(10)
+        self.head(v, "Mail")
+        self.mail = QCheckBox("Set up my mail when this is done")
+        self.mail.setFont(skin.head_font(11))
+        self.mail.setEnabled(bool(shutil.which("thunderbird")))
+        v.addWidget(self.mail)
+        m = skin.muted("Thunderbird opens and asks for your address. It finds the rest by itself." if self.mail.isEnabled() else "There is no mail program yet:  sudosoc upgrade everyday")
+        m.setContentsMargins(28, 0, 0, 0)
+        v.addWidget(m)
         v.addStretch(1)
 
     def finish(self):
@@ -254,6 +378,10 @@ class Welcome(QWidget):
         self.next.setText("Do it" if i == n - 1 and self.jobs else "Finish" if i == n - 1 else "Next")
         if i == 1:
             self.zone.setFocus()
+        if i == self.net_at:
+            self.net_look()
+        if i == self.bring_at:
+            self.bring_look()
 
     def forward(self):
         i = self.stack.currentIndex()
@@ -306,6 +434,11 @@ class Welcome(QWidget):
                 j.append((f"Protection: {m}", ["sudosoc-mode", m], True))
         if self.snap.isChecked() and not self.snap_on:
             j.append(("Turn on snapshots and take the first one", ["sudosoc-snapshot", "setup"], True))
+        if self.new_face and self.new_face != self.had_face:
+            j.append((f"Your picture: {Path(self.new_face).stem}", self.wear, False))
+        for (disk, who) in dict.fromkeys((d, w) for b, d, w, _ in self.brings if b.isChecked()):
+            kinds = [k for b, d, w, k in self.brings if b.isChecked() and (d, w) == (disk, who)]
+            j.append((f"Copy {', '.join(kinds)} of {who}. This can take long", ["sudosoc-bring", "copy", disk, who, *kinds], False))
         self.jobs = j
         for n, _, _ in j:
             r = self.Row(n)
@@ -330,6 +463,9 @@ class Welcome(QWidget):
             return
         _, args, root = self.jobs[self.at]
         self.rows[self.at].set("warn", "Working...")
+        if callable(args):
+            bad = args()
+            return self.did(1 if bad else 0, bad or "Done.")
         self.runner.run(args, "", "Done.", root=root)
 
     def did(self, code, says):
@@ -344,7 +480,12 @@ class Welcome(QWidget):
         last = [x.strip() for x in re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", self.runner.text).splitlines() if x.strip()]
         return (last[-1][:140] if last else "It did not finish.") + "  Settings can try again."
 
+    def wear(self):
+        return self.picture.use(QImage(self.new_face))
+
     def end(self):
+        if self.mail.isChecked():
+            subprocess.Popen(["thunderbird", "-mail"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         DONE.parent.mkdir(parents=True, exist_ok=True)
         DONE.write_text("1\n")
         self.close()

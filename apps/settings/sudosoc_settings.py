@@ -322,6 +322,16 @@ class Settings(QWidget):
         return a != B.Cancel
 
     def go(self, name, section=None):
+        # "Page#part" also opens a part of the page.
+        name, _, part = name.partition("#")
+        if not self._go(name, section):
+            return False
+        page = self.pages[self.here][0]
+        if part and hasattr(page, "at"):
+            page.at(part)
+        return True
+
+    def _go(self, name, section=None):
         spot = self.resolve(name, section) or self.resolve(name)
         if not spot:
             return False
@@ -348,6 +358,7 @@ class Settings(QWidget):
             for i in range(self.nav.count()):
                 if self.nav.item(i).data(KEY) == (s.title, None):
                     self.nav.setCurrentRow(i)
+                    QTimer.singleShot(0, lambda i=self.nav.item(i): self.nav.scrollToItem(i, self.nav.ScrollHint.PositionAtCenter))
             self.nav.blockSignals(False)
         return True
 

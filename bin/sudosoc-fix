@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""
+sudosoc-fix - something does not work: why, and what to do about it.
+
+  sudosoc-fix                 what it knows about
+  sudosoc-fix PROBLEM         looks step by step, says the cause, asks before
+                              each repair
+  sudosoc-fix PROBLEM --json  the same for Settings; repairs nothing
+  sudosoc-fix PROBLEM --do N  carry out repair N of that list
+  sudosoc-fix PROBLEM --offer say that something is wrong, with a button to
+                              find out why
+
+Problems: sound network bluetooth screen printer slow space
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+
+def run(*cmd, timeout=12):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return subprocess.CompletedProcess(cmd, 127, "", str(e))
+
+
+def out(*cmd, **k):
+    r = run(*cmd, **k)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def active(unit, user=False):
+    return out("systemctl", *(["--user"] if user else []), "is-active", unit) == "active"
+
+
+def there(unit, user=False):
+    return bool(out("systemctl", *(["--user"] if user else []), "list-unit-files", "--no-legend", unit))
+
+
+def ok(name, says):
+    return {"tone": "ok", "name": name, "says": says}
+
+
+def bad(name, says, label="", cmd=None, root=False, tone="bad", open_=""):
+    """What was found, and the repair: its button, its command, and whether it
+    needs the password. open_ is a page of Settings, where a person decides."""
+    return {"tone": tone, "name": name, "says": says, "label": label, "cmd": cmd or [], "root": root, "open": open_}
+
+
+# ------------------------------------------------------------------ the problems
+
+def sound():
+    cards = [x for x in Path("/proc/asound/cards").read_text().splitlines() if re.match(r"\s*\d+ \[", x)] if Path("/proc/asound/cards").exists() else []
+    if not cards:
+        fw = shutil.which("pacman") and run("pacman", "-Qq", "sof-firmware").returncode
+        yield bad("Sound card", "The kernel sees none." + (" Many laptops since 2020 need the sof-firmware package for theirs." if fw else " If the machine has one, it may be switched off in the firmware settings."),
+                  *(("Get the firmware", ["pacman", "-S", "--needed", "--noconfirm", "sof-firmware", "alsa-firmware"], True) if fw else ()))
+        return
+    yield ok("Sound card", "Found: " + ", ".join(re.sub(r".*?\]: ", "", c).split(" - ")[-1] for c in cards) + ".")
+    for u in ("pipewire.service", "wireplumber.service", "pipewire-pulse.service"):
+        if not there(u, True):
+            yield bad("Sound service", f"{u.split('.')[0]} is not installed.", "Install it", ["pacman", "-S", "--needed", "--noconfirm", "pipewire", "wireplumber", "pipewire-pulse", "pipewire-alsa"], True)
+            return
+    dead = [u for u in ("pipewire.service", "wireplumber.service", "pipewire-pulse.service") if not active(u, True)]
+    if dead:
+        yield bad("Sound service", "Not running: " + ", ".join(u.split(".")[0] for u in dead) + ".", "Start it again", ["systemctl", "--user", "restart", "pipewire.service", "wireplumber.service", "pipewire-pulse.service"])
+        return
+    yield ok("Sound service", "Running.")
+    v = out("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")
+    if not v:
+        yield bad("Where it goes", "The card is there, and nothing to play on: often its profile is Off.", "Choose the profile", open_="Sound")
+        return
+    name = next((m[1] for x in out("wpctl", "inspect", "@DEFAULT_AUDIO_SINK@").splitlines() if (m := re.search(r'node\.description = "(.+)"', x))), "the default output")
+    if "MUTED" in v:
+        yield bad("Volume", f"{name} is muted.", "Let it be heard", ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"])
+    elif float(re.search(r"[\d.]+", v)[0]) < .06:
+        yield bad("Volume", f"{name} is turned almost all the way down.", "Turn it up to half", ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "50%"])
+    else:
+        yield ok("Volume", f"{round(float(re.search(r'[0-9.]+', v)[0]) * 100)} % on {name}.")
+    if re.search(r"hdmi|displayport", name, re.I):
+        yield bad("Where it goes", f"It goes to {name}, which is a screen. Speakers and headphones are another output.", "Choose another", open_="Sound", tone="warn")
+    else:
+        yield ok("Where it goes", f"To {name}.")
+    yield bad("Hear it", "Everything above is right, so there should be sound now. If there is none, the cause is a cable, the speaker's own switch, or the program: each has a volume of its own.", "Play a sound",
+              ["paplay" if shutil.which("paplay") else "pw-play", "/usr/share/sounds/sudosoc/stereo/message.oga"], tone="off")
+
+
+def network():
+    if not active("NetworkManager.service"):
+        yield bad("Network service", "NetworkManager is not running, and without it nothing connects.", "Start it", ["systemctl", "enable", "--now", "NetworkManager.service"], True)
+        return
+    yield ok("Network service", "Running.")
+    dev = [x.split(":") for x in out("nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device").splitlines()]
+    real = [d for d in dev if d[1] in ("wifi", "ethernet")]
+    if not real:
+        yield bad("Network card", "None is seen. A Wi-Fi card that needs firmware looks like this too.", "Get the firmware", ["pacman", "-S", "--needed", "--noconfirm", "linux-firmware"], True)
+        return
+    if any(d[1] == "wifi" for d in real):
+        r = out("rfkill", "--noheadings", "--output", "TYPE,SOFT,HARD")
+        w = [x.split() for x in r.splitlines() if x.startswith("wlan")]
+        if any(x[2] == "blocked" for x in w):
+            yield bad("Wi-Fi switch", "It is off by a switch or a key on the machine itself (often Fn and a key with an antenna). No program can turn that on.", tone="bad")
+        elif any(x[1] == "blocked" for x in w) or out("nmcli", "radio", "wifi") == "disabled":
+            yield bad("Wi-Fi switch", "Wi-Fi is switched off.", "Turn it on", ["sh", "-c", "rfkill unblock wlan; nmcli radio wifi on"])
+            return
+    up = [d for d in real if d[2] == "connected"]
+    if not up:
+        yield bad("Connection", "No cable and no Wi-Fi network is connected.", "Choose a network", open_="Connections")
+        return
+    yield ok("Connection", ", ".join(d[0] for d in up) + " is connected.")
+    gw = (re.search(r"default via (\S+)", out("ip", "route")) or [None, ""])[1]
+    if not gw:
+        yield bad("Address", "Connected, but the router has given no address or no way out.", "Ask it again", ["sh", "-c", f"nmcli device disconnect {up[0][0]}; nmcli device connect {up[0][0]}"])
+        return
+    if run("ping", "-c1", "-W2", gw).returncode:
+        yield bad("Router", f"{gw} does not answer. Some routers never do; if the next lines are right as well, all is well.", tone="warn")
+    else:
+        yield ok("Router", f"{gw} answers.")
+    far = [run("ping", "-c1", "-W3", a).returncode == 0 for a in ("1.1.1.1", "9.9.9.9")]
+    code = out("curl", "-s", "-o", "/dev/null", "-m", "6", "-w", "%{http_code}", "http://ping.archlinux.org/nm-check.txt")
+    name = run("getent", "hosts", "archlinux.org").returncode == 0
+    if not any(far) and code not in ("200", "302"):
+        yield bad("The world", "The router answers and nothing behind it does. That is the line or the provider: start the router again, and if that does not help, ask them.")
+        return
+    if code in ("302", "307", "511"):
+        yield bad("Sign-in page", "This network wants you to sign in on a page of its own first, as hotels and airports do.", "Open the page", ["xdg-open", "http://ping.archlinux.org/nm-check.txt"], tone="warn")
+        return
+    if not name:
+        yield bad("Names", "Addresses answer, and names do not: the DNS server of this network is the cause. Another one can be used for it.", "Use 1.1.1.1 and 9.9.9.9 here",
+                  ["sh", "-c", 'c="$(nmcli -t -f NAME connection show --active | head -1)"; nmcli connection modify "$c" ipv4.dns "1.1.1.1 9.9.9.9" ipv4.ignore-auto-dns yes && nmcli connection up "$c"'])
+        return
+    yield ok("The world", "Reached, by address and by name.")
+    if out("timedatectl", "show", "-p", "NTPSynchronized", "--value") == "no":
+        yield bad("Clock", "The clock is not kept right over the network. When it is far off, pages say that their certificates are wrong.", "Keep it right", ["timedatectl", "set-ntp", "true"], True, tone="warn")
+    if any(k in os.environ for k in ("http_proxy", "https_proxy", "HTTP_PROXY")):
+        yield bad("Proxy", "Programs are told to go through a proxy. If you did not set one, that is why some do not connect.", "Look at it", open_="Proxy", tone="warn")
+
+
+def bluetooth():
+    if not Path("/sys/class/bluetooth").is_dir() or not any(Path("/sys/class/bluetooth").iterdir()):
+        yield bad("Bluetooth", "The kernel sees no Bluetooth here. A small USB adapter adds it.")
+        return
+    yield ok("Bluetooth", "The machine has it.")
+    if not there("bluetooth.service"):
+        yield bad("Service", "BlueZ is not installed.", "Install it", ["sh", "-c", "pacman -S --needed --noconfirm bluez bluez-utils bluedevil && systemctl enable --now bluetooth.service"], True)
+        return
+    if not active("bluetooth.service"):
+        yield bad("Service", "It is not running.", "Start it", ["systemctl", "enable", "--now", "bluetooth.service"], True)
+        return
+    yield ok("Service", "Running.")
+    if re.search(r"^bluetooth\s+blocked", out("rfkill", "--noheadings", "--output", "TYPE,SOFT"), re.M):
+        yield bad("Switch", "It is switched off.", "Turn it on", ["rfkill", "unblock", "bluetooth"])
+        return
+    yield ok("Switch", "On.")
+    yield bad("A device that will not connect", "Forget it on both sides, put it in pairing mode, and add it again: a pairing that broke on one side looks right on the other.", "Open Bluetooth", open_="Bluetooth", tone="off")
+
+
+def screen():
+    cards = sorted(p.name for p in Path("/sys/class/drm").glob("card*-*") if (p / "status").exists() and (p / "status").read_text().strip() == "connected")
+    yield ok("Screens", f"{len(cards)} connected: " + ", ".join(re.sub(r"card\d+-", "", c) for c in cards) + ".") if cards else bad("Screens", "The kernel says none is connected.", tone="warn")
+    pci = out("lspci", "-k")
+    for m in re.finditer(r"(?:VGA|3D|Display).*?: (.+?)\n(.*?)(?=\n\S|\Z)", pci, re.S):
+        drv = (re.search(r"Kernel driver in use: (\S+)", m[2]) or [None, ""])[1]
+        n = re.sub(r"\s*\(rev.*", "", m[1])
+        if not drv:
+            yield bad("Graphics card", f"{n} has no driver in use.", "Set up the hardware again", ["sudosoc-terminal", "--hold", "-e", "sudosoc", "hardware"])
+        elif drv == "nouveau":
+            yield bad("Graphics card", f"{n} runs on nouveau, which is slow. The driver from NVIDIA is better for it.", "Look at the choices", ["sudosoc-terminal", "--hold", "-e", "sudosoc", "hardware"], tone="warn")
+        else:
+            yield ok("Graphics card", f"{n}, driven by {drv}.")
+    info = out("busctl", "--user", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "supportInformation").replace("\\n", "\n")
+    r = (re.search(r"OpenGL renderer string: (.+)", info) or [None, ""])[1]
+    if r and re.search(r"llvmpipe|softpipe", r):
+        yield bad("Drawing", "The processor draws everything, so all of it is slow. The card has no working driver, or a virtual machine has its 3D setting off.", tone="bad")
+    elif r:
+        yield ok("Drawing", f"By {r}.")
+    yield bad("Size, sharpness, refresh rate", "Letters too small, a wrong size, a screen that flickers or stays at 60 Hz: all of it is set in one place.", "Open Display", open_="Display", tone="off")
+    if len(cards) > 1:
+        yield bad("A screen that stays black", "Plasma remembers each arrangement of screens. If one was switched off once, it stays off. This forgets them all and starts fresh at the next login.", "Forget the arrangements",
+                  ["sh", "-c", 'cd "${XDG_CONFIG_HOME:-$HOME/.config}" && [ ! -f kwinoutputconfig.json ] || mv kwinoutputconfig.json kwinoutputconfig.json.before'], tone="off")
+
+
+def printer():
+    if not there("cups.socket"):
+        yield bad("Printing", "It is not installed.", "Install it", ["sudosoc-everyday", "install"], True)
+        return
+    if not active("cups.socket") and not active("cups.service"):
+        yield bad("Printing service", "It is off.", "Turn it on", ["systemctl", "enable", "--now", "cups.socket"], True)
+        return
+    yield ok("Printing service", "Ready.")
+    names = [x.split()[1] for x in out("lpstat", "-p").splitlines() if x.startswith("printer ")]
+    found = out("lpstat", "-e").split()
+    if not names and not found:
+        yield bad("Printers", "None is known and none is found. Is it switched on, and on the same network or on a cable? One on the network is only looked for when you allow it.", "Look on the network", ["sudosoc-lan", "open", "printers"], True)
+        return
+    yield ok("Printers", ", ".join(names or found) + ".")
+    for x in out("lpstat", "-p").splitlines():
+        if "disabled" in x:
+            n = x.split()[1]
+            yield bad("Paused", f"{n} stopped after a mistake, and waits.", "Let it go on", ["cupsenable", n], True)
+    wait = [x for x in out("lpstat", "-o").splitlines() if x.strip()]
+    if wait:
+        yield bad("Waiting", f"{len(wait)} pages or documents wait. An old one at the front can hold up all the rest.", "Throw them away", ["cancel", "-a"], tone="warn")
+    if names and not out("lpstat", "-d").count(":"):
+        yield bad("Default", "No printer is the usual one, so programs may ask or give up.", f"Use {names[0]}", ["lpoptions", "-d", names[0]], tone="warn")
+
+
+def slow():
+    mem = {k: int(v.split()[0]) for k, v in (x.split(":") for x in Path("/proc/meminfo").read_text().splitlines())}
+    free = mem["MemAvailable"] / mem["MemTotal"]
+    top = [x.split(None, 2) for x in out("ps", "-eo", "rss,pcpu,comm", "--sort=-rss", "--no-headers").splitlines()[:3]]
+    if free < .1:
+        yield bad("Memory", f"Only {mem['MemAvailable'] / 1048576:.1f} GB is free. Most of it is held by " + ", ".join(f"{t[2]} ({int(t[0]) / 1048576:.1f} GB)" for t in top) + ".", "See what holds it", ["sudosoc-monitor", "procs"])
+    else:
+        yield ok("Memory", f"{mem['MemAvailable'] / 1048576:.1f} GB free.")
+    cpu = [x.split(None, 1) for x in out("ps", "-eo", "pcpu,comm", "--sort=-pcpu", "--no-headers").splitlines()[:1]]
+    load = os.getloadavg()[1] / (os.cpu_count() or 1)
+    yield bad("Processor", f"Busy for minutes now, mostly with {cpu[0][1]}.", "See what keeps it busy", ["sudosoc-monitor", "procs"], tone="warn") if load > .9 and cpu else ok("Processor", "It has time to spare.")
+    d = shutil.disk_usage("/")
+    if d.free / d.total < .08:
+        yield bad("Disk", f"Almost full: {d.free / 2**30:.0f} GB left. A full disk makes everything slow.", "Clean up", open_="Clean up")
+    else:
+        yield ok("Disk", f"{d.free / 2**30:.0f} GB free.")
+    hot = [int(p.read_text()) / 1000 for p in Path("/sys/class/thermal").glob("thermal_zone*/temp") if p.read_text().strip().lstrip("-").isdigit()] if Path("/sys/class/thermal").is_dir() else []
+    if hot and max(hot) > 88:
+        yield bad("Heat", f"{max(hot):.0f} °C inside. A machine that hot slows itself down. Dust in the fan is the usual cause.", tone="warn")
+    p = out("busctl", "get-property", "org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles", "org.freedesktop.UPower.PowerProfiles", "ActiveProfile")
+    if "power-saver" in p:
+        yield bad("Power", "It is saving power, which holds the processor back.", "Balanced", ["sudosoc-control", "power", "balanced"], tone="warn")
+    yield bad("Starting takes long", "What takes the time from switching on to the desktop is listed, and most of it can be turned off.", "See it", open_="Start-up", tone="off")
+
+
+def space():
+    for m in ("/", "/boot", str(Path.home())):
+        if os.path.ismount(m) or m == "/":
+            d = shutil.disk_usage(m)
+            f = d.free / d.total
+            yield (ok if f > .12 else lambda n, s: bad(n, s, "Clean up", open_="Clean up"))(m, f"{d.free / 2**30:.1f} GB of {d.total / 2**30:.0f} GB free.")
+    held = out("sh", "-c", "lsof +L1 -nP 2>/dev/null | awk 'NR>1 && $7>104857600 {print $1}' | sort -u | head -3").split()
+    if held:
+        yield bad("Deleted, but still held", "These programs still hold large files that were deleted: " + ", ".join(held) + ". The room comes back when they are closed.", tone="warn")
+
+
+ALL = {"sound": (sound, "No sound", "Nothing is heard, or it comes out of the wrong place"), "network": (network, "No internet", "Pages do not open, or Wi-Fi does not connect"),
+       "bluetooth": (bluetooth, "Bluetooth", "A device is not found or will not connect"), "screen": (screen, "The screen", "Wrong size, blurred, black, or everything is slow to draw"),
+       "printer": (printer, "The printer", "It is not found, or nothing comes out"), "slow": (slow, "Everything is slow", "Programs take long to answer"), "space": (space, "No room", "The disk is full")}
+
+
+def main(a):
+    if not a or a[0] in ("-h", "--help", "help"):
+        print(__doc__.strip() + "\n")
+        for k, (_, n, about) in ALL.items():
+            print(f"  {k:<11}{n}: {about}")
+        return 0
+    if a[0] not in ALL:
+        print(f"Not known: {a[0]}. One of: {' '.join(ALL)}", file=sys.stderr)
+        return 2
+    find = ALL[a[0]][0]
+    if "--json" in a:
+        print(json.dumps(list(find())))
+        return 0
+    if "--offer" in a:
+        r = run("notify-send", "-a", "Fix a problem", "-i", "sudosoc-glyph-wrench", "-A", "why=Find out why", ALL[a[0]][1], ALL[a[0]][2] + ".", timeout=600)
+        if r.stdout.strip() == "why":
+            subprocess.Popen(["sudosoc-settings", f"Fix a problem#{a[0]}"], start_new_session=True)
+        return 0
+    if "--do" in a:
+        s = list(find())[int(a[a.index("--do") + 1])]
+        return subprocess.run((["sudo"] if s["root"] and os.geteuid() else []) + s["cmd"]).returncode if s.get("cmd") else 2
+    mark = {"ok": "\033[38;2;94;154;107m[ok]\033[0m", "bad": "\033[38;2;210;51;63m[x]\033[0m ", "warn": "\033[38;2;192;138;46m[!]\033[0m ", "off": "[ ] "}
+    for s in find():
+        print(f"  {mark[s['tone']]} {s['name']}: {s['says']}")
+        if s.get("open"):
+            print(f"        sudosoc-settings {s['open']}")
+        elif s.get("cmd") and sys.stdin.isatty():
+            if input(f"        {s['label']}? [y/N] ").strip().lower() in ("y", "yes"):
+                r = subprocess.run((["sudo"] if s["root"] else []) + s["cmd"]).returncode
+                print("        Done." if r == 0 else "        That did not work.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

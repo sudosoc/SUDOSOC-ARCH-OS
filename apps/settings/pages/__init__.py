@@ -13,6 +13,7 @@ from .about import About
 from .bar import Bar
 from .boot import Boot
 from .changes import Changes
+from .clean import Clean
 from .clock import Clock
 from .dock import Dock
 from .everyday import Everyday
@@ -27,6 +28,7 @@ from .overview import Overview
 from .paper import Paper
 from .picture import Picture
 from .power import Power
+from .problem import Problem
 from .security import Security
 from .shared import Shared
 from .snapshots import Snapshots
@@ -66,7 +68,7 @@ SECTIONS = (
         K("kcm_access", "Accessibility", "zoom reader sticky"), K("kcm_spellchecking", "Spelling"), K("kcmspellchecking", "Spelling"))),
     Section("Power and start", "preferences-system-power-management", "From switching on to going to sleep", (
         Power, K("kcm_powerdevilprofilesconfig", "Sleep and lid", "suspend screen dim brightness"), Startup, Boot, K("kcm_smserver", "Leaving", "session logout restore"), K("kcm_sddm", "Login options", "automatic login"))),
-    Section("System", "utilities-system-monitor", "Keep it current, whole and recoverable", (Updates, Snapshots, K("kcm_kup", "File backup", "backup copy restore external drive kup documents time machine"), Changes, Health, About)),
+    Section("System", "utilities-system-monitor", "Keep it current, whole and recoverable", (Problem, Updates, Clean, Snapshots, K("kcm_kup", "File backup", "backup copy restore external drive kup documents time machine"), Changes, Health, About)),
     Section("Hardware", "preferences-devices-cpu", "What is inside this machine, and what it can do", (), (
         ("Processor and memory", (K("kcm_cpu", "Processor", "cpu cores"), K("kcm_memory", "Memory", "ram"), K("kcm_interrupts", "Interrupts"))),
         ("Graphics", (K("kcm_glx", "OpenGL"), K("kcm_vulkan", "Vulkan"), K("kcm_egl", "EGL"), K("kcm_opencl", "OpenCL"), K("kcm_vaapi", "Video decoding", "va-api acceleration"),

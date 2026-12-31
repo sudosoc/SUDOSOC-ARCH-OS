@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""
+sudosoc-bring - your files from the Windows on another partition.
+
+  sudosoc-bring                      which Windows there is, and whose files
+  sudosoc-bring copy DISK USER KIND...  copy them into the folders of the same
+                                     name here, each in "From Windows"
+  sudosoc-bring any                  is there one to look into? (asks for nothing)
+  sudosoc-bring --json
+
+Kinds: Documents Pictures Music Videos Downloads Desktop
+Windows is opened for reading only, so nothing there can change. A copy that
+was cut short goes on where it stopped. BitLocker asks for its key first, in
+the file manager.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+KINDS = ("Documents", "Pictures", "Music", "Videos", "Downloads", "Desktop")
+NOBODY = {"public", "default", "default user", "all users", "defaultapppool", "wdagutilityaccount"}
+
+
+def out(*cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def disks():
+    """[(device, where it is open or "", kind)] of what could hold a Windows."""
+    def walk(l):
+        for x in l:
+            yield x
+            yield from walk(x.get("children") or [])
+    o = out("lsblk", "-J", "-b", "-o", "PATH,FSTYPE,LABEL,SIZE,MOUNTPOINT")
+    return [x for x in walk(json.loads(o)["blockdevices"] if o else []) if x["fstype"] in ("ntfs", "ntfs3", "BitLocker") and int(x["size"] or 0) > 8e9]
+
+
+def opened(d):
+    """Where it can be read. (path, True if it was opened here and has to be closed)"""
+    if d["mountpoint"]:
+        return Path(d["mountpoint"]), False
+    r = subprocess.run(["udisksctl", "mount", "-b", d["path"], "-o", "ro"], capture_output=True, text=True)
+    m = re.search(r" at (.+?)\.?$", r.stdout.strip())
+    return (Path(m[1]), True) if m else (None, False)
+
+
+def shut(d):
+    subprocess.run(["udisksctl", "unmount", "-b", d["path"]], capture_output=True)
+
+
+def look():
+    found = []
+    for d in disks():
+        x = {"disk": d["path"], "label": d["label"] or "", "locked": d["fstype"] == "BitLocker", "people": []}
+        if not x["locked"]:
+            at, ours = opened(d)
+            users = at / "Users" if at else None
+            if users and users.is_dir() and (at / "Windows").is_dir():
+                for u in sorted(users.iterdir()):
+                    if u.is_dir() and not u.is_symlink() and u.name.lower() not in NOBODY:
+                        k = []
+                        for n in KINDS:
+                            s = out("du", "-sxB1", "--", str(u / n)).split() if (u / n).is_dir() else []
+                            if s and int(s[0]) > 100000:
+                                k.append({"id": n, "size": int(s[0])})
+                        if k:
+                            x["people"].append({"name": u.name, "kinds": k})
+            if ours:
+                shut(d)
+            if not x["people"]:
+                continue
+        found.append(x)
+    return found
+
+
+def home(kind):
+    p = out("xdg-user-dir", {"Downloads": "DOWNLOAD"}.get(kind, kind.upper())).strip()
+    return Path(p) if p and Path(p) != Path.home() else Path.home() / kind
+
+
+def copy(disk, user, kinds):
+    d = next((x for x in disks() if x["path"] == disk), None)
+    if not d or "/" in user or any(k not in KINDS for k in kinds):
+        print("There is no such disk, person or folder.", file=sys.stderr)
+        return 2
+    at, ours = opened(d)
+    if not at:
+        print("It could not be opened.", file=sys.stderr)
+        return 1
+    bad = 0
+    try:
+        for k in kinds:
+            src = at / "Users" / user / k
+            need, to = int((out("du", "-sxB1", "--", str(src)).split() or ["0"])[0]), home(k) / "From Windows"
+            have = int((out("du", "-sxB1", "--", str(to)).split() or ["0"])[0]) if to.exists() else 0
+            to.mkdir(parents=True, exist_ok=True)
+            if need - have > shutil.disk_usage(to).free - 5e9:
+                print(f"{k} needs {need / 1e9:.0f} GB, which does not fit here.", file=sys.stderr)
+                bad = 1
+                continue
+            print(f"{k}: {need / 1e9:.1f} GB", flush=True)
+            # Links of Windows lead to places that are not here.
+            r = subprocess.run(["rsync", "-rt", "--no-links", "--partial", "--exclude=desktop.ini", "--exclude=Thumbs.db", "--info=progress2", f"{src}/", f"{to}/"]).returncode
+            bad |= r not in (0, 23, 24)
+            if r in (23, 24):
+                print(f"{k}: some files could not be read, and were left out.", file=sys.stderr)
+    finally:
+        if ours:
+            shut(d)
+    return int(bad)
+
+
+def main(a):
+    if a and a[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    if a[:1] == ["copy"] and len(a) > 3:
+        return copy(a[1], a[2], a[3:])
+    if a == ["any"]:
+        return 0 if disks() else 1
+    l = look()
+    if "--json" in a:
+        print(json.dumps(l))
+        return 0
+    for x in l:
+        print(f"  {x['disk']}  {x['label']}" + ("  locked with BitLocker: open it in the file manager first" if x["locked"] else ""))
+        for p in x["people"]:
+            print(f"      {p['name']}: " + ", ".join(f"{k['id']} {k['size'] / 1e9:.1f} GB" for k in p["kinds"]))
+    if not l:
+        print("  No Windows was found on another partition.")
+    return 0
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    sys.exit(main(sys.argv[1:]))

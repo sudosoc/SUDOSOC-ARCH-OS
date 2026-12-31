@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""
+sudosoc-clean - what takes the room, and what can go.
+
+  sudosoc-clean                what there is, how large, and what removing it means
+  sudosoc-clean KIND...        remove these (asks first; --yes does not)
+  sudosoc-clean large          the largest folders and files of yours. Those it
+                               only shows
+  sudosoc-clean map            where the room went
+  (--json with any of these, for Settings)
+
+Kinds: packages orphans journal crashes thumbnails cache trash flatpak wine build
+Nothing is ever removed by itself, and nothing of yours is among them.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache"))
+DATA = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share"))
+
+
+def out(*cmd, timeout=60):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def size(*paths):
+    n = 0
+    for p in paths:
+        if p.exists():
+            o = subprocess.run(["du", "-sxB1", "--", str(p)], capture_output=True, text=True).stdout.split()
+            n += int(o[0]) if o else 0
+    return n
+
+
+def human(n):
+    for u in ("B", "KB", "MB", "GB"):
+        if n < 1000 or u == "GB":
+            return f"{n:.0f} {u}" if u in ("B", "KB") or n >= 100 else f"{n:.1f} {u}"
+        n /= 1024
+
+
+def packages():
+    """What paccache would take: every version of a package but the newest two,
+    and all of those that are no longer installed."""
+    n = 0
+    for a in (["-dk2"], ["-duk0"]):
+        m = re.search(r"disk space saved: ([\d.]+) (\w)iB", out("paccache", *a, "-q") or out("paccache", *a))
+        if m:
+            n += float(m[1]) * 1024 ** " KMGT".index(m[2])
+    return int(n)
+
+
+def orphans():
+    l = out("pacman", "-Qdtq").split()
+    n = 0
+    for m in re.finditer(r"^Installed Size\s*: ([\d.]+) (\w)iB", out("pacman", "-Qi", *l) if l else "", re.M):
+        n += float(m[1]) * 1024 ** " KMGT".index(m[2])
+    return int(n)
+
+
+def journal():
+    m = re.search(r"take up ([\d.]+)([KMG]?)", out("journalctl", "--disk-usage"))
+    n = int(float(m[1]) * 1024 ** " KMG".index(m[2] or " ")) if m else 0
+    return max(0, n - 200 * 1024 ** 2)
+
+
+def flatpak():
+    """How many there are cannot be asked for; it says so before it would begin."""
+    if not shutil.which("flatpak"):
+        return 0
+    r = subprocess.run(["flatpak", "uninstall", "--unused"], input="n\n", capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
+    return None if re.search(r"^\s*1\.", r.stdout, re.M) else 0
+
+
+def old_cache():
+    """Our cache without what is small or in daily use."""
+    keep = {"thumbnails", "sudosoc", "ksycoca6", "yay", "paru"}
+    return [p for p in CACHE.iterdir() if p.is_dir() and p.name not in keep and not p.name.startswith(("ksycoca", "plasma", "mesa", "nvidia"))] if CACHE.is_dir() else []
+
+
+def wine():
+    l = []
+    for w in [HOME / ".wine", *(DATA / "wineprefixes").glob("*"), *(DATA / "bottles/bottles").glob("*")]:
+        l += [p for p in (w / "drive_c/windows/temp", *(w / "drive_c/users").glob("*/Temp"), *(w / "drive_c/users").glob("*/AppData/Local/Temp")) if p.is_dir()]
+    return l
+
+
+# kind: name, what it is, what happens when it goes, how large, how it goes, root
+KINDS = {
+    "packages": ("Old packages", "Every update leaves the package files it brought. The newest two of each stay, so that one can go back.", "A version older than those has to be downloaded again.", packages, ["sh", "-c", "paccache -rk2; paccache -ruk0"], True),
+    "orphans": ("Packages nobody needs", "They came with something that has been removed since.", "If you use one of them by itself, it is gone too. The list is shown first.", orphans, ["sh", "-c", 'l="$(pacman -Qdtq)"; [ -z "$l" ] || pacman -Rns --noconfirm $l'], True),
+    "journal": ("Old system log", "All but the last 200 MB of what the system wrote down.", "You cannot look back at what happened weeks ago.", journal, ["journalctl", "--vacuum-size=200M"], True),
+    "crashes": ("Crash records", "The memory of programs that crashed, kept for whoever repairs them.", "A crash of the past cannot be examined any more.", lambda: size(Path("/var/lib/systemd/coredump")), ["sh", "-c", "rm -rf /var/lib/systemd/coredump/*"], True),
+    "thumbnails": ("Small pictures of files", "What the file manager shows for photos and films.", "They are drawn again as you open the folders.", lambda: size(CACHE / "thumbnails"), None, False),
+    "cache": ("What programs keep to be faster", "Pages of the browser, covers, lists. Close your programs first.", "They start a little slower the first time. Nothing you saved is in it, and you stay signed in.", lambda: size(*old_cache()), None, False),
+    "trash": ("Trash", "What you deleted.", "It cannot be brought back.", lambda: size(DATA / "Trash"), None, False),
+    "flatpak": ("Flatpak parts nobody uses", "Runtimes left behind by programs that are gone.", "Nothing you notice.", flatpak, ["flatpak", "uninstall", "--unused", "-y"], False),
+    "wine": ("Leftovers of Windows programs", "The temporary folders of Wine.", "An installation that is under way would fail, so finish it first.", lambda: size(*wine()), None, False),
+    "build": ("Building leftovers", "What was downloaded and built from the AUR.", "The next build of the same program downloads it again.", lambda: size(CACHE / "yay", CACHE / "paru"), None, False),
+}
+
+
+def look():
+    l = []
+    for k, (name, about, then, how, _, root) in KINDS.items():
+        n = how()
+        if n is None or n > 1024 ** 2:
+            l.append({"id": k, "name": name, "about": about, "then": then, "size": n, "root": root})
+            if k == "orphans":
+                l[-1]["list"] = "  ".join(out("pacman", "-Qdtq").split())
+    return sorted(l, key=lambda x: -(x["size"] or 0))
+
+
+def large():
+    """The heaviest things of the user, one level down from where they are few."""
+    o = subprocess.run(["du", "-axB1", "--threshold=200M", "--max-depth=4", str(HOME)], capture_output=True, text=True).stdout
+    l = sorted(((int(n), p) for n, _, p in (x.partition("\t") for x in o.splitlines()) if p != str(HOME)), reverse=True)
+    keep = []
+    for n, p in l:
+        inside = [m for m, q in l if q.startswith(p + "/")]
+        if not inside or n - max(inside) > n * .4:          # not a folder that is one other thing
+            keep.append((n, p))
+    return keep[:20]
+
+
+def where():
+    """The disk of the system in parts. What cannot be read without the
+    password is counted with the system."""
+    d = shutil.disk_usage("/")
+    mine = {"documents": ("Your files", [p for p in HOME.iterdir() if not p.name.startswith(".")]), "android": ("Android", [Path("/var/lib/waydroid"), DATA / "waydroid"]),
+            "windows": ("Windows programs", [HOME / ".wine", DATA / "wineprefixes", DATA / "bottles", HOME / ".steam", DATA / "Steam"]),
+            "flatpak": ("Flatpak", [Path("/var/lib/flatpak"), DATA / "flatpak"]), "packages": ("Package files", [Path("/var/cache/pacman/pkg")]), "programs": ("Programs", [Path("/usr"), Path("/opt")])}
+    same = os.stat("/").st_dev == os.stat(HOME).st_dev or shutil.disk_usage(HOME)[:2] == d[:2]
+    if not same:                            # home has a disk of its own
+        mine = {k: (n, [p for p in l if not str(p).startswith(str(HOME))]) for k, (n, l) in mine.items() if k != "documents"}
+    parts = [{"id": k, "name": n, "size": size(*l)} for k, (n, l) in mine.items()]
+    if same:
+        parts.append({"id": "hidden", "name": "Settings and data of programs", "size": max(0, size(HOME) - sum(size(*[p for p in l if str(p).startswith(str(HOME))]) for _, l in mine.values()))})
+    parts.sort(key=lambda p: -p["size"])
+    parts.append({"id": "rest", "name": "System data and snapshots", "size": max(0, d.used - sum(p["size"] for p in parts))})
+    parts.append({"id": "free", "name": "Free", "size": d.free})
+    return {"free": d.free, "total": d.used + d.free, "parts": parts}
+
+
+def empty(d):
+    for p in d.iterdir() if d.is_dir() else ():
+        if p.is_dir() and not p.is_symlink():
+            shutil.rmtree(p, ignore_errors=True)
+        else:
+            p.unlink(missing_ok=True)
+
+
+def go(k):
+    cmd, root = KINDS[k][4:]
+    if cmd:
+        return subprocess.run((["sudo"] if root and os.geteuid() else []) + cmd).returncode
+    {"thumbnails": lambda: empty(CACHE / "thumbnails"), "cache": lambda: [shutil.rmtree(p, ignore_errors=True) for p in old_cache()], "wine": lambda: [empty(p) for p in wine()],
+     "build": lambda: [empty(CACHE / x) for x in ("yay", "paru")], "trash": lambda: [empty(DATA / "Trash" / x) for x in ("files", "info", "expunged")] and (DATA / "Trash/directorysizes").unlink(missing_ok=True)}[k]()
+    return 0
+
+
+def main(a):
+    yes, a = "--yes" in a, [x for x in a if x != "--yes"]
+    if a and a[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    if a == ["--json"]:
+        d = shutil.disk_usage("/")
+        print(json.dumps({"kinds": look(), "free": d.free, "total": d.total}))
+        return 0
+    if a[:1] == ["map"]:
+        w = where()
+        print(json.dumps(w) if "--json" in a else "\n".join(f"  {human(p['size']):>8}  {p['name']}" for p in w["parts"]))
+        return 0
+    if a == ["large", "--json"]:
+        print(json.dumps([{"size": n, "path": p, "name": Path(p).name, "folder": str(Path(p).parent).replace(str(HOME), "~", 1)} for n, p in large()]))
+        return 0
+    if a == ["large"]:
+        for n, p in large():
+            print(f"  {human(n):>8}  {p}")
+        return 0
+    if not a:
+        l = look()
+        for x in l:
+            print(f"  {human(x['size']) if x['size'] is not None else '?':>8}  {x['id']:<11}{x['name']}. {x['about']}\n{'':21}Then: {x['then']}")
+        print(f"\n  About {human(sum(x['size'] or 0 for x in l))} in all.  sudosoc clean <kind>" if l else "  Nothing worth removing.")
+        return 0
+    if any(k not in KINDS for k in a):
+        print("Not known: " + " ".join(k for k in a if k not in KINDS), file=sys.stderr)
+        return 2
+    bad = 0
+    for k in a:
+        if k == "orphans":
+            print("  " + " ".join(out("pacman", "-Qdtq").split()))
+        if not yes and input(f"  {KINDS[k][0]}. {KINDS[k][2]} Remove? [y/N] ").strip().lower() not in ("y", "yes"):
+            continue
+        bad |= go(k)
+        print(f"  {KINDS[k][0]}: " + ("gone." if not bad else "that did not work."))
+    return bad
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
