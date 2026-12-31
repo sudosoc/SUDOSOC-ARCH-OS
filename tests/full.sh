@@ -45,6 +45,7 @@ if grep -F '[--]' install.log | grep -vE "$allowed"; then echo "^ these should h
 echo "== installed"; as bash tests/inside.sh "$group" installed || bad=1
 docker restart -t 60 "$box" >/dev/null; settle
 echo "== after a restart"; as bash tests/inside.sh "$group" rebooted || bad=1
+if [[ "$group" == security ]]; then echo "== doors in the firewall"; docker exec -u tester -w /home/tester/sudosoc -e TERM=dumb -e HOME=/home/tester -e USER=tester "$box" bash tests/day.sh doors || bad=1; fi
 if [[ "$group" == desktop ]]; then
     for part in kinds paper vpn sharing; do echo "== an ordinary day: $part"; docker exec -u tester -w /home/tester/sudosoc -e TERM=dumb -e LANG=C.UTF-8 -e HOME=/home/tester -e USER=tester "$box" timeout 900 bash tests/day.sh "$part" || bad=1; done
 fi

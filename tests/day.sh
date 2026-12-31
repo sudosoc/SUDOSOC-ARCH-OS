@@ -8,6 +8,7 @@
 #   day.sh paper           prints to a pretend printer and looks at the page
 #   day.sh vpn             an OpenVPN and a WireGuard file go in, on, off, out
 #   day.sh sharing         a folder is shared, read, written to and shut again
+#   day.sh doors           what sharing does to the firewall (security group)
 #   day.sh open <pictures> opens files the way a double click does (needs a
 #                          session; tests/session.sh calls this)
 set -uo pipefail
@@ -127,6 +128,23 @@ sharing)
     ! sudo sudosoc-lan share /etc 2>/dev/null; say $? "A folder of the system is refused"
     sudosoc-lan unshare "For others" && ! systemctl -q is-active smb.service && ! systemctl -q is-enabled smb.service; say $? "Unsharing the last one shuts it all"
     (( bad )) && { cat smb.log; sudo testparm -s 2>&1 | tail -30; } ;;
+doors)
+    # On a machine with the firewall and both modes, but without the rest of
+    # the everyday programs: the door opens with the share and shuts with it.
+    here="$(cd "$(dirname "$0")/.." && pwd)"; lan() { sudo "$here/bin/sudosoc-lan" "$@"; }
+    sudo pacman -S --noconfirm --needed samba wsdd >/dev/null 2>&1
+    rules() { sudo firewall-cmd --zone=sudosoc-locked --list-rich-rules; }
+    sudo sudosoc-mode locked >/dev/null; systemctl -q is-active firewalld.service; say $? "The firewall is up, and locked"
+    ! rules | grep -q samba; say $? "The door is shut"
+    mkdir -p "$HOME/others" /srv/day 2>/dev/null; sudo install -d -o "$USER" "/srv/day [1]"
+    lan share "$HOME/others" && rules | grep -q '192.168.0.0/16.*samba'; say $? "It opens with the first folder, to the home network"
+    ! rules | grep samba | grep -vqE '"(10\.|172\.16|192\.168|169\.254)'; say $? "and to nobody else"
+    lan share "/srv/day [1]"; say $? "A folder outside /home"
+    if [[ -e /etc/apparmor.d/usr.sbin.smbd ]]; then sudo apparmor_parser -Q /etc/apparmor.d/usr.sbin.smbd; say $? "AppArmor accepts what was written for it"; else echo "  [ ]  There is no AppArmor profile for Samba here"; fi
+    sudo sudosoc-mode lab >/dev/null; sudo sudosoc-mode locked >/dev/null; rules | grep -q samba; say $? "It is still open after a change of mode"
+    lan unshare others && rules | grep -q samba; say $? "And while one is left"
+    lan unshare "day 1" && ! rules | grep -q samba; say $? "It shuts with the last"
+    lan open phone && rules | grep -q kdeconnect && lan close phone && ! rules | grep -q "kdeconnect\|mdns"; say $? "The phone has a door of its own" ;;
 open)
     out="$2"; make_files
     while read -r f prog; do
@@ -148,6 +166,6 @@ letter.eml thunderbird
 keys.kdbx keepassxc
 L
     ;;
-*) sed -n '2,14p' "$0"; exit 2 ;;
+*) sed -n '2,15p' "$0"; exit 2 ;;
 esac
 exit $bad

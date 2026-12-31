@@ -118,6 +118,9 @@ _harden_firewall() {
     run sudo firewall-cmd --set-default-zone=sudosoc-locked \
         || warn "Could not make sudosoc-locked the default zone."
 
+    # Doors you had opened before there were zones.
+    if have_cmd sudosoc-lan; then run sudo sudosoc-lan doors || true; fi
+
     ok "Zones sudosoc-locked and sudosoc-lab are in place."
 }
 
