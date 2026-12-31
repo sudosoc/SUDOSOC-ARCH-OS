@@ -443,13 +443,14 @@ _settings_extras() {
     run sudo ln -sf /usr/lib/sudosoc/dock.py /usr/local/bin/sudosoc-dock
     run sudo ln -sf /usr/lib/sudosoc/bar.py /usr/local/bin/sudosoc-bar
     run sudo ln -sf /usr/lib/sudosoc/menu.py /usr/local/bin/sudosoc-menu
+    run sudo ln -sf /usr/lib/sudosoc/keys.py /usr/local/bin/sudosoc-keys
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-bar-state" /usr/local/bin/sudosoc-bar-state
     run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/inspect_file.py" /usr/local/bin/sudosoc-inspect
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-share" /usr/local/bin/sudosoc-share
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-lock" /usr/local/bin/sudosoc-lock
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-drawer" /usr/local/bin/sudosoc-drawer
     local c
-    for c in control fix clean grab bring; do run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-$c" "/usr/local/bin/sudosoc-$c"; done
+    for c in control fix clean grab bring hands search; do run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-$c" "/usr/local/bin/sudosoc-$c"; done
     pac_install rsync udisks2 wl-clipboard tesseract tesseract-data-eng tesseract-data-ara || warn "Without these the words on the screen cannot be copied."
     # What has to wait for a running desktop is done at the first one after an
     # installation or an update, and not again.
@@ -457,10 +458,70 @@ _settings_extras() {
 [Desktop Entry]
 Type=Application
 Name=SUDOSOC, first start of a version
-Exec=sudosoc-dock upgrade --once
+Exec=sh -c "sudosoc-dock upgrade --once; sudosoc-hands --first; sudosoc-search --first"
 X-KDE-autostart-phase=2
 NoDisplay=true
 OnlyShowIn=KDE;
+EOS
+    # One search: our part of it answers over D-Bus, and is started when asked.
+    pac_install python-dbus python-gobject
+    run sudo install -D -m 755 "$SUDOSOC_ROOT/apps/search/runner.py" /usr/lib/sudosoc/search/runner.py
+    write_root_file /usr/share/dbus-1/services/com.sudosoc.search.service <<'EOS'
+[D-BUS Service]
+Name=com.sudosoc.search
+Exec=/usr/bin/python3 /usr/lib/sudosoc/search/runner.py
+EOS
+    run sudo install -d -m 755 /usr/share/krunner/dbusplugins
+    write_root_file /usr/share/krunner/dbusplugins/sudosoc-search.desktop <<'EOS'
+[Desktop Entry]
+Type=Service
+Name=Tools, settings and actions
+Name[ar]=أدوات وإعدادات وأوامر
+Comment=Security tools, installed or not, pages of Settings, and things to do
+Icon=sudosoc-arsenal
+X-KDE-PluginInfo-Name=sudosoc_search
+X-KDE-PluginInfo-Author=SUDOSOC
+X-KDE-PluginInfo-License=GPL
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-DBusRunner-Service=com.sudosoc.search
+X-Plasma-DBusRunner-Path=/runner
+X-Plasma-Request-Actions-Once=true
+X-Plasma-Runner-Min-Letter-Count=2
+EOS
+    # The names and words of every page of Settings, so that they can be found
+    # without opening it.
+    [[ "${DRY_RUN:-0}" == "1" ]] || QT_QPA_PLATFORM=offscreen python3 /usr/lib/sudosoc/settings/sudosoc_settings.py --index | sudo tee /usr/share/sudosoc/settings.json >/dev/null || true
+    # Corners, edges and touchpad gestures.
+    run sudo install -d -m 755 /usr/share/kwin/scripts/sudosoc_hands/contents/ui
+    run sudo install -m 644 "$SUDOSOC_ROOT/branding/shell/hands/metadata.json" /usr/share/kwin/scripts/sudosoc_hands/
+    run sudo install -m 644 "$SUDOSOC_ROOT/branding/shell/hands/contents/ui/main.qml" /usr/share/kwin/scripts/sudosoc_hands/contents/ui/
+    # What has a shortcut and no place in the menu of its own.
+    write_root_file /usr/share/applications/sudosoc-keys.desktop <<'EOS'
+[Desktop Entry]
+Type=Application
+Name=Shortcuts
+Name[ar]=الاختصارات
+Comment=Every shortcut of the desktop on one board, each a click from being another
+Exec=sudosoc-keys
+Icon=sudosoc-glyph-keyboard
+StartupWMClass=sudosoc-keys
+Categories=Settings;
+Keywords=keys;hotkeys;keyboard;shortcut;
+X-KDE-Shortcuts=Meta+/
+EOS
+    write_root_file /usr/share/applications/sudosoc-grab.desktop <<'EOS'
+[Desktop Entry]
+Type=Application
+Name=Copy text from the screen
+Name[ar]=انسخ نص من الشاشة
+Comment=Drag a box around words in a picture, a film or a window; they are on the clipboard
+Exec=sudosoc-grab
+Icon=sudosoc-glyph-text
+Categories=Utility;
+Keywords=ocr;text;picture;recognise;read;
+StartupNotify=false
+X-KDE-Shortcuts=Meta+Shift+T
 EOS
     write_root_file /usr/share/applications/sudosoc-drawer.desktop <<'EOS'
 [Desktop Entry]

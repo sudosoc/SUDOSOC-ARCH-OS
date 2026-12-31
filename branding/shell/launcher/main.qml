@@ -46,7 +46,7 @@ PlasmoidItem {
         id: findModel
         appletInterface: root
         mergeResults: true
-        runners: ["krunner_services", "krunner_systemsettings", "krunner_placesrunner", "krunner_recentdocuments",
+        runners: ["krunner_services", "sudosoc_search", "krunner_placesrunner", "krunner_recentdocuments",
                   "baloosearch", "calculator", "unitconverter", "krunner_shell", "locations"]
     }
     Sessions.SessionManagement { id: sessionOf }

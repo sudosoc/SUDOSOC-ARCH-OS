@@ -415,7 +415,7 @@ Item {
                     else if (e.key === Qt.Key_Up) { s ? v.decrementCurrentIndex() : v.moveCurrentIndexUp() }
                     else if (e.key === Qt.Key_Right && !s && !text) v.moveCurrentIndexRight();
                     else if (e.key === Qt.Key_Left && !s && !text) v.moveCurrentIndexLeft();
-                    else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (v.currentItem) v.currentItem.open(); else if (s && found.count) menu.open(found.itemAt(0).modelData) }
+                    else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (v.currentItem) v.currentItem.open(); }
                     else if (e.key === Qt.Key_Escape) { if (text) text = ""; else if (menu.adding) menu.adding = false; else menu.host.expanded = false }
                     else return;
                     e.accepted = true;
@@ -632,23 +632,9 @@ Item {
                 Item {
                     anchors.fill: parent
                     visible: menu.searching
-                    Flow {
-                        id: hits
-                        width: parent.width - 6; spacing: 6; visible: found.count > 0
-                        Repeater {
-                            id: found
-                            model: {
-                                const w = search.text.toLowerCase();
-                                if (!menu.searching || w.length < 2) return [];
-                                const l = Object.keys(menu.tools).filter(k => k.includes(w) || w.length > 3 && menu.tools[k][0].toLowerCase().includes(w)).map(k => menu.tool(k)).filter(a => a && !(a.have && a.icon));
-                                return l.sort((a, b) => b.have - a.have || b.tool.startsWith(w) - a.tool.startsWith(w) || a.tool.length - b.tool.length).slice(0, 6);
-                            }
-                            Chip { required property var modelData; glyph: modelData.have ? "terminal" : "download"; text: modelData.name; onClicked: menu.open(modelData); C.ToolTip.text: modelData.about; C.ToolTip.visible: containsMouse; C.ToolTip.delay: 400 }
-                        }
-                    }
                     ListView {
                         id: results
-                        anchors { fill: parent; topMargin: found.count ? hits.height + 8 : 0 }
+                        anchors.fill: parent
                         clip: true; spacing: 2
                         model: menu.searching && menu.runners.count > 0 ? menu.runners.modelForRow(0) : null
                         boundsBehavior: Flickable.StopAtBounds
@@ -673,7 +659,7 @@ Item {
                 }
                 Text {
                     anchors.centerIn: parent; width: parent.width * .8; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-                    visible: menu.drawing ? false : menu.searching ? (!results.model || results.count === 0) && found.count === 0 : grid.count === 0
+                    visible: menu.drawing ? false : menu.searching ? (!results.model || results.count === 0) : grid.count === 0
                     text: menu.searching || menu.adding ? "Nothing matches \u201C" + search.text + "\u201D."
                         : menu.node.id === "windows" ? "No Windows programs yet.\nDouble-click any .exe to install one."
                         : menu.node.id === "android" ? "No Android apps yet.\nRun sudosoc-android start to set Android up."

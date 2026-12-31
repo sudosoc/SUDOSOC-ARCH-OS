@@ -17,6 +17,7 @@ from .clean import Clean
 from .clock import Clock
 from .dock import Dock
 from .everyday import Everyday
+from .hands import Hands
 from .health import Health
 from .lan import Lan
 from .layers import Android, Windows
@@ -29,6 +30,7 @@ from .paper import Paper
 from .picture import Picture
 from .power import Power
 from .problem import Problem
+from .search import Search
 from .security import Security
 from .shared import Shared
 from .snapshots import Snapshots
@@ -47,8 +49,8 @@ SECTIONS = (
         Themes, Wallpapers, LockScreen, Terminal, Others, K("kcm_icons", "Icons"), K("kcm_cursortheme", "Pointer", "cursor mouse"), K("kcm_fonts", "Fonts", "text size"),
         K("kcm_animations", "Motion", "animation speed"), K("kcm_kwin_effects", "Effects", "blur wobbly"))),
     Section("Desktop", "preferences-desktop-virtual", "Windows, screens and what may interrupt you", (
-        Menu, Bar, Dock, K("kcm_kwinoptions", "Window behaviour", "behaviour focus titlebar moving"), K("kcm_kwin_virtualdesktops", "Workspaces", "virtual desktops"), K("kcm_kwinscreenedges", "Screen edges", "hot corners"),
-        K("kcm_kwintabbox", "Task switcher", "alt tab"), K("kcm_notifications", "Notifications", "do not disturb popups"), K("kcm_plasmasearch", "Search", "krunner"),
+        Menu, Bar, Dock, K("kcm_kwinoptions", "Window behaviour", "behaviour focus titlebar moving"), K("kcm_kwin_virtualdesktops", "Workspaces", "virtual desktops"), Hands,
+        K("kcm_kwintabbox", "Task switcher", "alt tab"), K("kcm_notifications", "Notifications", "do not disturb popups"), Search,
         K("kcm_workspace", "Clicks", "feedback single double click"), K("kcm_activities", "Activities"))),
     Section("Display and sound", "preferences-desktop-display", "What you see and what you hear", (
         K("kcm_kscreen", "Display", "resolution scale monitor refresh"), K("kcm_nightlight", "Night light", "warm blue"), K("kcm_pulseaudio", "Sound", "volume speaker microphone audio"),
@@ -82,8 +84,8 @@ SECTIONS = (
     Section("Advanced", "systemsettings", "The rest of what Plasma can change", (), (
         ("Single pieces of the look", (K("kcm_style", "Application style"), K("kcm_desktoptheme", "Panels and popups", "plasma style"), K("kcm_colors", "Colours"),
                                        K("kcm_kwindecoration", "Window frames", "decoration titlebar buttons"), K("kcm_splashscreen", "Splash screen"), K("kcm_nighttime", "Day and night"), K("kcm_fontinst", "Font files", "install font"))),
-        ("Window manager", (K("kcm_kwinrules", "Window rules"), K("kcm_kwin_scripts", "Scripts", "kwin"), K("kcm_kwinxwayland", "Old X11 programs"), K("kcm_kwintouchscreen", "Touch gestures"), K("kcm_qtquicksettings", "Drawing", "rendering qt quick"))),
-        ("Search and folders", (K("kcm_baloofile", "File search", "index baloo"), K("kcm_krunnersettings", "Search box", "krunner"), K("kcm_webshortcuts", "Web search"), K("kcm_desktoppaths", "Folders", "desktop documents downloads paths"))),
+        ("Window manager", (K("kcm_kwinrules", "Window rules"), K("kcm_kwin_scripts", "Scripts", "kwin"), K("kcm_kwinscreenedges", "Screen edges", "tiling maximise drag"), K("kcm_kwinxwayland", "Old X11 programs"), K("kcm_kwintouchscreen", "Touch gestures"), K("kcm_qtquicksettings", "Drawing", "rendering qt quick"))),
+        ("Search and folders", (K("kcm_baloofile", "File search", "index baloo"), K("kcm_plasmasearch", "What is asked", "krunner plugins"), K("kcm_krunnersettings", "Search box", "krunner"), K("kcm_webshortcuts", "Web search"), K("kcm_desktoppaths", "Folders", "desktop documents downloads paths"))),
         ("Background", (K("kcm_kded", "Services", "daemon"), K("kcm_cron", "Timed tasks", "cron schedule"), K("kcm_netpref", "Timeouts"))),
         ("Sharing", (K("kcm_krdpserver", "Remote desktop", "rdp"),)))),
 )

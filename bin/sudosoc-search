@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""
+sudosoc-search - what the one search may look through.
+
+  sudosoc-search                   how it stands
+  sudosoc-search WORDS...          files that have these words, in the name or inside
+  sudosoc-search on|off            keep a list of your files, so that they are found
+  sudosoc-search inside on|off     read what is in them too, not only their names
+  sudosoc-search leave FOLDER      never look in there        take FOLDER  undo that
+  sudosoc-search again             make the list anew
+  sudosoc-search --json
+
+Folders whose name begins with a dot are never read: that is where keys, tokens
+and passwords live. Vaults are left out as well. On battery the list waits until
+the charger is back. The list stays on this machine.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+CONF = "baloofilerc"
+SECRET = ("Vaults", ".ssh", ".gnupg", ".password-store", ".local/share/keyrings", ".local/share/plasma-vault", ".config", "node_modules")
+
+
+def out(*c):
+    try:
+        r = subprocess.run(c, capture_output=True, text=True, timeout=30)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def key(k, v=None, group="General"):
+    g = ["--file", CONF, "--group", group, "--key", k]
+    return out("kreadconfig6", *g) if v is None else subprocess.run(["kwriteconfig6", *g, "--", v]).returncode == 0
+
+
+def left():
+    return [Path(x.replace("$HOME", str(HOME)).rstrip("/")) for x in (key("exclude folders") or "").split(",") if x.strip()]
+
+
+def leave(l):
+    # The [$e] in the name lets KDE read $HOME in it.
+    return key("exclude folders", ",".join(dict.fromkeys(str(p).rstrip("/") + "/" for p in l)))
+
+
+def tell(*what):
+    subprocess.run(["balooctl6", *what], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def state():
+    n = re.search(r"(?:Total files indexed|Files)\s*:\s*([\d,]+)", out("balooctl6", "status"))
+    db = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share")) / "baloo/index"
+    return {"there": bool(shutil.which("balooctl6")), "on": key("Indexing-Enabled", group="Basic Settings") != "false", "inside": key("only basic indexing") != "true",
+            "files": int(n[1].replace(",", "")) if n else 0, "size": db.stat().st_blocks * 512 if db.exists() else 0,
+            "left": [str(p).replace(str(HOME), "~", 1) for p in left() if p.exists() and not p.relative_to(HOME).parts[0].startswith(".")] if left() and all(p.is_relative_to(HOME) for p in left()) else [str(p) for p in left() if p.exists()]}
+
+
+def first():
+    """What is left out from the start; done once, and by the installer."""
+    have = left()
+    new = [HOME / s for s in SECRET if HOME / s not in have and "/" + s != "/node_modules"]
+    if new:
+        leave(have + new)
+    if key("index hidden folders") == "":
+        key("index hidden folders", "false")
+    # The pages of Settings are in our part of the search, under the names they
+    # have there; KDE's list of the same pages would show each one twice.
+    subprocess.run(["kwriteconfig6", "--file", "krunnerrc", "--group", "Plugins", "--key", "krunner_systemsettingsEnabled", "false"])
+
+
+def main(a):
+    if a and a[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    s = state()
+    if not s["there"]:
+        print("Baloo is not installed.", file=sys.stderr)
+        return 1
+    if a == ["--json"]:
+        print(json.dumps(s))
+    elif a == ["--first"]:
+        first()
+    elif not a:
+        print(f"  list of files    {'on' if s['on'] else 'off'}   {s['files']} files, {s['size'] / 1e6:.0f} MB\n  what is inside   {'on' if s['inside'] else 'off'}\n  left out         {', '.join(s['left']) or 'only hidden folders'}")
+    elif a in (["on"], ["off"]):
+        first()
+        tell("enable" if a[0] == "on" else "disable")
+        print("Your files are being listed. The first time takes a while." if a[0] == "on" else "No list is kept any more. What there was is removed by:  sudosoc search again")
+    elif a[0] == "inside" and a[1:] in (["on"], ["off"]):
+        key("only basic indexing", "false" if a[1] == "on" else "true")
+        tell("purge")
+        print("The list is made anew.")
+    elif a[0] in ("leave", "take") and len(a) == 2:
+        p = Path(a[1]).expanduser().resolve()
+        if a[0] == "leave":
+            if not p.is_dir():
+                print(f"There is no such folder: {p}", file=sys.stderr)
+                return 1
+            leave([*left(), p])
+            tell("clear", str(p))
+            tell("check")
+        else:
+            leave([x for x in left() if x != p])
+            tell("check")
+    elif a == ["again"]:
+        tell("purge")
+        print("The list is made anew.")
+    else:
+        l = out("baloosearch6", "-l", "40", *a).splitlines()
+        print("\n".join(x for x in l if x.startswith("/")) or "Nothing found.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

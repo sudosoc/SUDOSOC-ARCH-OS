@@ -364,9 +364,17 @@ class Keys(QPushButton):
         self.setIcon(glyph("keyboard", 18))
         self.clicked.connect(self.ask)
 
+    # The drawer and the menu are asked for theirs; the rest is KDE's to know.
+    KNOWN = {"search": ("org.kde.krunner.desktop", "_launch")}
+
     def put(self):
         import dock
-        self.setText("Shortcut:  " + (dock.key(self.what) or "none"))
+        if self.what in self.KNOWN:
+            import keys
+            s = keys.find(*self.KNOWN[self.what])
+            self.setText("Shortcut:  " + (", ".join(k for k in s["keys"] if k != "Search") if s and s["keys"] else "none"))
+        else:
+            self.setText("Shortcut:  " + (dock.key(self.what) or "none"))
 
     def ask(self):
         import dock
@@ -394,6 +402,14 @@ class Keys(QPushButton):
             return
         k = got[0] if got else e.keySequence().toString()
         if not k:
+            return
+        if self.what in self.KNOWN:
+            import keys
+            s = keys.find(*self.KNOWN[self.what])
+            who = keys.taken(k, s)
+            ok = bool(s) and not who and keys.give(s, [k])
+            self.page.app.say(f"{k} belongs to: {who['name']}. Give that one other keys first." if who else f"{k} opens it now." if ok else "The desktop did not answer.", "ok" if ok else "warn")
+            self.put()
             return
         other = "menu" if self.what == "drawer" else "drawer"
         if dock.key(other) == k:

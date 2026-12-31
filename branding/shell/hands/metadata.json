@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [{ "Name": "SUDOSOC" }],
+        "Description": "Corners, edges and touchpad gestures that do what you choose",
+        "EnabledByDefault": true,
+        "Icon": "sudosoc-glyph-hand",
+        "Id": "sudosoc_hands",
+        "License": "GPL-3.0-or-later",
+        "Name": "SUDOSOC gestures"
+    },
+    "X-Plasma-API": "declarativescript"
+}

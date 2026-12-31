@@ -15,6 +15,7 @@ already open.
   ../common   what Arsenal uses too: system.py asks the machine and tells it,
               never waiting; parts.py is cards, tiles and rows
 """
+import json
 import shlex
 import sys
 from pathlib import Path
@@ -432,7 +433,22 @@ class Settings(QWidget):
         self.say(f"Run this in a terminal:  {command}", "warn")
 
 
+def index():
+    """Every page with its section and the words it can be found by, for the search."""
+    import pages
+    out = [{"title": s.title, "section": s.about, "icon": s.icon, "words": ""} for s in pages.sections()]
+    for s in pages.sections():
+        for t in s.tabs:
+            mine = not isinstance(t, pages.K)
+            if t.title != s.title:
+                out.append({"title": t.title, "section": s.title, "icon": t.icon if mine else s.icon, "words": f"{t.words} {t.about}" if mine else t.words})
+    print(json.dumps(out))
+    return 0
+
+
 def main():
+    if "--index" in sys.argv:
+        return index()
     want = next((a for a in sys.argv[1:] if not a.startswith("-")), "")
     app = QApplication(sys.argv[:1])
     if skin.handed_over("settings", want):
