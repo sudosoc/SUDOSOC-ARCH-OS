@@ -7,6 +7,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.notificationmanager as Nm
 import org.kde.plasma.plasma5support as P5
 import "skin.js" as Skin
+import "one.js" as One
 
 // The notification centre: what was said, by which program, with the month
 // under it and a way to be left alone for a while. The service behind it is
@@ -46,7 +47,7 @@ PlasmoidItem {
     }
     Nm.Notifications {
         id: notes
-        showExpired: true; showDismissed: true; showJobs: false
+        showExpired: true; showDismissed: true; showJobs: true
         sortMode: Nm.Notifications.SortByDate
         groupMode: Nm.Notifications.GroupApplicationsFlat
         groupLimit: 3
@@ -55,6 +56,16 @@ PlasmoidItem {
     }
     // The same without the lines for the programs, to be counted.
     Nm.Notifications { id: each; showExpired: true; showDismissed: true; showJobs: false; groupMode: Nm.Notifications.GroupDisabled; urgencies: notes.urgencies }
+    // What has just been said, drawn once however many bars there are.
+    Loader {
+        id: pops
+        property bool first: false
+        active: false
+        onFirstChanged: first ? setSource("Popups.qml", { set: set, quiet: Qt.binding(() => root.quiet) }) : setSource("")
+        Binding on active { value: pops.first }
+        Component.onCompleted: One.join(pops)
+        Component.onDestruction: One.leave(pops)
+    }
     P5.DataSource { id: sh; engine: "executable"; onNewData: s => disconnectSource(s); function run(c) { connectSource(c + " # " + Date.now()); root.expanded = false } }
 
     component Words: Text { color: Skin.text; font.family: Skin.head; font.pixelSize: 14; font.weight: Font.Medium; textFormat: Text.PlainText; elide: Text.ElideRight }
@@ -164,7 +175,10 @@ PlasmoidItem {
                                 spacing: 8
                                 Kirigami.Icon { visible: !nt.model.isInGroup; source: nt.model.applicationIconName || (typeof nt.model.iconName === "string" && nt.model.iconName) || "sudosoc-glyph-bell"; implicitWidth: 18; implicitHeight: 18 }
                                 Words { Layout.fillWidth: true; text: nt.model.summary || nt.model.applicationName || "" }
-                                Small { text: { const d = nt.model.updated && !isNaN(nt.model.updated) ? nt.model.updated : nt.model.created, m = Math.floor((root.now - d) / 60000); return isNaN(m) ? "" : m < 1 ? "now" : m < 60 ? m + " min" : m < 1440 ? Math.floor(m / 60) + " h" : root.loc.toString(d, "d MMM") } }
+                                Small {
+                                    readonly property string ago: { const d = nt.model.updated && !isNaN(nt.model.updated) ? nt.model.updated : nt.model.created, m = Math.floor((root.now - d) / 60000); return isNaN(m) ? "" : m < 1 ? "now" : m < 60 ? m + " min" : m < 1440 ? Math.floor(m / 60) + " h" : root.loc.toString(d, "d MMM") }
+                                    text: nt.model.type === Nm.Notifications.JobType && nt.model.jobState !== Nm.Notifications.JobStateStopped ? (nt.model.percentage || 0) + " %" : ago
+                                }
                                 Round { side: 22; opacity: hit.containsMouse || containsMouse ? 1 : .4; glyph: "cancel"; says: "Clear"; onClicked: notes.close(nt.at) }
                             }
                             Small {

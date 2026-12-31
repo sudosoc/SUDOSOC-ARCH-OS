@@ -196,7 +196,7 @@ Theme=com.sudosoc.arch
         w = root / f"plasma/plasmoids/com.sudosoc.{n}"
         write(w / "metadata.json", meta(f"com.sudosoc.{n}", name, "Plasma/Applet", plugin={"Icon": icon, "Category": "System Information", "Description": about}, **{"X-Plasma-API-Minimum-Version": "6.0"}))
         common(src, w / "contents/ui", c, ())
-        for f in (src / n).glob("*.qml"):
+        for f in [*(src / n).glob("*.qml"), *(src / n).glob("*.js")]:
             shutil.copy(f, w / "contents/ui")
         (w / "contents/config").mkdir(parents=True, exist_ok=True)
         shutil.copy(src / n / "config/main.xml", w / "contents/config")

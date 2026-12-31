@@ -88,14 +88,18 @@ def change(**k):
 
 
 def tray():
-    """The tray keeps what ours do not show. What the user hid himself stays hidden."""
+    """The tray has what ours do not show. Taking a piece of Plasma out of it is
+    what its own settings do: it stays known, and is not loaded."""
     s = state() or {}
-    hide, back = [x for k, l in COVERS.items() if s.get(k) for x in l], [x for k, l in COVERS.items() if not s.get(k) for x in l]
-    return shell(f"""var H={json.dumps(hide)},K={json.dumps(back)};for(var i=0;i<U.length;++i){{var t=U[i].widgets("org.kde.plasma.systemtray");
-for(var j=0;j<t.length;++j){{var c=t[j];
-c.currentConfigGroup=["General"];var l=c.readConfig("hiddenItems",[]);if(typeof l=="string")l=l?l.split(","):[];var n=[];
-for(var k=0;k<l.length;++k)if(K.indexOf(String(l[k]))<0&&H.indexOf(String(l[k]))<0)n.push(l[k]);
-c.writeConfig("hiddenItems",n.concat(H));c.reloadConfig()}}}}if(U.length)print("ok")""") == "ok"
+    out, back = [x for k, l in COVERS.items() if s.get(k) for x in l], [x for k, l in COVERS.items() if not s.get(k) for x in l]
+    return shell(f"""var H={json.dumps(out)},K={json.dumps(back)};function list(c,k){{var l=c.readConfig(k,[]);if(typeof l=="string")l=l?l.split(","):[];var n=[];for(var i=0;i<l.length;++i)n.push(String(l[i]));return n}}
+for(var i=0;i<U.length;++i){{var t=U[i].widgets("org.kde.plasma.systemtray");
+for(var j=0;j<t.length;++j){{var c=t[j];c.currentConfigGroup=["General"];
+var e=list(c,"extraItems"),k=list(c,"knownItems"),h=list(c,"hiddenItems");
+for(var n=0;n<H.length;++n)if(k.indexOf(H[n])<0)k.push(H[n]);
+e=e.filter(function(x){{return H.indexOf(x)<0}});h=h.filter(function(x){{return H.indexOf(x)<0&&K.indexOf(x)<0}});
+for(var n=0;n<K.length;++n)if(k.indexOf(K[n])>=0&&e.indexOf(K[n])<0)e.push(K[n]);
+c.writeConfig("knownItems",k);c.writeConfig("extraItems",e);c.writeConfig("hiddenItems",h);c.reloadConfig()}}}}if(U.length)print("ok")""") == "ok"
 
 
 def arrange(clock=None):

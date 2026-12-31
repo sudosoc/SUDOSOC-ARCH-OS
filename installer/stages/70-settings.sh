@@ -314,6 +314,14 @@ EOS
 exec sudosoc-terminal "$@"
 EOS
         run sudo chmod 755 /usr/local/bin/konsole
+        # Its keys are ours too, and two programs cannot have the same ones.
+        if [[ "${DRY_RUN:-0}" != "1" ]]; then
+            if ! grep -q '^NoExtract = usr/share/kglobalaccel/org.kde.konsole.desktop' /etc/pacman.conf; then
+                sudo sed -i '0,/^\[options\]/s//&\n# SUDOSOC: Ctrl+Alt+T is our terminal\nNoExtract = usr\/share\/kglobalaccel\/org.kde.konsole.desktop/' /etc/pacman.conf
+            fi
+            sudo rm -f /usr/share/kglobalaccel/org.kde.konsole.desktop
+            kwriteconfig6 --file kglobalshortcutsrc --group services --group org.kde.konsole.desktop --key _launch --delete 2>/dev/null || true
+        fi
     fi
 }
 
