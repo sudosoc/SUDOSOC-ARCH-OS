@@ -16,7 +16,8 @@ Window {
     required property bool quiet
     required property bool read              // the centre is open, and has them all
     property int most: 4
-    visible: news.count > 0 && !read
+    // Counted by what is drawn: the count of the model itself is told one late.
+    visible: rows.count > 0 && !read
     color: "transparent"; transientParent: null; flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
     width: 404; height: Math.max(1, stack.implicitHeight)
     LayerShell.Window.scope: "notification"
@@ -45,6 +46,7 @@ Window {
         width: parent.width; spacing: 8
         move: Transition { NumberAnimation { property: "y"; duration: 160; easing.type: Easing.OutCubic } }
         Repeater {
+            id: rows
             model: news
             delegate: Item {
                 id: one

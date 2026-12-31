@@ -55,16 +55,24 @@ PlasmoidItem {
         urgencies: Nm.Notifications.CriticalUrgency | Nm.Notifications.NormalUrgency | Nm.Notifications.LowUrgency
     }
     // The same without the lines for the programs, to be counted.
-    Nm.Notifications { id: each; showExpired: true; showDismissed: true; showJobs: false; groupMode: Nm.Notifications.GroupDisabled; urgencies: notes.urgencies }
-    // What has just been said, drawn once however many bars there are.
-    Loader {
+    // By what stands there, because the count of the model is told one late.
+    Instantiator { id: each; model: every; delegate: QtObject { } }
+    Nm.Notifications { id: every; showExpired: true; showDismissed: true; showJobs: false; groupMode: Nm.Notifications.GroupDisabled; urgencies: notes.urgencies }
+    // What has just been said, drawn once however many bars there are. A window
+    // of its own: inside this widget it would wait for the widget to be opened.
+    QtObject {
         id: pops
         property bool first: false
-        active: false
-        onFirstChanged: first ? setSource("Popups.qml", { set: set, quiet: Qt.binding(() => root.quiet), read: Qt.binding(() => root.expanded) }) : setSource("")
-        Binding on active { value: pops.first }
+        property var win: null
+        onFirstChanged: {
+            if (win) { win.destroy(); win = null }
+            if (!first) return;
+            const c = Qt.createComponent("Popups.qml");
+            win = c.createObject(null, { set: set, quiet: Qt.binding(() => root.quiet), read: Qt.binding(() => root.expanded) });
+            if (!win) console.warn("The popups could not be drawn:", c.errorString());
+        }
         Component.onCompleted: One.join(pops)
-        Component.onDestruction: One.leave(pops)
+        Component.onDestruction: { One.leave(pops); if (win) win.destroy() }
     }
     P5.DataSource { id: sh; engine: "executable"; onNewData: s => disconnectSource(s); function run(c) { connectSource(c + " # " + Date.now()); root.expanded = false } }
 
@@ -153,7 +161,7 @@ PlasmoidItem {
                     // one line for the program
                     RowLayout {
                         visible: nt.head; anchors { fill: parent; topMargin: 4 } spacing: 8
-                        Kirigami.Icon { source: nt.model.applicationIconName || "sudosoc-glyph-bell"; implicitWidth: 18; implicitHeight: 18 }
+                        Kirigami.Icon { source: nt.model.applicationIconName || String(nt.model.applicationName || "").toLowerCase() || "sudosoc-glyph-bell"; fallback: "sudosoc-glyph-bell"; implicitWidth: 18; implicitHeight: 18 }
                         Words { Layout.fillWidth: true; text: nt.model.applicationName || "The system"; font.pixelSize: 13 }
                         Small { visible: (nt.model.groupChildrenCount || 0) > (nt.model.expandedGroupChildrenCount || 0); text: nt.model.groupChildrenCount + " in all" }
                         Round { side: 24; glyph: nt.model.isGroupExpanded ? "up" : "down"; says: nt.model.isGroupExpanded ? "Fewer" : "All of them"; visible: nt.model.groupChildrenCount > 3; onClicked: nt.model.isGroupExpanded = !nt.model.isGroupExpanded }
