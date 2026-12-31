@@ -71,7 +71,10 @@ PlasmoidItem {
             win = c.createObject(null, { set: set, quiet: Qt.binding(() => root.quiet), read: Qt.binding(() => root.expanded) });
             if (!win) console.warn("The popups could not be drawn:", c.errorString());
         }
-        Component.onCompleted: One.join(pops)
+        // Plasma's part draws its popups for as long as the desktop runs, even when
+        // it has just been taken out of the tray. So ours begin at the next start,
+        // and nothing is ever said twice: this is read once, and not followed.
+        Component.onCompleted: if (Plasmoid.configuration.popups) One.join(pops)
         Component.onDestruction: { One.leave(pops); if (win) win.destroy() }
     }
     P5.DataSource { id: sh; engine: "executable"; onNewData: s => disconnectSource(s); function run(c) { connectSource(c + " # " + Date.now()); root.expanded = false } }

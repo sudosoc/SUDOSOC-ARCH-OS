@@ -99,7 +99,8 @@ var e=list(c,"extraItems"),k=list(c,"knownItems"),h=list(c,"hiddenItems");
 for(var n=0;n<H.length;++n)if(k.indexOf(H[n])<0)k.push(H[n]);
 e=e.filter(function(x){{return H.indexOf(x)<0}});h=h.filter(function(x){{return H.indexOf(x)<0&&K.indexOf(x)<0}});
 for(var n=0;n<K.length;++n)if(k.indexOf(K[n])>=0&&e.indexOf(K[n])<0)e.push(K[n]);
-c.writeConfig("knownItems",k);c.writeConfig("extraItems",e);c.writeConfig("hiddenItems",h);c.reloadConfig()}}}}if(U.length)print("ok")""") == "ok"
+c.writeConfig("knownItems",k);c.writeConfig("extraItems",e);c.writeConfig("hiddenItems",h);c.reloadConfig()}}
+var z=U[i].widgets("com.sudosoc.notes");for(var j=0;j<z.length;++j){{z[j].currentConfigGroup=["General"];z[j].writeConfig("popups",true);z[j].reloadConfig()}}}}if(U.length)print("ok")""") == "ok"
 
 
 def arrange(clock=None):
@@ -126,6 +127,10 @@ def upgrade():
     if not flag.exists() and state() and change(control=True, notes=True):      # once: who takes them off has decided
         flag.parent.mkdir(parents=True, exist_ok=True)
         flag.write_text("1\n")
+        # Until the next login Plasma still draws what is said, and would do it
+        # where its bell was. Ours are at the top right, so its are too.
+        import subprocess
+        subprocess.run(["kwriteconfig6", "--notify", "--file", "plasmanotifyrc", "--group", "Notifications", "--key", "PopupPosition", "TopRight"], capture_output=True)
     if shell('var n=0;for(var i=0;i<U.length;++i)if(!U[i].widgets("com.sudosoc.bar").length){U[i].addWidget("com.sudosoc.bar");n++}if(U.length)print(n?"new":"ok")') != "new":
         return True
     return arrange()
