@@ -14,6 +14,7 @@
 set -uo pipefail
 # The kind of a file is asked the way Plasma does.
 export XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 KDE_FULL_SESSION=true QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"
+here="$(cd "$(dirname "$0")/.." && pwd)"
 bad=0; d=/tmp/day; mkdir -p "$d"; cd "$d" || exit 1
 say() { if (( $1 )); then echo "  [x]  $2"; bad=1; else echo "  [ok] $2"; fi; }
 
@@ -131,7 +132,7 @@ sharing)
 doors)
     # On a machine with the firewall and both modes, but without the rest of
     # the everyday programs: the door opens with the share and shuts with it.
-    here="$(cd "$(dirname "$0")/.." && pwd)"; lan() { sudo "$here/bin/sudosoc-lan" "$@"; }
+    lan() { sudo "$here/bin/sudosoc-lan" "$@"; }
     sudo pacman -S --noconfirm --needed samba wsdd >/dev/null 2>&1
     rules() { sudo firewall-cmd --zone=sudosoc-locked --list-rich-rules; }
     sudo sudosoc-mode locked >/dev/null; systemctl -q is-active firewalld.service; say $? "The firewall is up, and locked"
