@@ -61,7 +61,7 @@ PlasmoidItem {
         id: pops
         property bool first: false
         active: false
-        onFirstChanged: first ? setSource("Popups.qml", { set: set, quiet: Qt.binding(() => root.quiet) }) : setSource("")
+        onFirstChanged: first ? setSource("Popups.qml", { set: set, quiet: Qt.binding(() => root.quiet), read: Qt.binding(() => root.expanded) }) : setSource("")
         Binding on active { value: pops.first }
         Component.onCompleted: One.join(pops)
         Component.onDestruction: One.leave(pops)

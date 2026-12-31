@@ -14,8 +14,9 @@ Window {
     id: win
     required property var set                // Nm.Settings of the centre
     required property bool quiet
+    required property bool read              // the centre is open, and has them all
     property int most: 4
-    visible: news.count > 0
+    visible: news.count > 0 && !read
     color: "transparent"; transientParent: null; flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
     width: 404; height: Math.max(1, stack.implicitHeight)
     LayerShell.Window.scope: "notification"
