@@ -46,9 +46,11 @@ open_top()  { [[ -n $TOP ]] && return; TOP="$(mktemp -d /run/sudosoc-top.XXXXXX)
 close_top() { [[ -n $TOP ]] && umount "$TOP" && rmdir "$TOP"; TOP=""; }
 
 b_list()   { open_top; local d; for d in "$TOP/$STORE"/*/; do [[ -d ${d}system ]] && printf '%s\t%s\n' "$(basename "$d")" "$(cat "${d}note" 2>/dev/null)"; done; }
+# A name nobody has yet: two in the same second would be one.
+fresh() { local n; while n="$(date +%Y-%m-%d_%H-%M-%S)"; [[ -e "$TOP/$STORE/$n" ]]; do sleep .2; done; echo "$n"; }
 b_take() {
     open_top
-    local n; n="$(date +%Y-%m-%d_%H-%M-%S)"
+    local n; n="$(fresh)"
     mkdir "$TOP/$STORE/$n" && btrfs subvolume snapshot "$TOP$(main)" "$TOP/$STORE/$n/system" && printf '%s' "$1" >"$TOP/$STORE/$n/note" || return 1
     b_menu; return 0
 }
@@ -66,7 +68,7 @@ b_menu() { [[ -x /etc/grub.d/41_snapshots-btrfs && -f /boot/grub/grub.cfg ]] && 
 b_restore() {
     open_top
     local n="$1" sv old src p rel; sv="$(main)"; src="$TOP/$STORE/$n/system"
-    old="$TOP/$STORE/$(date +%Y-%m-%d_%H-%M-%S)"
+    old="$TOP/$STORE/$(fresh)"
     # What is running now is moved aside, not deleted: it becomes a snapshot
     # too, so going back can itself be undone.
     mkdir "$old" && mv "$TOP$sv" "$old/system" || return 1

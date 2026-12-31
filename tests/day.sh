@@ -11,6 +11,8 @@
 #   day.sh open <pictures> opens files the way a double click does (needs a
 #                          session; tests/session.sh calls this)
 set -uo pipefail
+# The kind of a file is asked the way Plasma does.
+export XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 KDE_FULL_SESSION=true QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"
 bad=0; d=/tmp/day; mkdir -p "$d"; cd "$d" || exit 1
 say() { if (( $1 )); then echo "  [x]  $2"; bad=1; else echo "  [ok] $2"; fi; }
 
@@ -84,7 +86,7 @@ L
 paper)
     make_files; mkdir -p tray; rm -f tray/*
     systemctl is-enabled cups.socket >/dev/null; say $? "Printing waits for work"
-    ippeveprinter -f application/pdf,image/pwg-raster,image/urf -k -d "$d/tray" -p 8631 -r off "Pretend" >printer.log 2>&1 & pr=$!
+    ippeveprinter -n localhost -f application/pdf,image/pwg-raster,image/urf -k -d "$d/tray" -p 8631 -r off "Pretend" >printer.log 2>&1 & pr=$!
     sleep 3
     sudo lpadmin -p Pretend -E -v ipp://localhost:8631/ipp/print -m everywhere 2>add.log; say $? "A printer without a driver is added"; cat add.log
     lp -d Pretend note.pdf >/dev/null; say $? "A page is sent"

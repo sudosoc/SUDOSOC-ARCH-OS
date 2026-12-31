@@ -49,7 +49,10 @@ def libreoffice(t):
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<oor:data xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
             'xmlns:oor="http://openoffice.org/2001/registry"><dependency file="main"/><oor:component-data oor:package="org.openoffice.Office" oor:name="Common"><node oor:name="Misc">'
             f'<prop oor:name="SymbolStyle"><value>{"breeze_dark" if t["dark"] else "breeze"}</value></prop>'
-            '<prop oor:name="ShowTipOfTheDay"><value>false</value></prop></node></oor:component-data></oor:data>\n')
+            '<prop oor:name="ShowTipOfTheDay"><value>false</value></prop></node></oor:component-data>'
+            # Its own welcome window, on the first start and after a new version.
+            '<oor:component-data oor:package="org.openoffice" oor:name="Setup"><node oor:name="Product"><prop oor:name="WhatsNew"><value>false</value></prop>'
+            '<prop oor:name="WhatsNewDialog"><value>false</value></prop></node></oor:component-data></oor:data>\n')
 
 
 def gimp(t):
