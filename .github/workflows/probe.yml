@@ -1,0 +1,10 @@
+name: probe
+on: { push: { branches: [probe] } }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo modprobe vkms || true; sudo modprobe vgem || true; ls -l /dev/dri || true
+      - run: docker run --rm --privileged -v /dev/dri:/dev/dri -v "$PWD:/w" archlinux:latest bash /w/probe.sh
