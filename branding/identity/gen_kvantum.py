@@ -52,9 +52,10 @@ def svg(c):
         s.box(f"menuitem-{st}", 5, f, None, 5, "br", edge=red if f else None)
         s.box(f"menubaritem-{st}", 5, f, None, 4, "br",
               edge={"bottom": (ln, 2)} if f else None)
-    s.box("itemview-focused", 4, mix(sf, dp, .42), None, 0)
-    s.box("itemview-pressed", 4, dp, None, 4, "br", edge=red)
-    s.box("itemview-toggled", 4, dp, None, 4, "br", edge=red)
+    sl = c["sel"]
+    s.box("itemview-focused", 4, mix(sf, sl, .42), None, 0)
+    s.box("itemview-pressed", 4, sl, None, 4, "br", edge=red)
+    s.box("itemview-toggled", 4, sl, None, 4, "br", edge=red)
     s.box("itemview-normal", 4, None, None, 0)
     # tabs: a line, not a box
     for p in ("tab", "floating-tab"):
@@ -208,16 +209,16 @@ mid.light.color={mix(c['surface2'], tx, .07)}
 dark.color={mix(c['bg'], '#000000', .4)}
 mid.color={c['border']}
 shadow.color=#000000
-highlight.color={c['deep']}
-inactive.highlight.color={mix(c['deep'], c['surface'], .35)}
+highlight.color={c['sel']}
+inactive.highlight.color={mix(c['sel'], c['surface'], .35)}
 tooltip.base.color={c['bg']}
 text.color={tx}
 window.text.color={tx}
 button.text.color={tx}
 disabled.text.color={dis}
 tooltip.text.color={tx}
-highlight.text.color=#FFFFFF
-inactive.highlight.text.color=#FFFFFF
+highlight.text.color={c['seltext']}
+inactive.highlight.text.color={c['seltext']}
 link.color={c['link']}
 link.visited.color={mix(c['link'], mu, .5)}
 progress.indicator.text.color=#FFFFFF
@@ -378,6 +379,10 @@ interior.element=itemview
 interior.element=splitter
 indicator.element=splitter-grip
 indicator.size=22
+text.normal.color={tx}
+text.focus.color={tx}
+text.press.color={c['seltext']}
+text.toggle.color={c['seltext']}
 
 [Scrollbar]
 {P}indicator.size=11

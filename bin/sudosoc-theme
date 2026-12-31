@@ -8,6 +8,7 @@ sudosoc-theme - one palette, every surface.
   sudosoc-theme apply <id>      this user's session only
   sudosoc-theme system <id>     the files under /usr/share, login and boot
   sudosoc-theme wallpaper <id>  just the picture
+  sudosoc-theme light|dark|other   the same theme by day, or by night
   sudosoc-theme programs        which programs that draw themselves follow it
   sudosoc-theme plain <program> on|off    let one of them keep its own look
   sudosoc-theme place           put the look beside such programs (root)
@@ -361,7 +362,7 @@ def wallpaper(name, desktop=True, lock=False):
         return False
     if desktop:
         quiet("plasma-apply-wallpaperimage", str(d))
-    if lock:
+    if lock and not (CONFIG / "sudosoc/lock/picture").exists():      # one of your own stays
         for k in ("Image", "PreviewImage"):
             setting("kscreenlockerrc", "Greeter", "Wallpaper", "org.kde.image", "General", k, f"file://{d}/")
     return True
@@ -487,6 +488,15 @@ def main():
     if cmd == "off":
         off()
         return 0
+    if cmd in ("light", "dark", "other"):
+        t = need(CURRENT.read_text().strip() if CURRENT.exists() else "sudosoc")
+        if cmd != "other" and t["dark"] == (cmd == "dark"):
+            print(f"  {t['name']} is that already.")
+            return 0
+        if t.get("pair") not in themes():
+            print(f"  {t['name']} has no other half.", file=sys.stderr)
+            return 1
+        a, cmd = ["set", t["pair"]], "set"
     if cmd in ("show", "apply", "system", "set", "wallpaper") and len(a) > 1:
         if cmd == "wallpaper":
             return 0 if wallpaper(a[1]) else 2

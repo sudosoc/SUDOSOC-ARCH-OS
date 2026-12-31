@@ -74,11 +74,11 @@ Item {
         Glyph {
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 46 }
             width: 64; height: 64; name: ch.glyph; weight: 1.3
-            color: ch.hot ? "#FFFFFF" : Skin.text
+            color: ch.hot ? Skin.seltext : Skin.text
         }
         Text {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 52 }
-            text: ch.title; color: ch.hot ? "#FFFFFF" : Skin.text
+            text: ch.title; color: ch.hot ? Skin.seltext : Skin.text
             font.family: Skin.head; font.pixelSize: 19; font.weight: Font.DemiBold
         }
         Text {

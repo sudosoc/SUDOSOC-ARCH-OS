@@ -123,7 +123,7 @@ def table(model, keep, widths, stretch, sort=(0, Qt.SortOrder.AscendingOrder)):
     for i, w in enumerate(widths):
         v.setColumnWidth(i, w)
     h.setSectionResizeMode(stretch, QHeaderView.ResizeMode.Stretch)
-    v.setStyleSheet(f"QTableView{{background:transparent;selection-background-color:{PAL['deep']};selection-color:#FFFFFF;}}QTableView::item{{padding:0 8px;border:none;}}")
+    v.setStyleSheet(f"QTableView{{background:transparent;selection-background-color:{PAL['sel']};selection-color:{PAL['seltext']};}}QTableView::item{{padding:0 8px;border:none;}}")
     v.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
     return v
 

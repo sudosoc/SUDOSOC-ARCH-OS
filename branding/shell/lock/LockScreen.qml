@@ -1,8 +1,9 @@
 import QtQuick
-import QtQuick.Layouts
+import QtCore
 import org.kde.plasma.private.keyboardindicator as KeyboardIndicator
 import org.kde.plasma.private.sessions
 import "skin.js" as Skin
+import "first.js" as First
 
 // The lock screen. Everything about unlocking is the "authenticator"
 // that kscreenlocker provides; this file decides when to ask it and what
@@ -10,6 +11,8 @@ import "skin.js" as Skin
 // screen, so a mistake here costs looks and not access.
 Item {
     id: root
+    readonly property var secret: scene.secret || nothing
+    QtObject { id: nothing; property string text; property var input: root; function shake() { } }
     // looked for by kscreenlocker
     property bool debug: false
     property string notification
@@ -80,16 +83,46 @@ Item {
     Timer { interval: 1000; repeat: true; running: root.open && !authenticator.unlocked && !root.free; onTriggered: root.start() }
     Timer { interval: 1000; repeat: true; running: true; onTriggered: root.now = new Date() }
     Timer { id: hush; interval: 4000; onTriggered: root.notification = "" }
-    Timer { id: idle; interval: 12000; onTriggered: if (secret.text.length === 0 && !root.free) root.open = false }
+    Timer { id: idle; interval: 12000; onTriggered: if (secret.text.length === 0 && !root.free && !who.shown && !scene.keyboard) root.open = false; else restart() }
 
     SessionManagement { id: session }
     Connections { target: session; ignoreUnknownSignals: true; function onAboutToSuspend() { root.clearPassword() } }
     KeyboardIndicator.KeyState { id: caps; key: Qt.Key_CapsLock }
 
-    Rectangle {
-        anchors.fill: parent; color: Skin.bg; opacity: root.open ? .45 : .12
-        Behavior on opacity { NumberAnimation { duration: 260 } }
+    Door {
+        id: door
+        name: kscreenlocker_userName
+        says: root.free ? "Recognised. Press Enter to continue." : "Locked"
+        login: facts.item ? facts.item.facts.user || "" : ""
+        host: facts.item ? facts.item.facts.host || "sudosoc" : "sudosoc"
+        face: kscreenlocker_userImage !== "" ? "file://" + kscreenlocker_userImage.split("/").map(encodeURIComponent).join("/") : ""
+        free: root.free
+        note: [caps.locked ? "Caps Lock is on." : "", root.notification].filter(s => s).join("  ")
+        bad: root.notification !== ""
+        buttons: [["sleep", "Sleep", session.canSuspend], ["hibernate", "Hibernate", session.canHibernate], ["switch", "Switch user", !!facts.item], ["keyboard", "On-screen keyboard", true]].filter(b => b[2])
+        onSubmit: root.submit()
+        onTouched: root.wake()
+        onPress: what => {
+            if (what === "sleep") session.suspend();
+            else if (what === "hibernate") session.hibernate();
+            else if (what === "keyboard") { root.wake(); scene.keyboard = !scene.keyboard; root.secret.input.forceActiveFocus() }
+            else if (what === "switch") { root.wake(); who.trouble = ""; facts.item.run("people") }
+        }
     }
+    Loader { id: facts; source: "Facts.qml" }
+    Connections {
+        target: facts.item
+        ignoreUnknownSignals: true
+        function onAnswered(what, out, code) {
+            if (what === "people") { try { who.list = JSON.parse(out) } catch (e) { who.list = [] } who.shown = true }
+            else if (what.startsWith("switch")) { if (code) { who.trouble = out.trim() || "The login screen did not answer."; who.shown = true } else who.shown = false }
+        }
+    }
+    // What was chosen in Settings. Without the file, or with one that cannot be
+    // read, it is as it came.
+    Loader { id: mine; source: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/sudosoc/lock/Look.qml" }
+    readonly property var look: { try { if (mine.item) return JSON.parse(mine.item.json) } catch (e) { } return First.LOOK }
+
     MouseArea {
         property point last: Qt.point(-1, -1)
         anchors.fill: parent; hoverEnabled: true
@@ -100,71 +133,18 @@ Item {
             last = Qt.point(m.x, m.y);
         }
     }
-
-    // clock
-    Column {
-        id: clock
-        anchors { right: parent.right; bottom: parent.bottom; rightMargin: parent.width * .05; bottomMargin: parent.height * .07 }
-        spacing: -6
-        Text {
-            anchors.right: parent.right
-            text: Qt.formatTime(root.now, "hh:mm"); color: Skin.text
-            font.family: Skin.head; font.weight: Font.DemiBold; font.pixelSize: root.height * .17
-        }
-        Row {
-            anchors.right: parent.right; spacing: 14
-            Rectangle { width: 46; height: 3; color: Skin.line; anchors.verticalCenter: parent.verticalCenter; transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -.6, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) } }
-            Text { text: Qt.locale("en_US").toString(root.now, "dddd, d MMMM"); color: Skin.text; font.family: Skin.head; font.pixelSize: root.height * .028 }
-        }
+    Scene {
+        id: scene
+        anchors.fill: parent
+        look: root.look; door: door; open: root.open; now: root.now
+        facts: facts.item ? facts.item.facts : ({})
+        onAsk: what => { root.wake(); if (facts.item) facts.item.run(what) }
     }
-
-    Blade {
-        id: blade
-        width: Math.max(540, parent.width * .37); height: parent.height
-        x: root.open ? 0 : -width - 60
-        visible: x > -width - 50
-        Behavior on x { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
-
-        Image { x: 56; y: 50; source: "images/lockup.svg"; sourceSize.height: 34 }
-        ColumnLayout {
-            anchors { left: parent.left; leftMargin: 56; verticalCenter: parent.verticalCenter }
-            width: 350; spacing: 0
-            Avatar { Layout.preferredWidth: 116; Layout.preferredHeight: 116; source: kscreenlocker_userImage !== "" ? "file://" + kscreenlocker_userImage.split("/").map(encodeURIComponent).join("/") : "" }
-            Text { Layout.topMargin: 24; text: kscreenlocker_userName; color: Skin.text; font.family: Skin.head; font.pixelSize: 34; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
-            Text { Layout.bottomMargin: 24; text: root.free ? "Recognised. Press Enter to continue." : "Locked"; color: Skin.muted; font.family: Skin.body; font.pixelSize: 15 }
-            Item {
-                Layout.fillWidth: true; implicitHeight: 48
-                SecretField {
-                    id: secret
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: 350; visible: !root.free
-                    onAccepted: root.submit()
-                    onTextChanged: root.wake()
-                }
-                SlantButton { visible: root.free; width: 160; height: 46; glyph: "next"; label: "Unlock"; primary: true; onClicked: Qt.quit() }
-            }
-            Text {
-                Layout.topMargin: 14; Layout.fillWidth: true; wrapMode: Text.Wrap; Layout.preferredHeight: 44
-                text: [caps.locked ? "Caps Lock is on." : "", root.notification].filter(s => s).join("  ")
-                color: root.notification ? Skin.error : Skin.warning
-                font.family: Skin.body; font.pixelSize: 14
-            }
-        }
-        Row {
-            anchors { left: parent.left; leftMargin: 52; bottom: parent.bottom; bottomMargin: 48 }
-            spacing: 4
-            SlantButton { glyph: "sleep"; label: "Sleep"; visible: session.canSuspend; onClicked: session.suspend() }
-            SlantButton { glyph: "hibernate"; label: "Hibernate"; visible: session.canHibernate; onClicked: session.hibernate() }
-            SlantButton { glyph: "switch"; label: "Switch user"; visible: session.canSwitchUser; onClicked: session.switchUser() }
-            SlantButton { glyph: "keyboard"; label: "On-screen keyboard"; visible: osk.status === Loader.Ready; onClicked: { secret.input.forceActiveFocus(); osk.item.wanted = !osk.item.wanted; Qt.inputMethod.show() } }
-        }
-    }
-
-    Loader { id: osk; source: "Osk.qml"; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
+    Asked { id: who; onPick: id => facts.item.run("switch " + id) }
 
     focus: true
     Keys.onPressed: e => {
-        if (e.key === Qt.Key_Escape) { root.open = false; e.accepted = true; return }
+        if (e.key === Qt.Key_Escape) { if (who.shown) who.shown = false; else if (scene.keyboard) scene.keyboard = false; else root.open = false; e.accepted = true; return }
         const was = root.open;
         root.wake();
         // The key that wakes the screen is usually the first letter of

@@ -199,7 +199,7 @@ class Settings(QWidget):
         self.subs.setFont(skin.head_font(10))
         self.subs.setStyleSheet(
             f"QTabBar{{background:transparent;}} QTabBar::tab{{padding:6px 14px;margin:0 6px 0 0;color:{P['muted']};background:transparent;border:1px solid {P['border']};}}"
-            f"QTabBar::tab:hover{{color:{P['text']};border-color:{P['muted']};}} QTabBar::tab:selected{{color:#FFFFFF;background:{P['deep']};border-color:{P['deep']};border-left:3px solid {P['line']};}}")
+            f"QTabBar::tab:hover{{color:{P['text']};border-color:{P['muted']};}} QTabBar::tab:selected{{color:{P['seltext']};background:{P['sel']};border-color:{P['sel']};border-left:3px solid {P['line']};}}")
         self.subs.currentChanged.connect(self._sub)
         self.sub_row = QWidget()
         self.sub_row.setObjectName("subrow")

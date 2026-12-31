@@ -41,11 +41,12 @@ Item {
     Glyph {
         anchors.centerIn: parent
         width: Math.min(24, b.height * .5); height: width
-        name: b.glyph; color: b.hot || b.primary ? "#FFFFFF" : Skin.text
+        name: b.glyph; color: b.primary ? "#FFFFFF" : b.hot ? Skin.seltext : Skin.text
     }
     MouseArea {
         id: area; anchors.fill: parent; hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: b.clicked()
     }
+    Hint { text: b.label; visible: b.label !== "" && area.containsMouse }
 }

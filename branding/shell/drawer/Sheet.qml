@@ -115,8 +115,8 @@ Item {
         Row {
             id: line
             anchors.centerIn: parent; spacing: 7
-            Glyph { visible: ch.glyph !== ""; name: ch.glyph; width: 16; height: 16; weight: 2; color: ch.on ? "#FFFFFF" : Skin.text; anchors.verticalCenter: parent.verticalCenter }
-            Text { visible: ch.text !== ""; text: ch.text; color: ch.on ? "#FFFFFF" : Skin.text; font.family: Skin.body; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
+            Glyph { visible: ch.glyph !== ""; name: ch.glyph; width: 16; height: 16; weight: 2; color: ch.on ? Skin.seltext : Skin.text; anchors.verticalCenter: parent.verticalCenter }
+            Text { visible: ch.text !== ""; text: ch.text; color: ch.on ? Skin.seltext : Skin.text; font.family: Skin.body; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
         }
     }
     component Tile: MouseArea {
@@ -387,7 +387,7 @@ Item {
                     width: rows.width; height: 34; hoverEnabled: true
                     onClicked: { const act = modelData[2]; pop.shut(); act() }
                     Rectangle { anchors.fill: parent; color: Skin.deep; visible: it.containsMouse }
-                    Glyph { x: 13; anchors.verticalCenter: parent.verticalCenter; width: 17; height: 17; name: it.modelData[1]; color: it.containsMouse ? "#FFFFFF" : Skin.muted }
+                    Glyph { x: 13; anchors.verticalCenter: parent.verticalCenter; width: 17; height: 17; name: it.modelData[1]; color: it.containsMouse ? Skin.seltext : Skin.muted }
                     Text { x: 42; anchors.verticalCenter: parent.verticalCenter; text: it.modelData[0]; color: Skin.text; font.family: Skin.body; font.pixelSize: 14 }
                 }
             }

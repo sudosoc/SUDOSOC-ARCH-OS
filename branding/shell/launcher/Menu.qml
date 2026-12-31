@@ -248,7 +248,7 @@ Item {
         Accessible.role: Accessible.Button; Accessible.name: says || name
         Rectangle { anchors.fill: parent; color: mi.containsMouse ? Skin.accent : Skin.bg; opacity: .92; border.color: Skin.border }
         Glyph { anchors.centerIn: parent; width: 15; height: 15; name: mi.name; weight: 2; color: mi.containsMouse ? "#FFFFFF" : mi.on ? Skin.text : Skin.muted; opacity: mi.on ? 1 : .45 }
-        C.ToolTip.text: says; C.ToolTip.visible: says && containsMouse; C.ToolTip.delay: 500
+        Hint { text: mi.says; visible: mi.says !== "" && mi.containsMouse }
     }
     // Wide to grab, thin to look at.
     component Bar: C.ScrollBar {
@@ -281,9 +281,11 @@ Item {
         Row {
             id: line
             anchors.centerIn: parent; spacing: 7
-            Glyph { visible: ch.glyph !== ""; name: ch.glyph; width: 15; height: 15; weight: 2; color: ch.on ? "#FFFFFF" : Skin.text; anchors.verticalCenter: parent.verticalCenter }
-            Text { visible: ch.text !== ""; text: ch.text; color: ch.on ? "#FFFFFF" : Skin.text; font.family: Skin.body; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+            Glyph { visible: ch.glyph !== ""; name: ch.glyph; width: 15; height: 15; weight: 2; color: ch.on ? Skin.seltext : Skin.text; anchors.verticalCenter: parent.verticalCenter }
+            Text { visible: ch.text !== ""; text: ch.text; color: ch.on ? Skin.seltext : Skin.text; font.family: Skin.body; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
         }
+        property string says
+        Hint { text: ch.says; visible: ch.says !== "" && ch.containsMouse }
     }
     component Pick: Row {               // one of several
         id: pk
@@ -304,7 +306,7 @@ Item {
     component Field: C.TextField {
         id: fd
         implicitHeight: 32; leftPadding: 10; rightPadding: 10
-        color: Skin.text; placeholderTextColor: Skin.muted; font.family: Skin.body; font.pixelSize: 14; selectionColor: Skin.deep; selectedTextColor: "#FFFFFF"
+        color: Skin.text; placeholderTextColor: Skin.muted; font.family: Skin.body; font.pixelSize: 14; selectionColor: Skin.deep; selectedTextColor: Skin.seltext
         background: Plate { cut: 6; slash: false; fill: Skin.bg; line: fd.activeFocus ? Skin.line : Skin.border }
     }
 
@@ -343,10 +345,10 @@ Item {
                         Rectangle { anchors.fill: parent; color: row.on ? Skin.deep : Skin.surface2; opacity: row.on ? 1 : row.containsMouse ? .9 : 0 }
                         Rectangle { width: 3; height: parent.height; color: Skin.line; visible: row.on }
                         Rectangle { visible: row.modelData.deep > 0; x: row.left_ - 7; width: 1; height: parent.height; color: Skin.border }
-                        Glyph { x: row.left_ + 2; width: row.modelData.deep ? 17 : 21; height: width; anchors.verticalCenter: parent.verticalCenter; name: row.n.glyph; color: row.on ? "#FFFFFF" : row.modelData.deep ? Skin.muted : Skin.text }
+                        Glyph { x: row.left_ + 2; width: row.modelData.deep ? 17 : 21; height: width; anchors.verticalCenter: parent.verticalCenter; name: row.n.glyph; color: row.on ? Skin.seltext : row.modelData.deep ? Skin.muted : Skin.text }
                         Text {
                             anchors { left: parent.left; leftMargin: row.left_ + (row.modelData.deep ? 28 : 34); right: end.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                            text: row.n.name; textFormat: Text.PlainText; elide: Text.ElideRight; color: row.on ? "#FFFFFF" : Skin.text
+                            text: row.n.name; textFormat: Text.PlainText; elide: Text.ElideRight; color: row.on ? Skin.seltext : Skin.text
                             font.family: Skin.head; font.pixelSize: row.modelData.deep ? 14 : 16; font.weight: row.on ? Font.DemiBold : Font.Medium
                         }
                         Row {

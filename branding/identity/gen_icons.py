@@ -16,6 +16,7 @@ Google, under the Apache License 2.0; the map from names to glyphs is ours.
 Programs that have a logo of their own keep it.
 """
 import json
+import re
 import sys
 from pathlib import Path
 import art
@@ -42,6 +43,35 @@ def symbolic(name, c, danger=False):
             f'<g transform="translate(0 22) scale({k:.5f})"><path class="ColorScheme-{cls}" fill="currentColor" d="{G[name]}"/></g></svg>\n')
 
 
+def own(name, c, danger=False):
+    """The same, from our own glyphs: the red part stays red."""
+    a, b, fill, red = (OWN[name].split("|") + ["", "", ""])[:4]
+    cls = "NegativeText" if danger else "Text"
+    st = 'fill="none" stroke-width="1.9" stroke-linecap="square" stroke-miterlimit="8"'
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24">'
+            f'<style id="current-color-scheme" type="text/css">.ColorScheme-{cls}{{color:{c["line"] if danger else c["text"]};}}</style>'
+            + (f'<path class="ColorScheme-{cls}" fill="currentColor" fill-rule="evenodd" d="{fill}"/>' if fill else "")
+            + (f'<path class="ColorScheme-{cls}" stroke="currentColor" {st} d="{a}"/>' if a else "")
+            + (f'<path fill="{c["line"]}" d="{red}"/>' if red else "") + (f'<path stroke="{c["line"]}" {st} d="{b}"/>' if b else "") + "</svg>\n")
+
+
+# glyph of Google's -> ours. What is not here is a verb of an editor, where a
+# plain arrow or letter is all there is to draw.
+OURS = dict(x.split(":") for x in """add:plus check:tick close:cancel edit:edit arrow_back:left arrow_forward:right arrow_upward:up arrow_downward:down keep:pin visibility:eye preview:eye visibility_off:eye-off
+ power_settings_new:power power:power restart_alt:restart refresh:restart sync:restart bedtime:sleep ac_unit:hibernate lock:lock password:lock lock_open:unlock logout:logout login:login person:user manage_accounts:user group:users
+ swap_horiz:switch keyboard:keyboard science:flask shield:shield download:download upload:upload ios_share:upload terminal:terminal photo_camera:camera memory:chip settings:gear tune:sliders handyman:wrench build:wrench desktop_windows:session monitor:session tv:session
+ more_vert:more grid_view:grid view_list:list list:list format_list_bulleted:list search:search zoom_in:search folder:folder folder_open:folder delete:trash delete_forever:trash star:star layers:layers tab:tabs public:globe language:globe explore:globe bolt:bolt key:key vpn_key:key
+ wifi:wifi wifi_find:wifi signal_wifi_off:wifi-off lan:nodes account_tree:nodes devices:nodes hub:nodes comment:chat developer_board:board bug_report:bug monitoring:pulse mobile:phone hard_drive:disk save:disk description:file draft:file window:windows fingerprint:fingerprint
+ receipt_long:log schedule:clock history:clock code:code music_note:music library_music:music image:image wallpaper:image stadia_controller:game android:android deployed_code:box work:office undo:undo redo:redo play_arrow:play pause:pause stop:stop skip_previous:back skip_next:skip
+ text_fields:text link:link bluetooth:bluetooth volume_up:volume volume_down:volume-low volume_mute:volume-low volume_off:volume-off mic:mic mic_off:mic-off brightness_7:sun brightness_5:sun light_mode:sun airplanemode_inactive:plane notifications:bell notifications_off:bell-off
+ calendar_month:calendar cloud:cloud call:phone mail:mail print:print content_copy:copy file_copy:copy home:home warning:warning error:warning info:info help:help mop:broom bookmark:book apps:apps menu:menu thermostat:pulse""".split())
+# What the table gets wrong, by name.
+NAMED = dict(x.split(":") for x in """player-volume-muted:volume-off notification-disabled:bell-off gtk-cancel:cancel gtk-close:cancel gtk-quit:logout gtk-ok:tick gtk-yes:tick gtk-apply:tick gtk-no:cancel gtk-stop:stop gtk-add:plus gtk-edit:edit gtk-clear:broom
+ preferences-system-search:search system-users:users user-group-new:users user-group-properties:users user-group-delete:users system-hibernate:hibernate system-suspend-hibernate:hibernate system-switch-user:switch input-keyboard-virtual:keyboard weather-clear:sun weather-clouds:cloud
+ night-light:moon redshift-status-on:moon preferences-desktop-theme-dark:moon""".split())
+OWN = dict(re.findall(r'"([\w-]+)": "([^"]*)"', next(p for p in (HERE.parent / "shell/common/glyphs.js", Path("/usr/share/sudosoc/shell/common/glyphs.js")) if p.exists()).read_text()))
+
+
 def grad(id_, a, b, x2=0, y2=1):
     return (f'<linearGradient id="{id_}" x1="0" y1="0" x2="{x2}" y2="{y2}"><stop offset="0" stop-color="{a}"/>'
             f'<stop offset="1" stop-color="{b}"/></linearGradient>')
@@ -66,7 +96,7 @@ def folder(k, subject=None, tint=None, plain=None):
 
 
 def sheet(k, glyph, ink, label=""):
-    s = (k.under(rx=20) + k.p("M11,3 H42 L54,15 V59 H11 Z", "W") + k.p("M42,3 L54,15 H42 Z", ink)
+    s = (k.under(rx=20) + k.p("M11,3 H42 L54,15 V59 H11 Z", "W", k.edge, 1.2) + k.p("M42,3 L54,15 H42 Z", ink)
          + k.g(glyph, 19, 12.5 if label else 18, 27, ink) + k.p("M11,42 H54 V54 L49,59 H11 Z", ink))
     if label:
         s += (f'<text x="32.5" y="54.6" text-anchor="middle" font-family="Chakra Petch,sans-serif" font-weight="700" '
@@ -122,15 +152,22 @@ LABELS = {"text-csv": "CSV", "text-markdown": "MD", "image-png": "PNG", "image-j
 def main():
     t = load(sys.argv[1] if sys.argv[1] != "-" else None)
     c, d = t["colors"], Path(sys.argv[2]) / "icons/SUDOSOC"
-    k = art.Kit(c)
+    k = art.Kit(c, not t["dark"])
     for n, g in NAMES.items():
-        write(d / f"symbolic/{n}.svg", symbolic(g, c, n in DANGER))
+        mine = NAMED.get(n.removesuffix("-symbolic")) or OURS.get(g)
+        write(d / f"symbolic/{n}.svg", own(mine, c, n in DANGER) if mine else symbolic(g, c, n in DANGER))
+    for n, mine in NAMED.items():
+        for x in ("", "-symbolic"):
+            write(d / f"symbolic/{n}{x}.svg", own(mine, c))
+    # Every glyph under a name of its own, for whoever chooses one.
+    for n in OWN:
+        write(d / f"symbolic/sudosoc-glyph-{n}.svg", own(n, c))
     for table, where in ((art.APPS, "apps"), (art.PREFS, "preferences"), (art.THINGS, "devices")):
         for fn, n in art.names(table):
             write(d / f"{where}/{n}.svg", head(k.defs, fn(k)))
     for n in art.EFFECTS.split():
         write(d / f"preferences/preferences-system-windows-effect-{n}.svg", head(k.defs, art.wand(k)))
-    plate = mark_flat("#F4F1EA", c["line"])
+    plate = mark_flat("#F4F1EA" if t["dark"] else "#23272E", c["line"])
     for n in ("sudosoc-app", "start-here", "start-here-kde", "start-here-kde-plasma", "sudosoc", "distributor-logo", "distributor-logo-archlinux", "archlinux-logo", "kde"):
         write(d / f"apps/{n}.svg", f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 -60 1440 1440">{plate}</svg>\n')
     for fn, names in FOLDERS.items():
@@ -158,7 +195,7 @@ def main():
     # ranges below decide which.
     dirs = [("apps", "Applications", 16, 512), ("preferences", "Applications", 16, 512), ("mimetypes", "MimeTypes", 16, 512),
             ("places", "Places", 24, 512), ("devices", "Devices", 24, 512), ("symbolic", "Actions", 8, 512)]
-    write(d / "index.theme", "[Icon Theme]\nName=SUDOSOC\nComment=SUDOSOC ARCH OS\nInherits=breeze-dark,Adwaita,hicolor\n"
+    write(d / "index.theme", "[Icon Theme]\nName=SUDOSOC\nComment=SUDOSOC ARCH OS\nInherits=" + ("breeze-dark" if t["dark"] else "breeze") + ",Adwaita,hicolor\n"
           "Example=folder\nFollowsColorScheme=true\nKDE-Extensions=.svg\nDesktopDefault=48\nDesktopSizes=16,22,32,48,64,128,256\n"
           "ToolbarDefault=22\nToolbarSizes=16,22,32,48\nMainToolbarDefault=22\nMainToolbarSizes=16,22,32,48\n"
           "SmallDefault=16\nSmallSizes=16,22,32,48\nPanelDefault=48\nPanelSizes=16,22,32,48,64,128,256\nDialogDefault=32\nDialogSizes=16,22,32,48,64,128,256\n"

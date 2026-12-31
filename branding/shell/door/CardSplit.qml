@@ -1,0 +1,1 @@
+CardBlade { mirrored: true }

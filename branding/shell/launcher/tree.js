@@ -8,8 +8,8 @@
 var BASE = [
     { id: "pinned", name: "Pinned", glyph: "pin" },
     { id: "all", name: "Everything", glyph: "grid" },
-    { id: "sudosoc", name: "SUDOSOC", glyph: "spark" },
-    { id: "linux", name: "Linux", glyph: "terminal" },
+    { id: "sudosoc", name: "SUDOSOC", glyph: "mark" },
+    { id: "linux", name: "Linux", glyph: "penguin" },
     { id: "windows", name: "Windows", glyph: "windows" },
     { id: "android", name: "Android", glyph: "android" },
     { id: "settings", name: "Settings", glyph: "gear" }

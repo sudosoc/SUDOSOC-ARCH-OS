@@ -9,10 +9,10 @@ import os
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPalette, QPen, QPolygonF
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QStyleFactory, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QAbstractButton, QAbstractSlider, QComboBox, QFrame, QHBoxLayout, QLabel, QSizePolicy, QStyleFactory, QToolTip, QVBoxLayout, QWidget
 
 STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "sudosoc"
 THEME_DIRS = [Path("/usr/share/sudosoc/themes"), Path.home() / ".local/share/sudosoc/themes",
@@ -45,7 +45,7 @@ def current():
 
 def palette():
     t = themes().get(current()) or themes().get("sudosoc")
-    return dict(t["colors"]) if t else dict(DEFAULT, line="#CA2C38", deep="#16305A", hot="#D21F2A", onhover="#FFFFFF")
+    return dict(t["colors"]) if t else dict(DEFAULT, line="#CA2C38", deep="#16305A", hot="#D21F2A", onhover="#FFFFFF", sel="#16305A", seltext="#FFFFFF")
 
 
 PAL = palette()
@@ -66,20 +66,35 @@ def dress(app):
         app.setStyle("Fusion")
         p, R, c = QPalette(), QPalette.ColorRole, PAL
         for r, k in ((R.Window, "surface"), (R.WindowText, "text"), (R.Base, "bg"), (R.AlternateBase, "surface"), (R.Text, "text"),
-                     (R.Button, "surface2"), (R.ButtonText, "text"), (R.Highlight, "deep"), (R.PlaceholderText, "muted"),
+                     (R.Button, "surface2"), (R.ButtonText, "text"), (R.Highlight, "sel"), (R.PlaceholderText, "muted"),
                      (R.ToolTipBase, "bg"), (R.ToolTipText, "text"), (R.Link, "link")):
             p.setColor(r, QColor(c[k]))
-        p.setColor(R.HighlightedText, QColor("#FFFFFF"))
+        p.setColor(R.HighlightedText, QColor(c["seltext"]))
         app.setPalette(p)
     f = QFont(BODY)
     f.setPointSizeF(10.5)
     app.setFont(f)
+    app.hints = Hints(app)
+    app.installEventFilter(app.hints)
+
+
+class Hints(QObject):
+    """Every button says what it is for when the pointer rests on it, whether or
+    not whoever made it thought of that: its name is the least it can say."""
+
+    def eventFilter(self, w, e):
+        if e.type() == QEvent.Type.ToolTip and isinstance(w, (QAbstractButton, QComboBox, QAbstractSlider)) and not w.toolTip():
+            says = w.accessibleDescription() or w.accessibleName() or (w.text().replace("&", "") if isinstance(w, QAbstractButton) else "")
+            if says:
+                QToolTip.showText(e.globalPos(), says, w)
+                return True
+        return False
 
 
 GLYPHS = {}
 
 
-def glyph(name, size=18, color=None, weight=1.7):
+def glyph(name, size=18, color=None, weight=1.9, hot=None):
     """One of the line glyphs of branding/shell/common/glyphs.js, as an icon."""
     import re
     from PyQt6.QtCore import QByteArray
@@ -87,10 +102,15 @@ def glyph(name, size=18, color=None, weight=1.7):
     from PyQt6.QtSvg import QSvgRenderer
     if not GLYPHS:
         f = next((p for p in (Path("/usr/share/sudosoc/shell/common/glyphs.js"), Path(__file__).resolve().parents[1].parent / "branding/shell/common/glyphs.js") if p.exists()), None)
-        GLYPHS.update(re.findall(r'"([\w-]+)": "([^"]+)"', f.read_text()) if f else {"": ""})
+        GLYPHS.update(re.findall(r'"([\w-]+)": "([^"]*)"', f.read_text()) if f else {"": ""})
     out = QIcon()
     for mode, c in ((QIcon.Mode.Normal, color or PAL["text"]), (QIcon.Mode.Disabled, PAL["muted"])):
-        r = QSvgRenderer(QByteArray(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{GLYPHS.get(name, "")}" fill="none" stroke="{c}" stroke-width="{weight}" stroke-linecap="square" stroke-miterlimit="8"/></svg>'.encode()))
+        # lines, red lines, filled, red filled: see glyphs.js. On white, no red.
+        a, b, fill, red = (GLYPHS.get(name, "").split("|") + ["", "", ""])[:4]
+        h = c if mode == QIcon.Mode.Disabled or str(c).upper() == "#FFFFFF" else hot or PAL.get("line", c)
+        st = f'fill="none" stroke-width="{weight}" stroke-linecap="square" stroke-miterlimit="8"'
+        r = QSvgRenderer(QByteArray((f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{fill}" fill="{c}" fill-rule="evenodd"/><path d="{red}" fill="{h}"/>'
+                                     f'<path d="{a}" stroke="{c}" {st}/><path d="{b}" stroke="{h}" {st}/></svg>').encode()))
         for k in (1, 2):
             px = QPixmap(size * k, size * k)
             px.fill(Qt.GlobalColor.transparent)

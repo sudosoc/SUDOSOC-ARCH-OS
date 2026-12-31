@@ -1,0 +1,23 @@
+{
+  "id": "toxic-light",
+  "name": "Toxic Light",
+  "description": "Toxic, by day.",
+  "dark": false,
+  "pair": "toxic",
+  "colors": {
+    "bg": "#EEF0EC",
+    "surface": "#FCFDFD",
+    "surface2": "#E1E5E0",
+    "border": "#BBBFB7",
+    "text": "#181E1F",
+    "muted": "#5B5E59",
+    "accent": "#258054",
+    "accent2": "#16633E",
+    "success": "#2E7D32",
+    "warning": "#8A6000",
+    "error": "#B3141F",
+    "link": "#307955",
+    "deep": "#186E45"
+  },
+  "wallpaper": "ash"
+}

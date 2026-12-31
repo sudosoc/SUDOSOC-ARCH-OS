@@ -41,6 +41,11 @@ def load(path=None):
     c.setdefault("hot", mix(c["accent"], "#FF2A36", 0.5) if red else mix(c["accent"], "#FFFFFF", 0.15))
     c.setdefault("deep", c["accent2"])
     c.setdefault("onhover", "#FFFFFF" if t["dark"] else c["text"])
+    # What is chosen in a list. By night that is the deep blue under white words;
+    # by day a pale one under dark words, because half of KDE draws the words of a
+    # chosen row in their usual colour and dark on deep blue cannot be read.
+    c.setdefault("sel", c["deep"] if t["dark"] else mix(c["deep"], c["bg"], .78))
+    c.setdefault("seltext", "#FFFFFF" if t["dark"] else c["text"])
     t["colors"] = c
     return t
 

@@ -1,0 +1,23 @@
+{
+  "id": "ember-light",
+  "name": "Ember Light",
+  "description": "Ember, by day.",
+  "dark": false,
+  "pair": "ember",
+  "colors": {
+    "bg": "#F2EFEB",
+    "surface": "#FEFDFC",
+    "surface2": "#E8E3DD",
+    "border": "#C5BDB3",
+    "text": "#1E1C1C",
+    "muted": "#625C55",
+    "accent": "#A75E1E",
+    "accent2": "#8D4516",
+    "success": "#2E7D32",
+    "warning": "#8A6000",
+    "error": "#B3141F",
+    "link": "#956332",
+    "deep": "#974A17"
+  },
+  "wallpaper": "ash"
+}

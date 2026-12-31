@@ -1,0 +1,23 @@
+{
+  "id": "arctic-light",
+  "name": "Arctic Light",
+  "description": "Arctic, by day.",
+  "dark": false,
+  "pair": "arctic",
+  "colors": {
+    "bg": "#EEEFEE",
+    "surface": "#FCFDFE",
+    "surface2": "#E1E4E2",
+    "border": "#BBBFBC",
+    "text": "#181E22",
+    "muted": "#5B5E5C",
+    "accent": "#28798D",
+    "accent2": "#175F73",
+    "success": "#2E7D32",
+    "warning": "#8A6000",
+    "error": "#B3141F",
+    "link": "#357483",
+    "deep": "#1A697F"
+  },
+  "wallpaper": "ash"
+}

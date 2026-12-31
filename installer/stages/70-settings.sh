@@ -334,7 +334,7 @@ StartupWMClass=sudosoc-monitor
 Terminal=false
 Categories=System;Monitor;
 Keywords=monitor;process;task;cpu;memory;ram;disk;network;services;journal;kill;performance;
-X-KDE-Shortcuts=Meta+Escape
+X-KDE-Shortcuts=Ctrl+Shift+Escape,Meta+Escape
 Actions=processes;network;security;
 
 [Desktop Action processes]
@@ -355,8 +355,27 @@ Name[ar]=الأمان
 Exec=sudosoc-monitor guard
 Icon=preferences-security
 EOS
-    # One monitor, whatever name it is asked for by. The entry has no shortcut:
-    # Meta+Esc belongs to ours now.
+    # One monitor, whatever name it is asked for by. Plasma's stays installed,
+    # because Plasma asks for its package, but without the parts that open it: its
+    # name, its entry and its shortcuts all lead to ours.
+    if [[ "${DRY_RUN:-0}" != "1" ]]; then
+        if ! grep -q '^NoExtract = .*plasma-systemmonitor' /etc/pacman.conf; then
+            sudo sed -i '0,/^\[options\]/s//&\n# SUDOSOC: one system monitor, ours\nNoExtract = usr\/bin\/plasma-systemmonitor usr\/share\/kglobalaccel\/org.kde.plasma-systemmonitor.desktop usr\/share\/applications\/org.kde.plasma-systemmonitor.desktop/' /etc/pacman.conf
+        fi
+        sudo rm -f /usr/bin/plasma-systemmonitor /usr/share/kglobalaccel/org.kde.plasma-systemmonitor.desktop /usr/share/applications/org.kde.plasma-systemmonitor.desktop
+        # What a session has already learned of it.
+        if have_cmd kwriteconfig6; then
+            local k
+            for k in _launch _k_friendly_name; do kwriteconfig6 --file kglobalshortcutsrc --group services --group org.kde.plasma-systemmonitor.desktop --key "$k" --delete || true; done
+            kwriteconfig6 --file kglobalshortcutsrc --group services --group sudosoc-monitor.desktop --key _launch "$(printf 'Ctrl+Shift+Esc\tMeta+Esc')" || true
+        fi
+    fi
+    write_root_file /usr/local/bin/plasma-systemmonitor <<'EOS'
+#!/bin/sh
+# Plasma's monitor, asked for by name, is ours.
+exec sudosoc-monitor
+EOS
+    run sudo chmod 755 /usr/local/bin/plasma-systemmonitor
     write_root_file /usr/local/share/applications/org.kde.plasma-systemmonitor.desktop <<'EOS'
 [Desktop Entry]
 Type=Application
@@ -425,6 +444,7 @@ _settings_extras() {
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-bar-state" /usr/local/bin/sudosoc-bar-state
     run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/inspect_file.py" /usr/local/bin/sudosoc-inspect
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-share" /usr/local/bin/sudosoc-share
+    run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-lock" /usr/local/bin/sudosoc-lock
     run sudo install -d -m 755 /usr/lib/sudosoc/welcome /usr/share/kio/servicemenus /usr/share/templates
     run sudo install -m 755 "$SUDOSOC_ROOT/apps/welcome/welcome.py" /usr/lib/sudosoc/welcome/welcome.py
     run sudo ln -sf /usr/lib/sudosoc/welcome/welcome.py /usr/local/bin/sudosoc-welcome

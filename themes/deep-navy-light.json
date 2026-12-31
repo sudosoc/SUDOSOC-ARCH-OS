@@ -1,0 +1,23 @@
+{
+  "id": "deep-navy-light",
+  "name": "Deep Navy Light",
+  "description": "Deep Navy, by day.",
+  "dark": false,
+  "pair": "deep-navy",
+  "colors": {
+    "bg": "#EEEEEE",
+    "surface": "#FCFDFE",
+    "surface2": "#E1E3E3",
+    "border": "#BBBCBC",
+    "text": "#181C22",
+    "muted": "#5B5C5D",
+    "accent": "#2A5894",
+    "accent2": "#8B1A26",
+    "success": "#2E7D32",
+    "warning": "#8A6000",
+    "error": "#B3141F",
+    "link": "#4170AA",
+    "deep": "#8B1A26"
+  },
+  "wallpaper": "ash"
+}

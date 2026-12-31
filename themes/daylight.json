@@ -1,22 +1,23 @@
 {
   "id": "daylight",
   "name": "Daylight",
-  "description": "A light theme, for the days you are not in a dark room.",
+  "description": "SUDOSOC by day: paper, ink, the same red and the same blue.",
   "dark": false,
   "colors": {
-    "bg": "#F7F6F4",
+    "bg": "#F4F2EE",
     "surface": "#FFFFFF",
-    "surface2": "#EDEBE8",
-    "border": "#D6D2CC",
+    "surface2": "#ECE9E4",
+    "border": "#C9C4BD",
     "text": "#1A1A1A",
-    "muted": "#6B6660",
+    "muted": "#5F5B55",
     "accent": "#A3141F",
     "accent2": "#6E0D16",
     "success": "#2E7D32",
     "warning": "#9A6B00",
     "error": "#A3141F",
-    "link": "#A3141F",
+    "link": "#24508F",
     "deep": "#2B4F8C"
   },
-  "wallpaper": "ash"
+  "wallpaper": "ash",
+  "pair": "sudosoc"
 }

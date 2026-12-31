@@ -1,0 +1,23 @@
+{
+  "id": "violet-static-light",
+  "name": "Violet Static Light",
+  "description": "Violet Static, by day.",
+  "dark": false,
+  "pair": "violet-static",
+  "colors": {
+    "bg": "#F1EEF0",
+    "surface": "#FEFDFE",
+    "surface2": "#E7E2E6",
+    "border": "#C5BBC2",
+    "text": "#1E1B25",
+    "muted": "#625A60",
+    "accent": "#9F43D5",
+    "accent2": "#7A2BB0",
+    "success": "#2E7D32",
+    "warning": "#8A6000",
+    "error": "#B3141F",
+    "link": "#8F58AE",
+    "deep": "#7A2BB0"
+  },
+  "wallpaper": "ash"
+}

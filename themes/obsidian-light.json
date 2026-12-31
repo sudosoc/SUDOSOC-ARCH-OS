@@ -1,0 +1,23 @@
+{
+  "id": "obsidian-light",
+  "name": "Obsidian Light",
+  "description": "Obsidian, by day.",
+  "dark": false,
+  "pair": "obsidian",
+  "colors": {
+    "bg": "#F0EFED",
+    "surface": "#FDFDFD",
+    "surface2": "#E5E4E1",
+    "border": "#C1BEBA",
+    "text": "#1C1D20",
+    "muted": "#5F5D5A",
+    "accent": "#3C3F44",
+    "accent2": "#2A2C30",
+    "success": "#2E7D32",
+    "warning": "#8A6000",
+    "error": "#B3141F",
+    "link": "#3C3F44",
+    "deep": "#4A4E55"
+  },
+  "wallpaper": "ash"
+}

@@ -1,0 +1,360 @@
+[
+ {
+  "id": "blade",
+  "name": "Blade",
+  "about": "The slash from edge to edge, the time at the lower right.",
+  "look": {
+   "card": "blade",
+   "dim": 12,
+   "pieces": [
+    {
+     "k": "clock",
+     "x": 1,
+     "y": 0.93,
+     "style": "big"
+    },
+    {
+     "k": "date",
+     "x": 1,
+     "y": 1
+    }
+   ]
+  }
+ },
+ {
+  "id": "centre-stage",
+  "name": "Centre stage",
+  "about": "Everything in the middle, nothing else.",
+  "look": {
+   "card": "centre",
+   "dim": 22,
+   "pieces": [
+    {
+     "k": "clock",
+     "x": 0.5,
+     "y": 0.06,
+     "style": "thin",
+     "s": 0.8,
+     "hide": true
+    },
+    {
+     "k": "date",
+     "x": 0.5,
+     "y": 0.25,
+     "style": "stacked",
+     "s": 0.7,
+     "hide": true
+    },
+    {
+     "k": "battery",
+     "x": 1,
+     "y": 0
+    },
+    {
+     "k": "network",
+     "x": 0,
+     "y": 0
+    }
+   ]
+  }
+ },
+ {
+  "id": "slash",
+  "name": "Slash",
+  "about": "Hours, a red slash, minutes.",
+  "look": {
+   "card": "strip",
+   "dim": 18,
+   "pieces": [
+    {
+     "k": "clock",
+     "x": 0.5,
+     "y": 0.42,
+     "style": "slash",
+     "s": 1.25
+    },
+    {
+     "k": "date",
+     "x": 0.5,
+     "y": 0.66,
+     "style": "line"
+    },
+    {
+     "k": "logo",
+     "x": 0.5,
+     "y": 0.04,
+     "style": "word",
+     "s": 0.8
+    }
+   ]
+  }
+ },
+ {
+  "id": "tower",
+  "name": "Tower",
+  "about": "The hour over the minute, and a small card in the corner.",
+  "look": {
+   "card": "corner",
+   "dim": 10,
+   "pieces": [
+    {
+     "k": "clock",
+     "x": 1,
+     "y": 0.05,
+     "style": "stacked",
+     "s": 1.1
+    },
+    {
+     "k": "date",
+     "x": 1,
+     "y": 0.62,
+     "style": "stacked",
+     "s": 0.8
+    },
+    {
+     "k": "weather",
+     "x": 1,
+     "y": 1,
+     "style": "plain"
+    }
+   ]
+  }
+ },
+ {
+  "id": "console",
+  "name": "Console",
+  "about": "A terminal that asks who is there.",
+  "look": {
+   "card": "console",
+   "dim": 55,
+   "tint": "black",
+   "pieces": [
+    {
+     "k": "clock",
+     "x": 1,
+     "y": 0,
+     "style": "mono",
+     "s": 0.6
+    },
+    {
+     "k": "status",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "k": "text",
+     "x": 0.5,
+     "y": 1,
+     "style": "mono",
+     "s": 0.5,
+     "ink": "grey",
+     "text": "Authorised access only"
+    }
+   ]
+  }
+ },
+ {
+  "id": "dashboard",
+  "name": "Dashboard",
+  "about": "Weather, calendar, music and the state of the machine.",
+  "look": {
+   "card": "split",
+   "dim": 30,
+   "pieces": [
+    {
+     "k": "clock",
+     "x": 0,
+     "y": 0,
+     "style": "big",
+     "s": 0.8
+    },
+    {
+     "k": "date",
+     "x": 0,
+     "y": 0.22
+    },
+    {
+     "k": "weather",
+     "x": 0,
+     "y": 0.42,
+     "style": "days"
+    },
+    {
+     "k": "calendar",
+     "x": 0,
+     "y": 1,
+     "s": 0.95
+    },
+    {
+     "k": "media",
+     "x": 0.42,
+     "y": 1
+    },
+    {
+     "k": "battery",
+     "x": 0.32,
+     "y": 0.03
+    },
+    {
+     "k": "network",
+     "x": 0.47,
+     "y": 0.03
+    }
+   ]
+  }
+ },
+ {
+  "id": "quiet",
+  "name": "Quiet",
+  "about": "The time in words. The box appears when you need it.",
+  "look": {
+   "card": "bare",
+   "dim": 14,
+   "pieces": [
+    {
+     "k": "clock",
+     "x": 0.0,
+     "y": 0.42,
+     "style": "words"
+    },
+    {
+     "k": "date",
+     "x": 0,
+     "y": 1,
+     "style": "line",
+     "s": 0.8
+    }
+   ]
+  }
+ },
+ {
+  "id": "watch",
+  "name": "Watch",
+  "about": "A watch face, with the day under it.",
+  "look": {
+   "card": "blade",
+   "dim": 20,
+   "pieces": [
+    {
+     "k": "clock",
+     "x": 0.82,
+     "y": 0.42,
+     "style": "analog",
+     "s": 1.25
+    },
+    {
+     "k": "date",
+     "x": 0.82,
+     "y": 0.8,
+     "style": "chip"
+    }
+   ]
+  }
+ },
+ {
+  "id": "binary",
+  "name": "Binary",
+  "about": "For those who read it without thinking.",
+  "look": {
+   "card": "console",
+   "dim": 48,
+   "tint": "blue",
+   "pieces": [
+    {
+     "k": "clock",
+     "x": 0.5,
+     "y": 0.03,
+     "style": "binary",
+     "s": 0.9,
+     "hide": true
+    },
+    {
+     "k": "status",
+     "x": 0,
+     "y": 1
+    },
+    {
+     "k": "network",
+     "x": 1,
+     "y": 1
+    }
+   ]
+  }
+ },
+ {
+  "id": "blood",
+  "name": "Blood",
+  "about": "Dark red over everything, large and bare.",
+  "look": {
+   "card": "corner",
+   "dim": 46,
+   "tint": "red",
+   "pieces": [
+    {
+     "k": "clock",
+     "x": 0.98,
+     "y": 0.98,
+     "style": "big",
+     "s": 1.35,
+     "ink": "white"
+    },
+    {
+     "k": "logo",
+     "x": 1,
+     "y": 0,
+     "style": "mark",
+     "s": 0.7
+    }
+   ]
+  }
+ },
+ {
+  "id": "listening",
+  "name": "Listening",
+  "about": "For when music is always on.",
+  "look": {
+   "card": "centre",
+   "dim": 34,
+   "pieces": [
+    {
+     "k": "media",
+     "x": 0.5,
+     "y": 1,
+     "s": 1.2
+    },
+    {
+     "k": "clock",
+     "x": 0,
+     "y": 0,
+     "style": "big",
+     "s": 0.55
+    },
+    {
+     "k": "date",
+     "x": 1,
+     "y": 0.02,
+     "style": "chip"
+    }
+   ]
+  }
+ },
+ {
+  "id": "nothing",
+  "name": "Nothing",
+  "about": "A picture and a small clock.",
+  "look": {
+   "card": "bare",
+   "dim": 0,
+   "shade": false,
+   "pieces": [
+    {
+     "k": "clock",
+     "x": 0.5,
+     "y": 0.02,
+     "style": "thin",
+     "s": 0.42
+    }
+   ]
+  }
+ }
+]

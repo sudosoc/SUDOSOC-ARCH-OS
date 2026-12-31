@@ -122,7 +122,7 @@ def dock_panel(s, c, shape="plate", tint="theme", solid=94):
 def tasks(c, dock="line"):
     """dock: how a program on the dock shows that it runs - line frame block none."""
     s = Sheet()
-    ln, dp, s2, tx = c["line"], c["deep"], c["surface2"], c["text"]
+    ln, dp, s2, tx = c["line"], c["sel"], c["surface2"], c["text"]
     side = {"south": "bottom", "north": "top", "west": "left", "east": "right"}
     for pre in ("", "south", "north", "west", "east"):
         p = pre + "-" if pre else ""
@@ -150,7 +150,7 @@ def tasks(c, dock="line"):
 
 def viewitem(c):
     s = Sheet()
-    ln, dp, tx = c["line"], c["deep"], c["text"]
+    ln, dp, tx = c["line"], c["sel"], c["text"]
     red = {"left": (ln, 3)}
     for n, f, op, e in (("normal", dp, 0, None), ("hover", mix(dp, c["surface"], .35), .85, None),
                         ("selected", dp, .95, red), ("selected+hover", mix(dp, tx, .10), .95, red)):
@@ -162,7 +162,7 @@ def viewitem(c):
 def listitem(c):
     s = Sheet()
     for n, f, op, e in (("normal", c["surface"], 0, None), ("hover", c["surface2"], .9, None),
-                        ("pressed", c["deep"], .95, {"left": (c["line"], 3)}),
+                        ("pressed", c["sel"], .95, {"left": (c["line"], 3)}),
                         ("section", c["surface2"], .5, None)):
         s.box(n, 7, f, None, 6, "br", op=op, center=f"{n}-center", edge=e)
         margins(s, f"{n}-", 6, 4)
@@ -177,7 +177,7 @@ def button(c):
                            ("pressed", mix(ac, c["bg"], .2), ln, 1),
                            ("toolbutton-hover", mix(s2, tx, .08), None, .9),
                            ("toolbutton-focus", s2, ln, 0),
-                           ("toolbutton-pressed", c["deep"], None, 1)):
+                           ("toolbutton-pressed", c["sel"], None, 1)):
         s.box(n, 7, f, line, 6, op=op, center=f"{n}-center",
               edge={"bottom": (ln, 2)} if n == "toolbutton-pressed" else None)
         margins(s, f"{n}-", 6, 4)
@@ -219,7 +219,7 @@ def menubaritem(c):
     s = Sheet()
     for n, op, e in (("normal", 0, None), ("hover", .95, {"bottom": (c["line"], 2)}),
                      ("pressed", .95, {"bottom": (c["line"], 2)})):
-        s.box(n, 5, c["deep"], None, 0, op=op, center=f"{n}-center", edge=e)
+        s.box(n, 5, c["sel"], None, 0, op=op, center=f"{n}-center", edge=e)
         margins(s, f"{n}-", 7, 3)
     return s.svg()
 
@@ -282,7 +282,7 @@ def pager(c):
     s = Sheet()
     s.box("normal", 3, c["surface2"], c["border"], 0, op=.8, center="normal-center")
     s.box("hover", 3, c["surface2"], c["muted"], 0, center="hover-center")
-    s.box("active", 3, c["deep"], c["line"], 0, center="active-center")
+    s.box("active", 3, c["sel"], c["line"], 0, center="active-center")
     return s.svg()
 
 
@@ -466,8 +466,7 @@ def colours(t):
                 f"ForegroundLink={rgbs(c['link'])}\nForegroundVisited={rgbs(mix(c['link'], c['muted'], .5))}\n"
                 f"ForegroundNegative={rgbs(c['error'])}\nForegroundNeutral={rgbs(c['warning'])}\nForegroundPositive={rgbs(c['success'])}\n"
                 f"DecorationFocus={rgbs(c['line'])}\nDecorationHover={rgbs(c['line'])}\n\n")
-    sel = c["deep"]
-    seltext = "#FFFFFF" if sum(rgb(sel)) < 420 else "#0A0A0A"
+    sel, seltext = c["sel"], c["seltext"]
     name = "SUDOSOC" if t["id"] == "sudosoc" else f"SUDOSOC {t['name']}"
     return (f"[General]\nName={name}\nColorScheme=SUDOSOC-{t['id']}\nshadeSortColumn=true\n\n[KDE]\ncontrast=3\n\n"
             f"[ColorEffects:Disabled]\nColor={rgbs(c['border'])}\nColorAmount=0\nColorEffect=0\nContrastAmount=0.65\nContrastEffect=1\nIntensityAmount=0.1\nIntensityEffect=2\n\n"

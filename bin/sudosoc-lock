@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""
+sudosoc-lock - how the lock screen looks, and what it shows.
+
+  sudosoc-lock                      which design is in use, and the others
+  sudosoc-lock use <design>         one of the ready ones, or one of yours
+  sudosoc-lock save <name>          keep what is there now under a name
+  sudosoc-lock forget <name>
+  sudosoc-lock picture <file|wallpaper|theme>
+                                    behind it: a file, one of ours, or the theme's
+  sudosoc-lock login                the login screen looks like it too (asks for
+                                    the password); "login reset" undoes that
+  sudosoc-lock weather <city>|off   for the weather piece. Once an hour the place
+                                    is sent to open-meteo.com, and nothing else
+  sudosoc-lock test                 see it without locking anything
+  sudosoc-lock people               who else is signed in (JSON)
+  sudosoc-lock switch new|<session>
+
+Settings > Look > Lock screen does all of it with the mouse.
+"""
+import json
+import os
+import pwd
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "sudosoc/lock"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "sudosoc/weather.json"
+LOOK, OWN, PLACE, PICTURE = CONFIG / "Look.qml", CONFIG / "mine.json", CONFIG / "place.json", CONFIG / "picture"
+SHELL = "com.sudosoc.desktop"
+KINDS = {"clock": ("big", "thin", "stacked", "slash", "analog", "words", "binary", "mono"), "date": ("line", "stacked", "chip"), "calendar": ("month",), "weather": ("card", "days", "plain"), "media": ("card",),
+         "battery": ("small",), "network": ("small",), "status": ("small",), "text": ("head", "light", "body", "mono"), "logo": ("mark", "word")}
+CARDS = ("blade", "split", "centre", "corner", "strip", "console", "bare")
+
+
+def out(*cmd, timeout=6):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def ready():
+    for p in (Path("/usr/share/sudosoc/shell/door/looks.json"), Path(__file__).resolve().parent.parent / "branding/shell/door/looks.json"):
+        if p.exists():
+            return json.loads(p.read_text())
+    return []
+
+
+def mine():
+    try:
+        return json.loads(OWN.read_text())
+    except (OSError, ValueError):
+        return []
+
+
+def clean(look):
+    """Only what the screen knows, so that a file from somewhere else cannot
+    bring more than a look with it."""
+    num = lambda v, a, b, d: min(b, max(a, float(v))) if isinstance(v, (int, float)) else d
+    pieces = []
+    for p in list(look.get("pieces") or [])[:24]:
+        if p.get("k") not in KINDS:
+            continue
+        q = {"k": p["k"], "x": round(num(p.get("x"), 0, 1, .5), 4), "y": round(num(p.get("y"), 0, 1, .5), 4), "s": round(num(p.get("s"), .3, 3, 1), 2)}
+        if p.get("style") in KINDS[p["k"]]:
+            q["style"] = p["style"]
+        if p.get("ink") in ("red", "blue", "grey", "white"):
+            q["ink"] = p["ink"]
+        if p.get("text"):
+            q["text"] = str(p["text"])[:160]
+        if p.get("hide"):
+            q["hide"] = True
+        pieces.append(q)
+    return {"card": look.get("card") if look.get("card") in CARDS else "blade", "dim": int(num(look.get("dim"), 0, 90, 12)), "tint": look.get("tint") if look.get("tint") in ("red", "blue", "black") else "",
+            "shade": look.get("shade") is not False, "pieces": pieces}
+
+
+def current():
+    try:
+        return json.loads(json.loads(re.search(r"json: (\".*\") }", LOOK.read_text())[1]))
+    except (OSError, ValueError, TypeError):
+        return clean(ready()[0]["look"])
+
+
+def qml(look):
+    return "import QtQml\nQtObject { readonly property string json: " + json.dumps(json.dumps(look)) + " }\n"
+
+
+def put(look):
+    CONFIG.mkdir(parents=True, exist_ok=True)
+    LOOK.write_text(qml(clean(look)))
+
+
+def save(name, look=None):
+    l = [x for x in mine() if x["name"] != name] + [{"id": "my-" + re.sub(r"\W+", "-", name.lower()).strip("-"), "name": name, "about": "Yours", "look": clean(look or current())}]
+    CONFIG.mkdir(parents=True, exist_ok=True)
+    OWN.write_text(json.dumps(l, indent=1))
+
+
+def picture(what):
+    """A file, one of our wallpapers by name, or "theme": the one of the theme."""
+    if what == "theme":
+        PICTURE.unlink(missing_ok=True)
+        t = (Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "sudosoc/theme")
+        try:
+            what = json.loads(Path(f"/usr/share/sudosoc/themes/{t.read_text().strip()}.json").read_text()).get("wallpaper", "blood-moon")
+        except (OSError, ValueError):
+            what = "blood-moon"
+        url = f"file:///usr/share/wallpapers/SUDOSOC-{what}/"
+    else:
+        ours = Path(f"/usr/share/wallpapers/SUDOSOC-{what}")
+        f = ours if ours.is_dir() else Path(what).expanduser().resolve()
+        if not f.exists():
+            return False
+        url = "file://" + urllib.parse.quote(str(f)) + ("/" if f.is_dir() else "")
+        CONFIG.mkdir(parents=True, exist_ok=True)
+        PICTURE.write_text(str(f) + "\n")
+    for k in ("Image", "PreviewImage"):
+        subprocess.run(["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--group", "Wallpaper", "--group", "org.kde.image", "--group", "General", "--key", k, url], check=False)
+    return True
+
+
+# ------------------------------------------------------------------ the facts
+
+SKY = {0: ("sun", "Clear"), 1: ("partly", "Mostly clear"), 2: ("partly", "Partly cloudy"), 3: ("cloud", "Cloudy"), 45: ("fog", "Fog"), 48: ("fog", "Fog"), 51: ("rain", "Drizzle"), 61: ("rain", "Light rain"), 63: ("rain", "Rain"), 65: ("rain", "Heavy rain"),
+       71: ("snow", "Light snow"), 73: ("snow", "Snow"), 75: ("snow", "Heavy snow"), 80: ("rain", "Showers"), 81: ("rain", "Showers"), 82: ("rain", "Heavy showers"), 95: ("storm", "Thunderstorm"), 96: ("storm", "Storm and hail"), 99: ("storm", "Storm and hail")}
+
+
+def sky(code, night=False):
+    k = max((c for c in SKY if c <= code), default=0)
+    g, s = SKY[k]
+    return ("moon" if night and g == "sun" else g), s
+
+
+def fetch(url, **q):
+    with urllib.request.urlopen(url + "?" + urllib.parse.urlencode(q), timeout=15) as r:
+        return json.load(r)
+
+
+def place(city):
+    r = fetch("https://geocoding-api.open-meteo.com/v1/search", name=city, count=1, language="en").get("results")
+    if not r:
+        return None
+    CONFIG.mkdir(parents=True, exist_ok=True)
+    # Two decimals are a kilometre, which is all that weather needs.
+    PLACE.write_text(json.dumps({"place": r[0]["name"], "lat": round(r[0]["latitude"], 2), "lon": round(r[0]["longitude"], 2)}))
+    CACHE.unlink(missing_ok=True)
+    return r[0]["name"]
+
+
+def look_up():
+    p = json.loads(PLACE.read_text())
+    d = fetch("https://api.open-meteo.com/v1/forecast", latitude=p["lat"], longitude=p["lon"], current="temperature_2m,weather_code,is_day", daily="weather_code,temperature_2m_max,temperature_2m_min", timezone="auto", forecast_days=5)
+    g, s = sky(d["current"]["weather_code"], not d["current"]["is_day"])
+    y = d["daily"]
+    days = [{"day": time.strftime("%a", time.strptime(t, "%Y-%m-%d")), "sky": sky(c)[0], "high": a, "low": b} for t, c, a, b in zip(y["time"], y["weather_code"], y["temperature_2m_max"], y["temperature_2m_min"])]
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    CACHE.write_text(json.dumps({"now": d["current"]["temperature_2m"], "sky": g, "says": s, "place": p["place"], "days": days}))
+
+
+def weather():
+    if not PLACE.exists():
+        return None
+    age = time.time() - CACHE.stat().st_mtime if CACHE.exists() else 1e9
+    tried = CACHE.with_suffix(".tried")
+    if age > 3600 and (not tried.exists() or time.time() - tried.stat().st_mtime > 600):
+        tried.parent.mkdir(parents=True, exist_ok=True)
+        tried.touch()
+        subprocess.Popen([sys.executable, __file__, "weather-now"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    # Yesterday's weather is not the weather.
+    return json.loads(CACHE.read_text()) if age < 6 * 3600 else None
+
+
+def players():
+    names = json.loads(out("busctl", "--user", "--json=short", "call", "org.freedesktop.DBus", "/", "org.freedesktop.DBus", "ListNames") or '{"data":[[]]}')["data"][0]
+    l = []
+    for n in names:
+        if n.startswith("org.mpris.MediaPlayer2.") and "plasma-browser" not in n:
+            o = out("busctl", "--user", "--json=short", "get-property", n, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "PlaybackStatus", "Metadata")
+            try:
+                a, b = (json.loads(x)["data"] for x in o.splitlines())
+            except ValueError:
+                continue
+            m = {k: v["data"] for k, v in b.items()}
+            if m.get("xesam:title") and a != "Stopped":
+                art = str(m.get("mpris:artUrl", ""))
+                l.append({"bus": n, "on": a == "Playing", "title": m["xesam:title"], "artist": ", ".join(m.get("xesam:artist") or []), "art": art if art.startswith("file://") else ""})
+    return sorted(l, key=lambda x: not x["on"])
+
+
+def facts():
+    d = {"user": pwd.getpwuid(os.getuid()).pw_name, "host": socket.gethostname()}
+    s = int(float(Path("/proc/uptime").read_text().split()[0]))
+    d["up"] = f"{s // 86400} d {s % 86400 // 3600} h" if s > 86400 else f"{s // 3600} h {s % 3600 // 60:02} m"
+    for b in sorted(Path("/sys/class/power_supply").glob("BAT*")):
+        try:
+            d["battery"], d["charging"] = int((b / "capacity").read_text()), (b / "status").read_text().strip() in ("Charging", "Full")
+        except (OSError, ValueError):
+            pass
+    for r in out("nmcli", "-t", "-f", "TYPE,NAME", "connection", "show", "--active").splitlines():
+        kind, _, name = r.partition(":")
+        if kind in ("802-11-wireless", "802-3-ethernet"):
+            d["network"], d["wired"] = name.replace("\\:", ":"), kind == "802-3-ethernet"
+            break
+    else:
+        d["network"] = "Offline"
+    d["mode"] = dict(x.split("=", 1) for x in out("sudosoc-mode", "--porcelain").splitlines() if "=" in x).get("mode", "locked")
+    p = players()
+    d["media"] = p[0] if p else None
+    try:
+        d["weather"] = weather()
+    except (OSError, ValueError):
+        d["weather"] = None
+    return d
+
+
+# --------------------------------------------------------------- other people
+
+def people():
+    me, l = os.environ.get("XDG_SESSION_ID", ""), []
+    try:
+        all_ = json.loads(out("loginctl", "list-sessions", "--output=json") or "[]")
+    except ValueError:
+        all_ = []
+    for s in all_:
+        p = dict(x.split("=", 1) for x in out("loginctl", "show-session", s["session"], "-p", "Class", "-p", "Type", "-p", "VTNr", "-p", "Active", "-p", "Name").splitlines() if "=" in x)
+        if p.get("Class") != "user" or p.get("VTNr", "0") == "0" or s["session"] == me or p.get("Active") == "yes":
+            continue
+        try:
+            full = pwd.getpwnam(p["Name"]).pw_gecos.split(",")[0]
+        except KeyError:
+            full = ""
+        l.append({"id": s["session"], "name": full or p["Name"], "where": "Signed in on screen " + p["VTNr"]})
+    return l
+
+
+def switch(to):
+    """Asked of the login manager and of logind themselves. Plasma's own way
+    needs a variable that a lock screen started by systemd does not have, and
+    says nothing when it is missing."""
+    if to != "new":
+        r = subprocess.run(["loginctl", "activate", to], capture_output=True, text=True)
+        if r.returncode:
+            print(r.stderr.strip() or "That session did not answer.")
+        return r.returncode
+    seat = os.environ.get("XDG_SEAT_PATH") or "/org/freedesktop/DisplayManager/Seat0"
+    r = subprocess.run(["busctl", "--system", "call", "org.freedesktop.DisplayManager", seat, "org.freedesktop.DisplayManager.Seat", "SwitchToGreeter"], capture_output=True, text=True, timeout=25)
+    if r.returncode:
+        print("The login screen did not open: " + (r.stderr.strip().removeprefix("Call failed: ") or "no answer"))
+    return r.returncode
+
+
+def login(what):
+    if os.geteuid():
+        me = json.dumps(current())
+        return subprocess.run(["pkexec" if not sys.stdin.isatty() else "sudo", sys.argv[0], "login", what or me]).returncode
+    own, theme = Path("/etc/sudosoc/login.json"), Path("/usr/share/sddm/themes/sudosoc")
+    if what == "reset":
+        own.unlink(missing_ok=True)
+        (theme / "Look.qml").unlink(missing_ok=True)
+        print("The login screen is as it came.")
+        return 0
+    look = clean(json.loads(what))
+    own.parent.mkdir(parents=True, exist_ok=True)
+    own.write_text(json.dumps(look))
+    if theme.is_dir():
+        (theme / "Look.qml").write_text(qml(look))
+    print("The login screen looks like it too, from the next start.")
+    return 0
+
+
+def main():
+    a = sys.argv[1:]
+    c, x = (a[0] if a else ""), " ".join(a[1:])
+    if c in ("-h", "--help", "help"):
+        print(__doc__.strip())
+    elif c == "":
+        now = current()
+        for l in ready() + mine():
+            print(f"  {'*' if clean(l['look']) == now else ' '} {l['id']:<16}{l['about']}")
+    elif c == "use":
+        l = next((l for l in ready() + mine() if x.lower() in (l["id"], l["name"].lower())), None)
+        if not l:
+            print(f"No design called {x}. Try: sudosoc-lock", file=sys.stderr)
+            return 2
+        put(l["look"])
+        print(f"  {l['name']}, from the next time it locks.")
+    elif c == "save" and x:
+        save(x)
+        print(f"  Kept as {x}.")
+    elif c == "forget":
+        OWN.write_text(json.dumps([l for l in mine() if x not in (l["id"], l["name"])], indent=1))
+    elif c == "picture" and x:
+        if not picture(x):
+            print(f"No such picture: {x}", file=sys.stderr)
+            return 2
+    elif c == "login":
+        return login(x)
+    elif c == "weather" and x:
+        if x == "off":
+            for f in (PLACE, CACHE):
+                f.unlink(missing_ok=True)
+            print("  No place is kept, and nothing is asked.")
+            return 0
+        try:
+            n = place(x)
+            if n:
+                look_up()
+        except (OSError, ValueError, KeyError) as e:
+            print(f"The weather service did not answer: {e}", file=sys.stderr)
+            return 1
+        print(f"  The weather in {n}." if n else f"No place called {x}.")
+        return 0 if n else 2
+    elif c == "weather-now":
+        look_up()
+    elif c == "facts":
+        print(json.dumps(facts()))
+    elif c == "people":
+        print(json.dumps(people()))
+    elif c == "switch" and x:
+        return switch(x)
+    elif c == "media" and x in ("previous", "toggle", "next"):
+        p = players()
+        if p:
+            out("busctl", "--user", "call", p[0]["bus"], "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", {"previous": "Previous", "toggle": "PlayPause", "next": "Next"}[x])
+    elif c == "test":
+        g = shutil.which("kscreenlocker_greet") or "/usr/lib/kscreenlocker_greet"
+        os.execv(g, [g, "--testing", "--shell", SHELL])
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -16,7 +16,9 @@ SITE = "https://github.com/sudosoc/SUDOSOC-ARCH-OS"
 
 def skin(c):
     keys = {k: c[k] for k in ("bg", "surface", "surface2", "border", "text", "muted",
-                              "accent", "line", "deep", "success", "warning", "error", "link")}
+                              "accent", "line", "deep", "sel", "seltext", "success", "warning", "error", "link")}
+    # By day what is under the pointer is pale, for the words on it are dark.
+    keys["deep"] = c["sel"]
     keys.update(head="Chakra Petch", body="IBM Plex Sans Arabic")
     return ".pragma library\n// Generated from the palette - edit the theme, not this.\n" + \
         "".join(f'var {k} = "{v}";\n' for k, v in keys.items())
@@ -45,6 +47,15 @@ def common(src, dest, c, images=("mark", "wordmark")):
         write(dest / "images/wordmark.svg", word_svg(c))
     if "lockup" in images:
         write(dest / "images/lockup.svg", lockup_h(c))
+
+
+def door(src, dest, c):
+    """The lock screen and the login screen are one scene: door/."""
+    common(src, dest, c, ("lockup", "mark"))
+    for f in (src / "door").glob("*.qml"):
+        shutil.copy(f, dest)
+    looks = json.loads((src / "door/looks.json").read_text())
+    write(dest / "first.js", ".pragma library\n// How it is until you choose: the first of looks.json.\nvar LOOK = " + json.dumps(looks[0]["look"]) + ";\n")
 
 
 def meta(id_, name, structure, **extra):
@@ -78,11 +89,13 @@ def main():
                                      **{"X-KDE-ParentApp": "org.kde.plasmashell", "X-Plasma-APIVersion": "2"}))
     write(sh / "contents/layout.js", (src / "desktop/layout.js").read_text().replace("SUDOSOC-blood-moon", f"SUDOSOC-{wall}"))
     (sh / "contents/views").mkdir(parents=True, exist_ok=True)
-    shutil.copy(src / "desktop/Desktop.qml", sh / "contents/views")
+    for n in ("Desktop.qml", "Band.qml"):
+        shutil.copy(src / "desktop" / n, sh / "contents/views")
+    write(sh / "contents/views/skin.js", skin(c))
     write(sh / "contents/defaults", "[Desktop]\nContainment=org.kde.plasma.folder\nToolBox=\nRuntimePlatform=Desktop\n\n"
           "[Desktop][ContainmentActions]\nRightButton;NoModifier=org.kde.contextmenu\nMiddleButton;NoModifier=org.kde.paste\n\n"
           "[Panel]\nContainment=org.kde.panel\nToolBox=org.kde.paneltoolbox\n[Panel][ContainmentActions]\nRightButton;NoModifier=org.kde.contextmenu\n")
-    common(src, sh / "contents/lockscreen", c, ("lockup",))
+    door(src, sh / "contents/lockscreen", c)
     for f in (src / "lock").iterdir():
         shutil.copy(f, sh / "contents/lockscreen")
     common(src, sh / "contents/logout", c, ("mark",))
@@ -179,7 +192,10 @@ Theme=com.sudosoc.arch
 
     # the login screen
     sd = root / "sddm/themes/sudosoc"
-    common(src, sd, c, ("lockup",))
+    door(src, sd, c)
+    own = Path("/etc/sudosoc/login.json")       # what was chosen for it in Settings
+    if own.exists():
+        write(sd / "Look.qml", "import QtQml\nQtObject { readonly property string json: " + json.dumps(json.dumps(json.loads(own.read_text()))) + " }\n")
     for f in (src / "sddm").iterdir():
         shutil.copy(f, sd)
     write(sd / "theme.conf", "[General]\nbackground=background.jpg\n")

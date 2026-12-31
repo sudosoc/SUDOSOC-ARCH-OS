@@ -19,5 +19,6 @@
     "warning": "#C08A2E",
     "error": "#D2333F",
     "link": "#7FA3D8"
-  }
+  },
+  "pair": "daylight"
 }

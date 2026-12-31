@@ -78,7 +78,7 @@ class Tap(QFrame):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         hot = self.underMouse() or self.hasFocus()
-        f = QColor(PAL["deep" if hot else "surface2"])
+        f = QColor(PAL["sel" if hot else "surface2"])
         f.setAlphaF(.55 if hot else .5)
         p.setBrush(f)
         p.setPen(QPen(QColor(PAL["line" if hot else "border"]), 1.2))

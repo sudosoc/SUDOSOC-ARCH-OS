@@ -19,6 +19,7 @@ from .everyday import Everyday
 from .health import Health
 from .lan import Lan
 from .layers import Android, Windows
+from .lockscreen import LockScreen
 from .look import Themes, Wallpapers
 from .menu_page import Menu
 from .others import Others
@@ -41,7 +42,7 @@ K = namedtuple("K", "kcm title words", defaults=("",))
 SECTIONS = (
     Section("Overview", "sudosoc-app", "How this system stands right now", (Overview,)),
     Section("Look", "preferences-desktop-theme", "Themes, pictures, icons and motion", (
-        Themes, Wallpapers, Terminal, Others, K("kcm_icons", "Icons"), K("kcm_cursortheme", "Pointer", "cursor mouse"), K("kcm_fonts", "Fonts", "text size"),
+        Themes, Wallpapers, LockScreen, Terminal, Others, K("kcm_icons", "Icons"), K("kcm_cursortheme", "Pointer", "cursor mouse"), K("kcm_fonts", "Fonts", "text size"),
         K("kcm_animations", "Motion", "animation speed"), K("kcm_kwin_effects", "Effects", "blur wobbly"))),
     Section("Desktop", "preferences-desktop-virtual", "Windows, screens and what may interrupt you", (
         Menu, Bar, Dock, K("kcm_kwinoptions", "Window behaviour", "behaviour focus titlebar moving"), K("kcm_kwin_virtualdesktops", "Workspaces", "virtual desktops"), K("kcm_kwinscreenedges", "Screen edges", "hot corners"),

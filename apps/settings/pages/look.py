@@ -16,15 +16,27 @@ class Themes(Page):
 
     def build(self):
         self.all, cur = skin.themes(), skin.current()
-        c = self.card()
-        self.list = c.add(Tiles(QSize(226, 128), self.paint))
-        for tid, t in sorted(self.all.items(), key=lambda x: (x[0] != "sudosoc", x[1]["name"])):
-            self.list.put(tid, t["name"], tid == cur)
-        self.list.itemDoubleClicked.connect(lambda _: self.use())
-        c.row(button("Use this theme", self.use, True))
+        self.lists = []
+        for dark, title, about in ((True, "By night", ""), (False, "By day", "Each is the other half of one above: the same colours, on paper.")):
+            c = self.card(title, about)
+            t = c.add(Tiles(QSize(226, 128), self.paint))
+            for tid, x in sorted(self.all.items(), key=lambda x: (x[0] not in ("sudosoc", "daylight"), x[1]["name"])):
+                if x["dark"] == dark:
+                    t.put(tid, x["name"], tid == cur)
+            t.itemClicked.connect(lambda _, me=t: self.only(me))
+            t.itemDoubleClicked.connect(lambda _: self.use())
+            c.row(button("Use this theme", self.use, True))
+            self.lists.append(t)
+        self.list = next((t for t in self.lists if t.picked()), self.lists[0])
 
         c = self.card("Plain Plasma", "Puts back Plasma's own look and the panels you had before. Login and boot stay as they are.")
         c.row(button("Go back to plain Plasma", self.off))
+
+    def only(self, me):
+        self.list = me
+        for t in self.lists:
+            if t is not me:
+                t.setCurrentItem(None)
 
     def paint(self, p, w, h, tid):
         """A small desktop in the theme's own colours."""

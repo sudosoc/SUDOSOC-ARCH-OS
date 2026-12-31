@@ -51,6 +51,8 @@ PlasmoidItem {
 
     fullRepresentation: MouseArea {
         id: face
+        // Plasma gives a hint only to widgets that fold; this one never does.
+        PlasmaCore.ToolTipArea { anchors.fill: parent; mainText: root.toolTipMainText; subText: root.toolTipSubText; location: Plasmoid.location; z: -1 }
         Layout.minimumWidth: 30; Layout.preferredWidth: 30; Layout.maximumWidth: 30
         Layout.fillHeight: true
         hoverEnabled: true

@@ -18,8 +18,10 @@ G = json.loads((Path(__file__).parent / "icons/glyphs.json").read_text())
 class Kit:
     """The materials, taken from a palette, and the few shapes that recur."""
 
-    def __init__(self, c):
-        self.c = c
+    def __init__(self, c, light=False):
+        self.c, self.light = c, light
+        # Paper on paper needs an edge.
+        self.edge = "#8D887E" if light else None
         self.line, self.red = c["line"], mix(c["accent"], c["hot"], .45)
         self.ink, self.white = "#14161A", "#F4F1EA"
         self.sky = mix(c["deep"], "#6FA4EE", .62)
@@ -81,7 +83,7 @@ class Kit:
         return s + self.r(4, 8, 56, 40, "M", 6) + self.r(6.4, 10.4, 51.2, 35.2, "S", 4.8) + inside
 
     def paper(self, inside, x=12, y=5, w=40, h=53):
-        return (self.under(rx=20) + self.p(f"M{x},{y} H{x+w-11} L{x+w},{y+11} V{y+h} H{x} Z", "W")
+        return (self.under(rx=20) + self.p(f"M{x},{y} H{x+w-11} L{x+w},{y+11} V{y+h} H{x} Z", "W", self.edge, 1.2)
                 + self.p(f"M{x+w-11},{y} L{x+w},{y+11} H{x+w-11} Z", "#A9A59B") + inside)
 
     def lines(self, x, y, ws, gap=6, col="#8B8F97", t=2.6):

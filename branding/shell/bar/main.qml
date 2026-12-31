@@ -151,7 +151,7 @@ PlasmoidItem {
             implicitWidth: w.implicitWidth + 24; implicitHeight: 30; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             Accessible.role: Accessible.Button; Accessible.name: text
             Plate { anchors.fill: parent; cut: 6; slash: false; fill: ch.containsMouse ? Skin.deep : ch.strong ? Skin.accent : Skin.surface2; line: ch.containsMouse ? Skin.line : Skin.border; opacity: ch.enabled ? 1 : .4 }
-            Words { id: w; anchors.centerIn: parent; text: ch.text; color: ch.strong || ch.containsMouse ? "#FFFFFF" : Skin.text }
+            Words { id: w; anchors.centerIn: parent; text: ch.text; color: ch.containsMouse ? Skin.seltext : ch.strong ? "#FFFFFF" : Skin.text }
         }
         component Meter: ColumnLayout {
             property string name
