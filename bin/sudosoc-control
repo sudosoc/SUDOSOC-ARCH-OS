@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""
+sudosoc-control - the switches one reaches for every day, in one place.
+
+  sudosoc-control                      how each of them stands
+  sudosoc-control wifi on|off|list     wifi join NAME
+  sudosoc-control bluetooth on|off|list     bluetooth connect|disconnect ADDRESS
+  sudosoc-control plane on|off         every radio at once
+  sudosoc-control volume 0..150        mute on|off   mic on|off   output ID
+  sudosoc-control bright 1..100
+  sudosoc-control night on|off         warmer light in the evening
+  sudosoc-control power saver|balanced|performance
+  sudosoc-control vpn NAME on|off
+  sudosoc-control day|dark             the theme's other half (asks for the password)
+
+The control centre on the bar shows the same, and needs no typing.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def run(*cmd, timeout=8):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return subprocess.CompletedProcess(cmd, 127, "", str(e))
+
+
+def out(*cmd):
+    r = run(*cmd)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def bus(*a, user=True, call=False):
+    """What a service answers, as Python has it; None when it is not there."""
+    r = run("busctl", *(["--user"] if user else []), "--json=short", "call" if call else "get-property", *a)
+    if r.returncode or not r.stdout.strip():
+        return None
+    l = []
+    for x in r.stdout.splitlines():
+        try:
+            l.append(json.loads(x)["data"])
+        except (ValueError, KeyError):
+            return None
+    return l if len(l) > 1 else l[0]
+
+
+def split(line):
+    """A line of nmcli -t: colons inside a value have a stroke before them."""
+    return [x.replace("\\:", ":").replace("\\\\", "\\") for x in re.split(r"(?<!\\):", line)]
+
+
+# ------------------------------------------------------------------ network
+def wifi():
+    kinds = [split(x) for x in out("nmcli", "-t", "-f", "TYPE,STATE,CONNECTION,DEVICE", "device").splitlines()]
+    d = {"have": any(k[0] == "wifi" for k in kinds), "on": out("nmcli", "radio", "wifi") == "enabled", "name": "", "signal": 0}
+    for k in kinds:
+        if k[0] == "wifi" and k[1] == "connected":
+            d["name"] = k[2]
+    if d["name"]:
+        for x in out("nmcli", "-t", "-f", "IN-USE,SIGNAL", "device", "wifi", "list", "--rescan", "no").splitlines():
+            if x.startswith("*:"):
+                d["signal"] = int(x[2:] or 0)
+    wired = next((k[2] for k in kinds if k[0] == "ethernet" and k[1] == "connected"), "")
+    return d, wired
+
+
+def networks():
+    seen, l = set(), []
+    known = {split(x)[0] for x in out("nmcli", "-t", "-f", "NAME,TYPE", "connection").splitlines() if x.endswith("wireless")}
+    for x in out("nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list").splitlines():
+        k = split(x)
+        if len(k) == 4 and k[1] and k[1] not in seen:
+            seen.add(k[1])
+            l.append({"id": k[1], "name": k[1], "on": k[0] == "*", "signal": int(k[2] or 0), "locked": bool(k[3]), "known": k[1] in known})
+    return sorted(l, key=lambda n: (not n["on"], not n["known"], -n["signal"]))[:14]
+
+
+def vpns():
+    try:
+        s = json.loads(out("sudosoc-vpn", "--json"))
+        return [{"id": n["uuid"], "name": n["name"], "on": n["on"]} for n in s["networks"]]
+    except (ValueError, KeyError, TypeError):
+        return []
+
+
+# ---------------------------------------------------------------- bluetooth
+def blue():
+    o = bus("org.bluez", "/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects", user=False, call=True)
+    o = o[0] if isinstance(o, list) and o else {}
+    val = lambda p, k, d=None: p.get(k, {}).get("data", d)
+    ad = next(((p, i["org.bluez.Adapter1"]) for p, i in o.items() if "org.bluez.Adapter1" in i), None)
+    if not ad:
+        return {"have": False, "on": False, "names": []}, "", []
+    dev = [{"id": val(i["org.bluez.Device1"], "Address"), "path": p, "name": val(i["org.bluez.Device1"], "Alias") or val(i["org.bluez.Device1"], "Address"), "on": bool(val(i["org.bluez.Device1"], "Connected")),
+            "known": bool(val(i["org.bluez.Device1"], "Paired")), "battery": val(i.get("org.bluez.Battery1", {}), "Percentage")} for p, i in o.items() if "org.bluez.Device1" in i]
+    dev = sorted((d for d in dev if d["known"]), key=lambda d: (not d["on"], d["name"].lower()))
+    return {"have": True, "on": bool(val(ad[1], "Powered")), "names": [d["name"] for d in dev if d["on"]]}, ad[0], dev
+
+
+# -------------------------------------------------------------------- sound
+def sound(which="@DEFAULT_AUDIO_SINK@"):
+    m = re.search(r"Volume: ([\d.]+)(.*)", out("wpctl", "get-volume", which))
+    return {"have": bool(m), "level": round(float(m[1]) * 100) if m else 0, "muted": bool(m) and "MUTED" in m[2]}
+
+
+def outputs():
+    l, here = [], False
+    for x in out("wpctl", "status").splitlines():
+        if re.search(r"[├└]─ Sinks:", x):
+            here = True
+        elif re.search(r"[├└]─ ", x):
+            here = False
+        elif here and (m := re.search(r"(\*?)\s+(\d+)\. (.+?)\s*(\[|$)", x)):
+            l.append({"id": m[2], "name": m[3], "on": m[1] == "*"})
+        if x.startswith("Video"):
+            break
+    return l
+
+
+# ------------------------------------------------------------------- screen
+SB = ("org.kde.ScreenBrightness", "/org/kde/ScreenBrightness")
+
+
+def screens():
+    """[(kind, what, now, most)]: what Plasma can dim, or the kernel."""
+    l = []
+    for n in bus(*SB, "org.kde.ScreenBrightness", "DisplaysDBusNames") or []:
+        v = bus(SB[0], f"{SB[1]}/{n}", "org.kde.ScreenBrightness.Display", "Brightness", "MaxBrightness")
+        if isinstance(v, list) and v[1]:
+            l.append(("plasma", n, v[0], v[1]))
+    if not l:
+        for d in sorted(Path("/sys/class/backlight").glob("*")):
+            try:
+                l.append(("kernel", d.name, int((d / "brightness").read_text()), int((d / "max_brightness").read_text())))
+            except (OSError, ValueError):
+                pass
+    return l
+
+
+def bright(n):
+    ok = True
+    for kind, what, _, most in screens():
+        v = max(1, round(most * max(1, min(100, n)) / 100))
+        if kind == "plasma":
+            ok &= run("busctl", "--user", "call", SB[0], f"{SB[1]}/{what}", "org.kde.ScreenBrightness.Display", "SetBrightness", "iu", str(v), "1").returncode == 0
+        else:
+            ok &= run("busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto", "org.freedesktop.login1.Session", "SetBrightness", "ssu", "backlight", what, str(v)).returncode == 0
+    return ok
+
+
+def night(on=None):
+    if on is None:
+        v = bus("org.kde.KWin", "/org/kde/KWin/NightLight", "org.kde.KWin.NightLight", "available", "enabled")
+        return {"have": isinstance(v, list) and bool(v[0]), "on": isinstance(v, list) and bool(v[1])}
+    run("kwriteconfig6", "--file", "kwinrc", "--group", "NightColor", "--key", "Active", "true" if on else "false")
+    return run("busctl", "--user", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure").returncode == 0
+
+
+# -------------------------------------------------------------------- power
+PP = ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles", "org.freedesktop.UPower.PowerProfiles")
+NAMES = {"power-saver": "saver", "balanced": "balanced", "performance": "performance"}
+
+
+def power():
+    now, all_ = bus(*PP, "ActiveProfile", user=False), bus(*PP, "Profiles", user=False) or []
+    return {"have": bool(now), "now": NAMES.get(now, ""), "all": [NAMES[p["Profile"]["data"]] for p in all_ if p.get("Profile", {}).get("data") in NAMES]}
+
+
+def battery():
+    for b in sorted(Path("/sys/class/power_supply").glob("BAT*")):
+        try:
+            return {"level": int((b / "capacity").read_text()), "charging": (b / "status").read_text().strip() in ("Charging", "Full")}
+        except (OSError, ValueError):
+            pass
+    return None
+
+
+def dark():
+    try:
+        t = (Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "sudosoc/theme").read_text().strip()
+        d = json.loads(Path(f"/usr/share/sudosoc/themes/{t}.json").read_text())
+        return {"have": bool(d.get("pair")), "on": bool(d["dark"])}
+    except (OSError, ValueError, KeyError):
+        return {"have": False, "on": True}
+
+
+def state():
+    from concurrent.futures import ThreadPoolExecutor
+    ask = {"wifi": wifi, "blue": lambda: blue()[0], "sound": sound, "mic": lambda: sound("@DEFAULT_AUDIO_SOURCE@"), "screens": screens, "night": night, "power": power, "vpn": vpns}
+    with ThreadPoolExecutor(len(ask)) as p:
+        r = {k: p.submit(f) for k, f in ask.items()}
+        r = {k: f.result() for k, f in r.items()}
+    r["wifi"], r["wired"] = r["wifi"]
+    s = r.pop("screens")
+    r["bright"] = {"have": bool(s), "level": round(100 * s[0][2] / s[0][3]) if s else 0}
+    r["battery"], r["dark"] = battery(), dark()
+    r["plane"] = {"have": r["wifi"]["have"] or r["blue"]["have"], "on": (r["wifi"]["have"] or r["blue"]["have"]) and not (r["wifi"]["have"] and r["wifi"]["on"]) and not r["blue"]["on"]}
+    return r
+
+
+def radio(on):
+    path = blue()[1]
+    if path:
+        run("rfkill", "unblock" if on else "block", "bluetooth")
+        return run("busctl", "set-property", "org.bluez", path, "org.bluez.Adapter1", "Powered", "b", "true" if on else "false")
+    return subprocess.CompletedProcess([], 1, "", "There is no Bluetooth here.")
+
+
+def main(a):
+    c, x, on = (a[0] if a else ""), a[1:], (a[-1] == "on" if a else False)
+    r = None
+    if c in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    if c == "--json":
+        print(json.dumps(state()))
+        return 0
+    if c == "":
+        s = state()
+        yes = lambda b: "on" if b else "off"
+        print(f"  network     {s['wired'] or s['wifi']['name'] or 'not connected'}")
+        for k, n in (("wifi", "wifi"), ("blue", "bluetooth"), ("night", "night"), ("plane", "plane")):
+            if s[k]["have"]:
+                print(f"  {n:<12}{yes(s[k]['on'])}")
+        if s["sound"]["have"]:
+            print(f"  volume      {s['sound']['level']} %{'  muted' if s['sound']['muted'] else ''}")
+        if s["bright"]["have"]:
+            print(f"  bright      {s['bright']['level']} %")
+        if s["power"]["have"]:
+            print(f"  power       {s['power']['now']}")
+        for v in s["vpn"]:
+            print(f"  vpn         {v['name']}: {yes(v['on'])}")
+        return 0
+    if c == "wifi" and x == ["list"]:
+        print(json.dumps(networks()))
+        return 0
+    if c == "bluetooth" and x == ["list"]:
+        print(json.dumps([{k: v for k, v in d.items() if k != "path"} for d in blue()[2]]))
+        return 0
+    if c == "outputs":
+        print(json.dumps(outputs()))
+        return 0
+    if c == "wifi" and x in (["on"], ["off"]):
+        r = run("nmcli", "radio", "wifi", x[0])
+    elif c == "wifi" and x[:1] == ["join"] and len(x) == 2:
+        # One that is known, or a new one: then NetworkManager asks the desktop
+        # for its password, in a window, and it is never on a command line.
+        r = run("nmcli", "connection", "up", "id", x[1], timeout=60)
+        if r.returncode:
+            r = run("nmcli", "device", "wifi", "connect", x[1], timeout=120)
+    elif c == "bluetooth" and x in (["on"], ["off"]):
+        r = radio(on)
+    elif c == "bluetooth" and len(x) == 2 and x[0] in ("connect", "disconnect"):
+        d = next((d for d in blue()[2] if d["id"] == x[1]), None)
+        r = run("busctl", "call", "org.bluez", d["path"], "org.bluez.Device1", x[0].capitalize(), timeout=40) if d else None
+    elif c == "plane" and x in (["on"], ["off"]):
+        run("nmcli", "radio", "wifi", "off" if on else "on")
+        radio(not on)
+        return 0
+    elif c == "volume" and x and x[0].isdigit():
+        r = run("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{min(150, int(x[0]))}%")
+    elif c in ("mute", "mic") and x in (["on"], ["off"]):
+        r = run("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@" if c == "mute" else "@DEFAULT_AUDIO_SOURCE@", "1" if on == (c == "mute") else "0")
+    elif c == "output" and x and x[0].isdigit():
+        r = run("wpctl", "set-default", x[0])
+    elif c == "bright" and x and x[0].isdigit():
+        return 0 if bright(int(x[0])) else 1
+    elif c == "night" and x in (["on"], ["off"]):
+        return 0 if night(on) else 1
+    elif c == "power" and x and x[0] in NAMES.values():
+        r = run("busctl", "set-property", *PP, "ActiveProfile", "s", next(k for k, v in NAMES.items() if v == x[0]))
+    elif c == "vpn" and len(x) == 2:
+        r = run("sudosoc-vpn", "on" if on else "off", x[0], timeout=60)
+    elif c in ("day", "dark"):
+        ask = {**os.environ, "SUDO_ASKPASS": "/usr/lib/sudosoc/sudosoc-askpass"}
+        t = json.loads(Path(f"/usr/share/sudosoc/themes/{(Path.home() / '.local/state/sudosoc/theme').read_text().strip()}.json").read_text())
+        if t["dark"] == (c == "dark"):
+            return 0
+        if subprocess.run(["sudo", "-A", "sudosoc-theme", "system", t["pair"]], env=ask).returncode:
+            return 1
+        return subprocess.run(["sudosoc-theme", "apply", t["pair"]]).returncode
+    if r is None:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    if r.returncode:
+        print((r.stderr or r.stdout).strip().removeprefix("Error: ") or "It did not answer.", file=sys.stderr)
+    return r.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

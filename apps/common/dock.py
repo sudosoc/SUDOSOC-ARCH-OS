@@ -604,7 +604,14 @@ def main(a):
             print(ok or "none")
             ok = True
     elif cmd == "upgrade":
+        done, v = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "sudosoc/ready", Path("/usr/share/sudosoc/version")
+        v = v.read_text().strip() if v.exists() else "?"
+        if "--once" in rest and done.exists() and done.read_text().strip() == v:
+            return 0
         ok = upgrade()
+        if ok and state():
+            done.parent.mkdir(parents=True, exist_ok=True)
+            done.write_text(v + "\n")
     elif cmd == "reset":
         ok = as_it_came()
     elif cmd == "action" and len(rest) >= 2:

@@ -44,6 +44,8 @@ for (var s = 0; s < wanted; ++s) {
     clock.writeConfig("fontWeight", 600);
     safeAdd(bar, "org.kde.plasma.panelspacer");
     safeAdd(bar, "com.sudosoc.bar");
+    safeAdd(bar, "com.sudosoc.control");
+    safeAdd(bar, "com.sudosoc.notes");
     safeAdd(bar, "org.kde.plasma.systemtray");
 
     if (s === 0) {

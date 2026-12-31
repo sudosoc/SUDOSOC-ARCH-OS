@@ -190,6 +190,17 @@ Theme=com.sudosoc.arch
     (la / "contents/config").mkdir(parents=True, exist_ok=True)
     shutil.copy(src / "bar/config/main.xml", la / "contents/config")
 
+    # what stands beside the lamp: the control centre and the notifications
+    for n, name, icon, about in (("control", "Control centre", "sudosoc-glyph-sliders", "Network, sound, light, power and protection in one place"),
+                                 ("notes", "Notification centre", "sudosoc-glyph-bell", "What programs said, the month, and do not disturb")):
+        w = root / f"plasma/plasmoids/com.sudosoc.{n}"
+        write(w / "metadata.json", meta(f"com.sudosoc.{n}", name, "Plasma/Applet", plugin={"Icon": icon, "Category": "System Information", "Description": about}, **{"X-Plasma-API-Minimum-Version": "6.0"}))
+        common(src, w / "contents/ui", c, ())
+        for f in (src / n).glob("*.qml"):
+            shutil.copy(f, w / "contents/ui")
+        (w / "contents/config").mkdir(parents=True, exist_ok=True)
+        shutil.copy(src / n / "config/main.xml", w / "contents/config")
+
     # the login screen
     sd = root / "sddm/themes/sudosoc"
     door(src, sd, c)

@@ -4,6 +4,7 @@ sudosoc-bar - the bar along the top.
 
   sudosoc-bar                     how it is
   sudosoc-bar show PIECE...       word address vpn scope load updates menu seconds
+                                  control notes
   sudosoc-bar hide PIECE...
   sudosoc-bar set KEY=VALUE...    height=34            24 to 56 pixels
                                   stay=always|behind|auto
@@ -12,7 +13,8 @@ sudosoc-bar - the bar along the top.
                                   clock=middle|right
   sudosoc-bar reset
 
-Pieces: word is the mode's name beside the lamp; vpn the address while a VPN is
+Pieces: control is the control centre and notes the notifications; without them
+the tray shows its own. word is the mode's name beside the lamp; vpn the address while a VPN is
 up, address the address always; menu the menus of the program in front.
 """
 import json
@@ -26,7 +28,10 @@ import dock  # noqa: E402
 PIECES = {"word": True, "vpn": True, "address": False, "scope": False, "load": False, "updates": True}     # the widget's own
 STAY = dock.HIDE
 LOOK = {"adaptive": "adaptive", "solid": "opaque", "clear": "translucent"}
-FIRST = {"height": 34, "stay": "always", "look": "adaptive", "float": False, "clock": "middle", "menu": True, "seconds": False, **PIECES}
+FIRST = {"height": 34, "stay": "always", "look": "adaptive", "float": False, "clock": "middle", "menu": True, "seconds": False, "control": True, "notes": True, **PIECES}
+# What each of ours says already, so the tray does not say it again.
+COVERS = {"control": ["org.kde.plasma.volume", "org.kde.plasma.networkmanagement", "org.kde.plasma.bluetooth", "org.kde.plasma.battery", "org.kde.plasma.brightness"],
+          "notes": ["org.kde.plasma.notifications"]}
 # U is every bar that carries our menu, one for each screen; L the lamps on them.
 FIND = """var U=[],L=[];for(var i=0;i<P.length;++i){if(P[i].widgets("com.sudosoc.launcher").length&&P[i].location=="top")U.push(P[i])}
 for(var i=0;i<U.length;++i){var w=U[i].widgets("com.sudosoc.bar");for(var j=0;j<w.length;++j){w[j].currentConfigGroup=["General"];L.push(w[j])}}
@@ -40,7 +45,7 @@ def shell(script):
 
 def state():
     """Everything above as a dictionary, or None without a bar."""
-    o = shell("""if(U.length){var p=U[0],r={h:p.height,s:p.hiding,o:String(p.opacity),f:p.floating,m:p.widgets("org.kde.plasma.appmenu").length>0,l:L.length>0};
+    o = shell("""if(U.length){var p=U[0],r={h:p.height,s:p.hiding,o:String(p.opacity),f:p.floating,m:p.widgets("org.kde.plasma.appmenu").length>0,l:L.length>0,ctl:p.widgets("com.sudosoc.control").length>0,nts:p.widgets("com.sudosoc.notes").length>0};
 var c=p.widgets("org.kde.plasma.digitalclock");if(c.length){c[0].currentConfigGroup=["Appearance"];r.sec=c[0].readConfig("showSeconds",1);
 var a=order(p),at=-1,sp=0;for(var i=0;i<a.length;++i){if(a[i].type=="org.kde.plasma.digitalclock")at=sp;if(a[i].type=="org.kde.plasma.panelspacer")sp++}r.right=at>=sp&&sp>0}
 if(L.length){""" + "".join(f'r.{k}=String(L[0].readConfig("{k}",{json.dumps(v)}));' for k, v in PIECES.items()) + """}print(JSON.stringify(r))}""")
@@ -50,7 +55,7 @@ if(L.length){""" + "".join(f'r.{k}=String(L[0].readConfig("{k}",{json.dumps(v)})
         return None
     back = {v: k for k, v in STAY.items()}
     return {"height": d["h"], "stay": back.get(d["s"], "always"), "look": {v: k for k, v in LOOK.items()}.get(d["o"], "adaptive"), "float": bool(d["f"]),
-            "clock": "right" if d.get("right") else "middle", "menu": d["m"], "seconds": str(d.get("sec")) == "2", "lamp": d["l"],
+            "clock": "right" if d.get("right") else "middle", "menu": d["m"], "seconds": str(d.get("sec")) == "2", "lamp": d["l"], "control": d["ctl"], "notes": d["nts"],
             **{k: d.get(k, str(v)).lower() == "true" for k, v in PIECES.items()}}
 
 
@@ -69,12 +74,28 @@ def change(**k):
         s += f'var c=U[i].widgets("org.kde.plasma.digitalclock");if(c.length){{c[0].currentConfigGroup=["Appearance"];c[0].writeConfig("showSeconds",{2 if k["seconds"] else 0});c[0].reloadConfig()}}'
     if "menu" in k:
         s += 'var m=U[i].widgets("org.kde.plasma.appmenu");' + ('if(!m.length)U[i].addWidget("org.kde.plasma.appmenu");' if k["menu"] else "for(var j=0;j<m.length;++j)m[j].remove();")
+    for x in COVERS:
+        if x in k:
+            s += f'var m=U[i].widgets("com.sudosoc.{x}");' + (f'if(!m.length)U[i].addWidget("com.sudosoc.{x}");' if k[x] else "for(var j=0;j<m.length;++j)m[j].remove();")
     own = {x: v for x, v in k.items() if x in PIECES}
     script = f"for(var i=0;i<U.length;++i){{{s}}}" if s else ""
     if own:
         script += "for(var i=0;i<L.length;++i){" + "".join(f'L[i].writeConfig("{x}",{"true" if v else "false"});' for x, v in own.items()) + "L[i].reloadConfig()}"
     ok = shell(script + 'if(U.length)print("ok")') == "ok"
-    return ok and (arrange(k.get("clock")) if "menu" in k or "clock" in k else True)
+    if ok and set(COVERS) & set(k):
+        tray()
+    return ok and (arrange(k.get("clock")) if {"menu", "clock", *COVERS} & set(k) else True)
+
+
+def tray():
+    """The tray keeps what ours do not show. What the user hid himself stays hidden."""
+    s = state() or {}
+    hide, back = [x for k, l in COVERS.items() if s.get(k) for x in l], [x for k, l in COVERS.items() if not s.get(k) for x in l]
+    return shell(f"""var H={json.dumps(hide)},K={json.dumps(back)};for(var i=0;i<U.length;++i){{var t=U[i].widgets("org.kde.plasma.systemtray");
+for(var j=0;j<t.length;++j){{var c=t[j];
+c.currentConfigGroup=["General"];var l=c.readConfig("hiddenItems",[]);if(typeof l=="string")l=l?l.split(","):[];var n=[];
+for(var k=0;k<l.length;++k)if(K.indexOf(String(l[k]))<0&&H.indexOf(String(l[k]))<0)n.push(l[k]);
+c.writeConfig("hiddenItems",n.concat(H));c.reloadConfig()}}}}if(U.length)print("ok")""") == "ok"
 
 
 def arrange(clock=None):
@@ -82,18 +103,25 @@ def arrange(clock=None):
     clock in the middle, a space, the lamp, the tray, or the clock at the end.
     What the user added himself stays between the same neighbours. In a call of
     its own, because a new widget has no place until the call that made it ends."""
-    return shell("""for(var i=0;i<U.length;++i){var a=order(U[i]),c=null,m=null,l=null,o=[],n=0,seen=0;
-for(var j=0;j<a.length;++j){var t=a[j].type;if(t=="org.kde.plasma.digitalclock"&&!c){c=a[j];var right=seen>1}else if(t=="org.kde.plasma.appmenu"&&!m)m=a[j];else if(t=="com.sudosoc.bar"&&!l)l=a[j];else{o.push(a[j]);if(t=="org.kde.plasma.panelspacer")seen++}}
+    return shell("""for(var i=0;i<U.length;++i){var a=order(U[i]),c=null,m=null,l=null,q=null,z=null,o=[],n=0,seen=0;
+for(var j=0;j<a.length;++j){var t=a[j].type;if(t=="org.kde.plasma.digitalclock"&&!c){c=a[j];var right=seen>1}else if(t=="org.kde.plasma.appmenu"&&!m)m=a[j];else if(t=="com.sudosoc.bar"&&!l)l=a[j];else if(t=="com.sudosoc.control"&&!q)q=a[j];else if(t=="com.sudosoc.notes"&&!z)z=a[j];else{o.push(a[j]);if(t=="org.kde.plasma.panelspacer")seen++}}
 """ + ({"right": "right=true;", "middle": "right=false;"}.get(clock, "")) + """
 function at(t,k){for(var j=0;j<o.length;++j)if(o[j].type==t&&!k--)return j;return -1}
 if(m)o.splice(at("com.sudosoc.launcher",0)+1,0,m);
 if(l){n=at("org.kde.plasma.systemtray",0);o.splice(n<0?o.length:n,0,l)}
+if(q){n=at("org.kde.plasma.systemtray",0);o.splice(n<0?o.length:n+1,0,q)}
+if(z){n=at("com.sudosoc.control",0);n=n<0?at("org.kde.plasma.systemtray",0):n;o.splice(n<0?o.length:n+1,0,z)}
 if(c){n=right?-1:at("org.kde.plasma.panelspacer",0);o.splice(n<0?o.length:n+1,0,c)}
 for(var j=0;j<o.length;++j)if(o[j].index!=j)o[j].index=j}if(U.length)print("ok")""") == "ok"
 
 
 def upgrade():
     """Put the lamp on a bar made by an earlier version, before the tray."""
+    import os
+    flag = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "sudosoc/bar-centres"
+    if not flag.exists() and state() and change(control=True, notes=True):      # once: who takes them off has decided
+        flag.parent.mkdir(parents=True, exist_ok=True)
+        flag.write_text("1\n")
     if shell('var n=0;for(var i=0;i<U.length;++i)if(!U[i].widgets("com.sudosoc.bar").length){U[i].addWidget("com.sudosoc.bar");n++}if(U.length)print(n?"new":"ok")') != "new":
         return True
     return arrange()

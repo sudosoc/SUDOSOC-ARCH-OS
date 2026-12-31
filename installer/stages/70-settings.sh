@@ -446,6 +446,18 @@ _settings_extras() {
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-share" /usr/local/bin/sudosoc-share
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-lock" /usr/local/bin/sudosoc-lock
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-drawer" /usr/local/bin/sudosoc-drawer
+    run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-control" /usr/local/bin/sudosoc-control
+    # What has to wait for a running desktop is done at the first one after an
+    # installation or an update, and not again.
+    write_root_file /etc/xdg/autostart/sudosoc-ready.desktop <<'EOS'
+[Desktop Entry]
+Type=Application
+Name=SUDOSOC, first start of a version
+Exec=sudosoc-dock upgrade --once
+X-KDE-autostart-phase=2
+NoDisplay=true
+OnlyShowIn=KDE;
+EOS
     write_root_file /usr/share/applications/sudosoc-drawer.desktop <<'EOS'
 [Desktop Entry]
 Type=Application

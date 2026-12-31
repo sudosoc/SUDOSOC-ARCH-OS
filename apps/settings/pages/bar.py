@@ -7,7 +7,8 @@ from sudosoc_skin import muted
 
 SHOWS = (("word", "The word LOCKED or LAB", "The lamp itself is always there"), ("updates", "Updates that are waiting", "Checked once a day"),
          ("vpn", "My address while a VPN is on", "The one a target sees"), ("address", "My address always", ""), ("scope", "The scope", "While one is set"),
-         ("load", "Processor and memory", ""), ("menu", "Menus of the program in front", "File, Edit, View... on the bar"), ("seconds", "Seconds on the clock", ""))
+         ("load", "Processor and memory", ""), ("control", "The control centre", "Network, sound, light and power, instead of their icons in the tray"), ("notes", "The notification centre", "With the month and do not disturb"),
+         ("menu", "Menus of the program in front", "File, Edit, View... on the bar"), ("seconds", "Seconds on the clock", ""))
 CHOICES = (("stay", "It is", (("always", "always there"), ("behind", "behind windows that need the room"), ("auto", "hidden until I touch the top edge"))),
            ("look", "Background", (("adaptive", "clear, and solid under a maximised window"), ("solid", "solid"), ("clear", "clear"))),
            ("clock", "Clock", (("middle", "in the middle"), ("right", "at the right"))))
