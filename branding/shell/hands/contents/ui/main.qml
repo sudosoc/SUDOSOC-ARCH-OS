@@ -15,7 +15,8 @@ Item {
     DBusCall {
         id: tell
         service: "com.sudosoc.search"; path: "/runner"; dbusInterface: "com.sudosoc.hands"; method: "Do"
-        function spot(k) { arguments = [k]; call() }
+        // By its name: "arguments" alone is what a function was called with.
+        function spot(k) { tell.arguments = [k]; tell.call() }
     }
     readonly property var edges: ({
         "top-left": ScreenEdgeHandler.TopLeftEdge, "top": ScreenEdgeHandler.TopEdge, "top-right": ScreenEdgeHandler.TopRightEdge, "right": ScreenEdgeHandler.RightEdge,

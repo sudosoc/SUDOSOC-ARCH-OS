@@ -59,9 +59,10 @@ sudosoc-keys list >"$out/keys.txt"; for k in "Meta+/ .*Shortcuts" "Meta+Shift+T 
 ! grep "Ctrl+Shift+Esc" "$out/keys.txt" | grep -qv "System Monitor"; say $? "Nothing else wants Ctrl+Shift+Esc"
 /tmp/pointer 953 400 keys 125+53; sleep 5; shot 22-keys; pgrep -f "sudosoc-key[s]" >/dev/null; say $? "Meta+/ opens the board"; pkill -f "sudosoc-key[s]"
 sudosoc-keys set "Kill Window" Meta+Ctrl+Y && sudosoc-keys list kill | grep -q "Meta+Ctrl+Y" && sudosoc-keys set "Kill Window" default; say $? "Keys can be changed, and changed back"
-/tmp/pointer 953 400 keys 29+42+1; sleep 9; shot 7e-monitor; pgrep -f "monitor/[m]onitor.py" >/dev/null; say $? "Ctrl+Shift+Esc opens our monitor"
+/tmp/pointer 953 400 keys 29+42+1; sleep 9; shot 7e-monitor; pgrep -f "monitor/[m]onitor.py" >/dev/null; say $? "Ctrl+Shift+Esc opens our monitor"; pkill -f "monitor/[m]onitor.py"
 sudosoc-hands set bottom-left "touch /tmp/corner-was-here"; sleep 2; /tmp/pointer 300 800 2 1050 push -8 8; sleep 4; [[ -e /tmp/corner-was-here ]]; say $? "A corner does what it was told"; sudosoc-hands off bottom-left
-/tmp/pointer 953 400; kdialog --version >/dev/null 2>&1; notify-send -a "A test" -i sudosoc-glyph-shield "Something finished" "With a line of text"; sleep 7
+grep "Ctrl+Alt+T" "$out/keys.txt" | grep -qv Konsole; say $? "Ctrl+Alt+T is our terminal"; ! grep -q Konsole "$out/keys.txt"; say $? "and nobody else's"
+/tmp/pointer 953 400; kdialog --version >/dev/null 2>&1; notify-send -a "A test" -i sudosoc-glyph-shield "Something finished" "With a line of text"; sleep 2; shot 23a-popup; seen 1-desktop 23a-popup .5; say $? "What is said is shown"; sleep 6
 cx="$(python3 -c 'import sys; print(1906 - 24)')"; /tmp/pointer "$cx" 16 click; sleep 3; shot 23-notes; seen 1-desktop 23-notes 1; say $? "The notification centre opens"; /tmp/pointer 60 500 click; sleep 1
 /tmp/pointer "$((cx - 58))" 16 click; sleep 4; shot 24-control; /tmp/pointer 60 500 click; sleep 1
 /tmp/pointer 500 300 down 900 600 wait 300; shot 25-band; /tmp/pointer 900 600 up; seen 1-desktop 25-band .5; say $? "Dragging on the desktop draws our box"
