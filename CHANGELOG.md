@@ -1,6 +1,6 @@
 # Changes
 
-## Not released yet
+## 0.11.0 - 2026-12-31
 
 **Added**
 - [os.sudosoc.com](https://os.sudosoc.com): the guides, a manual of every command,
@@ -22,6 +22,7 @@
   does it could not be installed right after multilib was turned on.
 - KDE's own Welcome Center opened next to ours on the first start.
 - Adding BlackArch stopped the installer to ask about an update it does anyway.
+- Going back to a snapshot in the same second it was taken was refused.
 
 ## 0.10.0 - 2026-12-30
 
