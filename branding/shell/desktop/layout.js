@@ -1,7 +1,7 @@
 // The SUDOSOC desktop: a status bar along the top, a dock at the bottom
 // that gets out of the way, and nothing on the wallpaper.
 var side = {
-    launchers: ["applications:org.kde.dolphin.desktop", "preferred://browser",
+    launchers: ["applications:sudosoc-drawer.desktop", "applications:org.kde.dolphin.desktop", "preferred://browser",
                 "applications:sudosoc-terminal.desktop", "applications:sudosoc-arsenal.desktop",
                 "applications:org.kde.kate.desktop", "applications:sudosoc-settings.desktop"]
 };
@@ -58,6 +58,8 @@ for (var s = 0; s < wanted; ++s) {
         var drawer = safeAdd(dock, "com.sudosoc.drawer");
         drawer.currentConfigGroup = ["Shortcuts"];
         drawer.writeConfig("global", "Meta+A");
+        drawer.currentConfigGroup = ["General"];
+        drawer.writeConfig("among", true);       // its button is the first of the programs
         var tasks = safeAdd(dock, "org.kde.plasma.icontasks");
         tasks.currentConfigGroup = ["General"];
         tasks.writeConfig("launchers", side.launchers.join(","));

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Opens the drawer of programs, or shuts it. What the button on the dock does
+# when it stands among the programs; the drawer itself is a widget, and its
+# shortcut is the one way Plasma has to call it.
+f="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-com.sudosoc.desktop-appletsrc"
+id="$(awk -F'[][]' '/^\[/{i=$(NF-1); d=NF} /^plugin=com\.sudosoc\.drawer$/{print i; exit}' "$f" 2>/dev/null)"
+[ -n "$id" ] || exec sudosoc-settings Dock
+exec busctl --user --quiet call org.kde.kglobalaccel /component/plasmashell org.kde.kglobalaccel.Component invokeShortcut s "activate widget $id"

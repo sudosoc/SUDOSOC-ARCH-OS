@@ -133,5 +133,5 @@ Item {
             console.warn("sudosoc-login: password box " + (seen ? "on screen" : "OFF SCREEN") + " at " + Math.round(a.x) + "," + Math.round(a.y) + " of " + root.width + "x" + root.height);
         }
     }
-    Component.onCompleted: if (!typeName) secret.input.forceActiveFocus()
+    onSecretChanged: if (!typeName && secret) secret.input.forceActiveFocus()
 }

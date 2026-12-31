@@ -1,7 +1,7 @@
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox
 
 import menu
-from parts import Choices, Page, Slide, button
+from parts import Choices, Keys, Page, Slide, button
 
 TITLE = (("title", "It shows", (("logo", "The logo"), ("user", "My name"), ("text", "Words of mine"), ("none", "Nothing"))), ("letters", "Size", (("small", "Small"), ("normal", "Normal"), ("large", "Large"))),
          ("effect", "Motion", (("none", "Still"), ("scan", "Scan"), ("type", "Typed"), ("decode", "Decoded"), ("glitch", "Glitch"), ("pulse", "Breathing"))))
@@ -39,6 +39,8 @@ class Menu(Page):
         self.counts = QCheckBox("How many there are, beside each tab")
         self.counts.clicked.connect(lambda on: self.set_("counts", on))
         c.add(self.counts)
+        self.key = Keys("menu", self)
+        c.row(self.key)
         c = self.card("Tabs", "Open the menu and choose Change this menu, at its bottom. There you make tabs and tabs inside tabs, name them, give them a picture, put programs and "
                       "security tools in them, order them, and hide the ones you do not use. Any program: right-click, Add to a tab.")
         c.row(button("The menu as it came", self.reset, icon="undo"))
@@ -55,6 +57,7 @@ class Menu(Page):
             self.app.say("There is no menu of ours on this desktop.", "warn")
             return
         self.top.put(s)
+        self.key.put()
         self.how.put(s)
         self.words_.setText(s["text"])
         for w in (self.says, self.words_):

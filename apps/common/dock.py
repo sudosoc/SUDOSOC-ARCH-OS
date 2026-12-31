@@ -20,7 +20,14 @@ sudosoc-dock - what is on the dock, and how the dock behaves.
   sudosoc-dock show|hide PIECE...     drawer plus trash windows desktops clock
   sudosoc-dock drawer KEY=VALUE...    open=folders|all  motion=stretch|rise|none
                                       icon=40..96  wide=640..2400  tall=420..1500
-                                      often=yes|no  tools=yes|no
+                                      often=yes|no  tools=yes|no  fill=yes|no
+                                      behind=dim|blur|deep|clear  (the screen)
+                                      body=solid|glass|frost      (the drawer)
+                                      face=plate|bare|full  glyph=NAME|/a/picture
+  sudosoc-dock button first|last|among
+                                      where the button of the drawer stands;
+                                      among: with the programs, drag it anywhere
+  sudosoc-dock key drawer|menu KEYS   the shortcut, such as Meta+A
   sudosoc-dock edit THING             name, icon and command of one of them
   sudosoc-dock desktop ID             put a program on the desktop
   sudosoc-dock reset                  back to what it came with
@@ -101,8 +108,8 @@ STYLE = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "sudo
 PLAIN = {"shape": "plate", "tint": "theme", "solid": 94, "mark": "line"}
 STAND = {"side": "middle", "float": True, "wide": False, "gap": 1}
 CAN = {"shape": ("plate", "round", "flat", "line", "bare"), "tint": ("theme", "ink", "deep", "blood"), "mark": ("line", "frame", "block", "none"), "side": ("left", "middle", "right")}
-DRAWER = {"open": "folders", "motion": "stretch", "icon": 56, "wide": 1120, "tall": 680, "often": True, "tools": True}
-DRAWER_CAN = {"open": ("folders", "all"), "motion": ("stretch", "rise", "none"), "icon": range(40, 97), "wide": range(640, 2401), "tall": range(420, 1501)}
+DRAWER = {"glyph": "dots", "face": "plate", "behind": "dim", "body": "solid", "fill": False, "open": "folders", "motion": "stretch", "icon": 56, "wide": 1120, "tall": 680, "often": True, "tools": True}
+DRAWER_CAN = {"face": ("plate", "bare", "full"), "behind": ("dim", "blur", "deep", "clear"), "body": ("solid", "glass", "frost"), "open": ("folders", "all"), "motion": ("stretch", "rise", "none"), "icon": range(40, 97), "wide": range(640, 2401), "tall": range(420, 1501)}
 
 
 def style():
@@ -174,7 +181,10 @@ def drawer(**k):
     """The drawer's own settings, or a change to them."""
     pre = 'var w=D?D.widgets("com.sudosoc.drawer"):[];if(w.length){w=w[0];w.currentConfigGroup=["General"];'
     if k:
-        return shell(pre + "".join(f'w.writeConfig("{x}",{json.dumps(v)});' for x, v in k.items()) + 'w.reloadConfig();print("ok")}') == "ok"
+        ok = shell(pre + "".join(f'w.writeConfig("{x}",{json.dumps(v)});' for x, v in k.items()) + 'w.reloadConfig();print("ok")}') == "ok"
+        if ok and {"glyph", "face"} & set(k):
+            draw_button()
+        return ok
     o = shell(pre + "var r={};" + "".join(f'r.{x}=String(w.readConfig("{x}",{json.dumps(v)}));' for x, v in DRAWER.items()) + "print(JSON.stringify(r))}")
     try:
         d = json.loads(o)
@@ -183,10 +193,85 @@ def drawer(**k):
     return {x: d[x] == "true" if isinstance(v, bool) else int(float(d[x])) if isinstance(v, int) else d[x] for x, v in DRAWER.items()}
 
 
+BUTTON = "applications:sudosoc-drawer.desktop"
+PICTURES = APPS.parent / "sudosoc"
+
+
+def draw_button(d=None):
+    """The button as a program of the dock: its entry, and its picture, which is
+    drawn here because the dock takes a picture and not a glyph."""
+    import sudosoc_skin as skin
+    d, c, mine = d or drawer() or DRAWER, skin.PAL, APPS / "sudosoc-drawer.desktop"
+    if (d["glyph"], d["face"]) == (DRAWER["glyph"], DRAWER["face"]):
+        if mine.exists():               # as it came: the system has that one
+            mine.unlink()
+            subprocess.run(["kbuildsycoca6"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+    icon = d["glyph"]
+    if not icon.startswith("/"):
+        full, bare = d["face"] == "full", d["face"] == "bare"
+        a, h = ("#FFFFFF", "#FFFFFF") if full else (c["text"], c["line"])
+        plate = "" if bare else (f'<path d="M15,5 H59 V49 L49,59 H5 V15 Z" fill="{c["accent"] if full else c["surface2"]}" stroke="{c["line"] if full else c["border"]}" stroke-width="1.2"/>'
+                                 f'<path d="M5,15 L15,5 M49,59 L59,49" stroke="{"#FFFFFF" if full else c["line"]}" stroke-width="2.4"/>')
+        k = 2.2 if bare else 1.55
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">{plate}'
+               f'<g transform="translate({32 - 12 * k:g} {32 - 12 * k:g}) scale({k})">{skin.glyph_svg(icon, a, h)}</g></svg>\n')
+        # A new name each time: a picture under an old name is taken from memory.
+        import hashlib
+        for f in PICTURES.glob("drawer-*.svg"):
+            f.unlink()
+        f = PICTURES / f"drawer-{hashlib.sha1(svg.encode()).hexdigest()[:8]}.svg"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(svg)
+        icon = str(f)
+    APPS.mkdir(parents=True, exist_ok=True)
+    to, text = mine, (f"[Desktop Entry]\nType=Application\nName=Programs\nName[ar]=البرامج\nComment=Everything on this machine, in folders\nExec=sudosoc-drawer\nIcon={icon}\n"
+                                                 "NoDisplay=true\nStartupNotify=false\nX-SUDOSOC-Dock=true\n")
+    if not to.exists() or to.read_text() != text:
+        to.write_text(text)
+        subprocess.run(["kbuildsycoca6"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def button(where=None):
+    """Where the button of the drawer stands: first, last, or among the programs."""
+    s = state()
+    if s is None:
+        return None
+    if where is None:
+        if BUTTON in s["items"]:
+            return "among"
+        at = pieces() or {}
+        return None if at.get("drawer") is None else "first" if at["drawer"] == 0 else "last"
+    if (pieces() or {}).get("drawer") is None and not piece("drawer", True):
+        return None
+    if where == "among":
+        draw_button()
+        if BUTTON not in s["items"] and not put([BUTTON] + s["items"]):
+            return None
+    elif BUTTON in s["items"]:
+        put([x for x in s["items"] if x != BUTTON])
+    pre = 'var w=D?D.widgets("com.sudosoc.drawer"):[];if(w.length){w=w[0];w.currentConfigGroup=["General"];'
+    ok = shell(pre + f'w.writeConfig("among",{json.dumps(where == "among")});w.reloadConfig();print("ok")}}') == "ok"
+    if where != "among":
+        ok = place("drawer", where) and ok
+    return where if ok else None
+
+
+def key(what, keys=None):
+    """The shortcut of the drawer or of the menu; with keys, a new one."""
+    kind = {"drawer": "com.sudosoc.drawer", "menu": "com.sudosoc.launcher"}[what]
+    pre = f'var w=null;for(var i=0;i<P.length&&!w;++i){{var x=P[i].widgets("{kind}");if(x.length)w=x[0]}}if(w){{'
+    if keys is None:
+        return shell(pre + "print(w.globalShortcut)}")
+    return shell(pre + f'w.globalShortcut={json.dumps(keys)};print("ok")}}') == "ok"
+
+
 def worth(k, v, first, can):
     """A word from the command line as the value it stands for, or None."""
     if k not in first:
         return None
+    if k == "glyph":
+        return v if v.startswith("/") and Path(v).is_file() or re.fullmatch(r"[a-z-]{2,20}", v) else None
     if isinstance(first[k], bool):
         return {"yes": True, "no": False}.get(v)
     if isinstance(first[k], int):
@@ -231,6 +316,12 @@ if(hit){m[j].writeConfig("pinned",n);m[j].reloadConfig()}}}""")
     if not flag.exists() and piece("drawer", True):
         flag.parent.mkdir(parents=True, exist_ok=True)
         flag.write_text("1\n")
+    # The button joined the programs in 0.12, so that it can be dragged like them.
+    flag = flag.with_name("drawer-among")
+    if not flag.exists() and (pieces() or {}).get("drawer") is not None and button("among"):
+        flag.write_text("1\n")
+    elif button() == "among":
+        draw_button()                   # in the colours of a new theme
     return True
 
 
@@ -270,7 +361,7 @@ def as_it_came():
     ok = put(FIRST) and hide("behind") and size(62) and stand(**STAND) and restyle(**PLAIN)
     for k in PIECES:
         piece(k, k in ("drawer", "plus"))
-    return ok and drawer(**DRAWER)
+    return drawer(**DRAWER) and button("among") == "among" and key("drawer", "Meta+A") and ok
 
 
 def desktop(i):
@@ -503,6 +594,15 @@ def main(a):
         ok = size(rest[0])
     elif cmd == "desktop" and rest:
         ok = desktop(rest[0])
+    elif cmd == "button" and (not rest or rest[0] in ("first", "last", "among")):
+        ok = button(*rest[:1])
+        if ok and not rest:
+            print(ok)
+    elif cmd == "key" and rest and rest[0] in ("drawer", "menu"):
+        ok = key(rest[0], *rest[1:2])
+        if len(rest) == 1 and ok is not None:
+            print(ok or "none")
+            ok = True
     elif cmd == "upgrade":
         ok = upgrade()
     elif cmd == "reset":

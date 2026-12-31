@@ -36,6 +36,8 @@ PlasmoidItem {
         hold.item.show_();
     }
     Plasmoid.onActivated: toggle()
+    // Among the programs it is one of them, and this one only holds the sheet.
+    Plasmoid.status: cfg.among ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.ActiveStatus
 
     Kicker.RootModel {
         id: appsModel
@@ -101,24 +103,16 @@ PlasmoidItem {
         hoverEnabled: true
         Accessible.role: Accessible.Button; Accessible.name: "Programs"
         onClicked: root.toggle()
+        readonly property bool hot: root.up || containsMouse
         Plate {
             anchors.centerIn: parent
-            width: Math.round(face.side * .74); height: width; cut: width * .2
-            fill: root.up || face.containsMouse ? Skin.deep : Skin.surface2; line: root.up || face.containsMouse ? Skin.line : Skin.border
-            Behavior on scale { NumberAnimation { duration: 120 } }
-            scale: face.pressed ? .92 : 1
-            Grid {
-                anchors.centerIn: parent; columns: 3; spacing: Math.max(2, parent.width * .075)
-                Repeater {
-                    model: 9
-                    Rectangle {
-                        required property int index
-                        width: Math.round(face.side * .115); height: width
-                        color: index === 4 ? Skin.line : Skin.text
-                        opacity: index === 4 || root.up || face.containsMouse ? 1 : .8
-                    }
-                }
-            }
+            visible: root.cfg.face !== "bare"
+            width: Math.round(face.side * (root.cfg.face === "full" ? .96 : .74)); height: width; cut: width * .2
+            fill: root.cfg.face === "full" ? (face.hot ? Skin.line : Skin.accent) : face.hot ? Skin.deep : Skin.surface2; line: face.hot ? Skin.line : Skin.border; cutLine: root.cfg.face === "full" ? "#FFFFFF" : Skin.line
         }
+        readonly property bool own: root.cfg.glyph.startsWith("/") || root.cfg.glyph.startsWith("file:")
+        readonly property int pic: Math.round(side * (root.cfg.face === "bare" ? .66 : root.cfg.face === "full" ? .56 : .46))
+        Glyph { anchors.centerIn: parent; visible: !face.own; width: face.pic; height: width; name: root.cfg.glyph || "dots"; color: root.cfg.face === "full" ? "#FFFFFF" : face.hot ? Skin.seltext : Skin.text; hot: root.cfg.face === "full" ? "#FFFFFF" : Skin.line; scale: face.pressed ? .9 : 1 }
+        Image { anchors.centerIn: parent; visible: face.own; width: Math.round(face.side * .74); height: width; source: face.own ? (root.cfg.glyph.startsWith("/") ? "file://" : "") + root.cfg.glyph : ""; sourceSize: Qt.size(128, 128); fillMode: Image.PreserveAspectFit; smooth: true }
     }
 }

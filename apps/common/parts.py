@@ -352,3 +352,97 @@ class Slide(QHBoxLayout):
 
     def put(self, v):
         self.bar.setValue(int(v) // self.step)
+
+
+class Keys(QPushButton):
+    """The shortcut that opens the drawer or the menu, and a way to change it."""
+
+    def __init__(self, what, page):
+        super().__init__()
+        self.what, self.page = what, page
+        self.setAutoDefault(False)
+        self.setIcon(glyph("keyboard", 18))
+        self.clicked.connect(self.ask)
+
+    def put(self):
+        import dock
+        self.setText("Shortcut:  " + (dock.key(self.what) or "none"))
+
+    def ask(self):
+        import dock
+        from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QKeySequenceEdit
+        d = QDialog(self.window())
+        d.setWindowTitle("Shortcut")
+        v = QVBoxLayout(d)
+        v.setContentsMargins(24, 20, 24, 18)
+        v.setSpacing(12)
+        v.addWidget(QLabel("Press the keys that should open it."))
+        e = QKeySequenceEdit()
+        e.setMaximumSequenceLength(1)
+        v.addWidget(e)
+        v.addWidget(muted("Or one of these, which cannot be pressed here:", 12))
+        h, got = QHBoxLayout(), []
+        for k, n in (("Meta", "Meta alone"), ("Alt+F1", "Alt+F1"), ("Ctrl+Escape", "Ctrl+Esc"), ("Meta+Space", "Meta+Space")):
+            h.addWidget(button(n, lambda k=k: (got.append(k), d.accept())))
+        v.addLayout(h)
+        b = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        b.accepted.connect(d.accept)
+        b.rejected.connect(d.reject)
+        v.addWidget(b)
+        e.setFocus()
+        if not d.exec():
+            return
+        k = got[0] if got else e.keySequence().toString()
+        if not k:
+            return
+        other = "menu" if self.what == "drawer" else "drawer"
+        if dock.key(other) == k:
+            self.page.app.say(f"{k} opens the {other} already. Give that one other keys first.", "warn")
+            return
+        ok = dock.key(self.what, k)
+        self.page.app.say(f"{k} opens it now." if ok else "The desktop did not answer.", "ok" if ok else "warn")
+        self.put()
+
+
+def choose_glyph(parent, now=""):
+    """One of our glyphs, or a picture of one's own: its name or its path."""
+    from pathlib import Path
+
+    from PyQt6.QtWidgets import QDialog, QFileDialog, QLineEdit
+    from sudosoc_skin import read_glyphs
+    d = QDialog(parent.window())
+    d.setWindowTitle("Choose a picture")
+    d.resize(640, 560)
+    v = QVBoxLayout(d)
+    v.setContentsMargins(20, 18, 20, 16)
+    v.setSpacing(12)
+    find, lst, got = QLineEdit(), QListWidget(), []
+    find.setPlaceholderText("Find")
+    lst.setViewMode(QListWidget.ViewMode.IconMode)
+    lst.setResizeMode(QListWidget.ResizeMode.Adjust)
+    lst.setMovement(QListWidget.Movement.Static)
+    lst.setIconSize(QSize(34, 34))
+    lst.setGridSize(QSize(66, 60))
+    for n in read_glyphs():
+        it = QListWidgetItem(glyph(n, 34), "")
+        it.setData(Qt.ItemDataRole.UserRole, n)
+        it.setToolTip(n.replace("-", " "))
+        lst.addItem(it)
+        if n == now:
+            lst.setCurrentItem(it)
+    find.textChanged.connect(lambda t: [lst.item(i).setHidden(t.lower() not in lst.item(i).data(Qt.ItemDataRole.UserRole)) for i in range(lst.count())])
+    lst.itemClicked.connect(lambda it: (got.append(it.data(Qt.ItemDataRole.UserRole)), d.accept()))
+
+    def file():
+        f, _ = QFileDialog.getOpenFileName(d, "Choose a picture", str(Path.home()), "Pictures (*.svg *.png *.jpg *.webp)")
+        if f:
+            got.append(f)
+            d.accept()
+    v.addWidget(find)
+    v.addWidget(lst, 1)
+    h = QHBoxLayout()
+    h.addWidget(button("A picture of mine...", file, icon="folder"))
+    h.addStretch(1)
+    h.addWidget(button("Cancel", d.reject))
+    v.addLayout(h)
+    return got[0] if d.exec() and got else None

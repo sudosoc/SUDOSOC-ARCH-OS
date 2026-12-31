@@ -170,6 +170,9 @@ def main():
     plate = mark_flat("#F4F1EA" if t["dark"] else "#23272E", c["line"])
     for n in ("sudosoc-app", "start-here", "start-here-kde", "start-here-kde-plasma", "sudosoc", "distributor-logo", "distributor-logo-archlinux", "archlinux-logo", "kde"):
         write(d / f"apps/{n}.svg", f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 -60 1440 1440">{plate}</svg>\n')
+    # the button of the drawer: apps/common/dock.py draws the others like it
+    write(d / "apps/sudosoc-drawer.svg", f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M15,5 H59 V49 L49,59 H5 V15 Z" fill="{c["surface2"]}" stroke="{c["border"]}" stroke-width="1.2"/>'
+          f'<path d="M5,15 L15,5 M49,59 L59,49" stroke="{c["line"]}" stroke-width="2.4"/><g transform="translate(13.4 13.4) scale(1.55)"><path fill="{c["text"]}" d="{OWN["dots"].split("|")[2]}"/><path fill="{c["line"]}" d="{OWN["dots"].split("|")[3]}"/></g></svg>\n')
     for fn, names in FOLDERS.items():
         for n in names.split():
             write(d / f"places/{n}.svg", folder(k, fn))

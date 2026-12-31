@@ -94,15 +94,29 @@ class Hints(QObject):
 GLYPHS = {}
 
 
+def read_glyphs():
+    if not GLYPHS:
+        import re
+        f = next((p for p in (Path("/usr/share/sudosoc/shell/common/glyphs.js"), Path(__file__).resolve().parents[1].parent / "branding/shell/common/glyphs.js") if p.exists()), None)
+        GLYPHS.update(re.findall(r'"([\w-]+)": "([^"]*)"', f.read_text()) if f else {"": ""})
+    return GLYPHS
+
+
+def glyph_svg(name, color, hot, weight=1.9):
+    """The shapes of a glyph, on its 24 grid, for a drawing of ours."""
+    read_glyphs()
+    a, b, fill, red = (GLYPHS.get(name, "").split("|") + ["", "", ""])[:4]
+    st = f'fill="none" stroke-width="{weight}" stroke-linecap="square" stroke-miterlimit="8"'
+    return (f'<path d="{fill}" fill="{color}" fill-rule="evenodd"/><path d="{red}" fill="{hot}"/>'
+            f'<path d="{a}" stroke="{color}" {st}/><path d="{b}" stroke="{hot}" {st}/>')
+
+
 def glyph(name, size=18, color=None, weight=1.9, hot=None):
     """One of the line glyphs of branding/shell/common/glyphs.js, as an icon."""
-    import re
     from PyQt6.QtCore import QByteArray
     from PyQt6.QtGui import QPixmap
     from PyQt6.QtSvg import QSvgRenderer
-    if not GLYPHS:
-        f = next((p for p in (Path("/usr/share/sudosoc/shell/common/glyphs.js"), Path(__file__).resolve().parents[1].parent / "branding/shell/common/glyphs.js") if p.exists()), None)
-        GLYPHS.update(re.findall(r'"([\w-]+)": "([^"]*)"', f.read_text()) if f else {"": ""})
+    read_glyphs()
     out = QIcon()
     for mode, c in ((QIcon.Mode.Normal, color or PAL["text"]), (QIcon.Mode.Disabled, PAL["muted"])):
         # lines, red lines, filled, red filled: see glyphs.js. On white, no red.

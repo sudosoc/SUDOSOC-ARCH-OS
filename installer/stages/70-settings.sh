@@ -82,7 +82,7 @@ _settings_tools() {
 # pacman builds it again when Qt or KDE change under it.
 _settings_bridges() {
     local k to=/usr/lib/sudosoc/bridge
-    for k in kcm:settings term:terminal; do
+    for k in kcm:settings term:terminal glass:glass; do
         run sudo install -d -m 755 "$to/${k%:*}"
         run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/apps/${k#*:}/bridge/* '$to/${k%:*}/'"
     done
@@ -445,6 +445,19 @@ _settings_extras() {
     run sudo install -m 755 "$SUDOSOC_ROOT/apps/common/inspect_file.py" /usr/local/bin/sudosoc-inspect
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-share" /usr/local/bin/sudosoc-share
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-lock" /usr/local/bin/sudosoc-lock
+    run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-drawer" /usr/local/bin/sudosoc-drawer
+    write_root_file /usr/share/applications/sudosoc-drawer.desktop <<'EOS'
+[Desktop Entry]
+Type=Application
+Name=Programs
+Name[ar]=البرامج
+Comment=Everything on this machine, in folders
+Exec=sudosoc-drawer
+Icon=sudosoc-drawer
+NoDisplay=true
+StartupNotify=false
+EOS
+    [[ "${DRY_RUN:-0}" == "1" ]] || sudo /usr/lib/sudosoc/build-bridges glass || warn "The glass behind the drawer could not be built, so it comes without blur."
     run sudo install -d -m 755 /usr/lib/sudosoc/welcome /usr/share/kio/servicemenus /usr/share/templates
     run sudo install -m 755 "$SUDOSOC_ROOT/apps/welcome/welcome.py" /usr/lib/sudosoc/welcome/welcome.py
     run sudo ln -sf /usr/lib/sudosoc/welcome/welcome.py /usr/local/bin/sudosoc-welcome

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as C
 import org.kde.kirigami as Kirigami
@@ -207,18 +208,37 @@ Item {
             }
         }
     ]
-    Rectangle { anchors.fill: parent; color: "#000000"; opacity: .42 * Math.min(1, sheet.rise) }
+    Rectangle { anchors.fill: parent; color: sheet.cfg.behind === "deep" ? Skin.bg : "#000000"; opacity: ({ dim: .42, blur: .3, deep: .9, clear: 0 }[sheet.cfg.behind] ?? .42) * Math.min(1, sheet.rise) }
+    // KWin blurs whole parts at once, so it is asked when the sheet has nearly
+    // come, and let go as soon as it leaves.
+    Loader { id: pane; active: sheet.cfg.behind === "blur" || (sheet.cfg.body || "solid") !== "solid"; source: "Pane.qml" }
+    readonly property bool blurs: up && rise > .3
+    onBlursChanged: glaze()
+    function glaze() {
+        const w = sheet.Window.window;
+        if (!pane.item || !w) return;
+        if (!blurs) pane.item.all(w, false);
+        else if (sheet.cfg.behind === "blur") pane.item.all(w, true);
+        else pane.item.part(w, true, (sheet.width - body.fullW) / 2, sheet.height - body.gap - body.fullH, body.fullW, body.fullH, 20);
+    }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: sheet.close(); onWheel: e => e.accepted = true }
 
     Item {
         id: body
-        readonly property real fullW: Math.min(sheet.width - 60, sheet.cfg.wide || 1120)
-        readonly property real fullH: Math.min(sheet.height - 70, sheet.cfg.tall || 680)
+        readonly property real fullW: sheet.cfg.fill ? sheet.width - 24 : Math.min(sheet.width - 60, sheet.cfg.wide || 1120)
+        readonly property real fullH: sheet.cfg.fill ? sheet.height - 52 : Math.min(sheet.height - 70, sheet.cfg.tall || 680)
+        readonly property int gap: 8
         width: sheet.from.width + (fullW - sheet.from.width) * sheet.side
         height: Math.max(40, sheet.from.height + (fullH - sheet.from.height) * sheet.rise)
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 }
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: gap }
         opacity: Math.min(1, sheet.side * 3)
-        Plate { anchors.fill: parent; cut: 20; fill: Skin.surface; line: Skin.border }
+        Plate {
+            anchors.fill: parent; cut: 20
+            // By day glass has to stay lighter than what is behind it.
+            fill: sheet.cfg.body === "glass" ? Qt.alpha(Skin.surface, .62) : sheet.cfg.body === "frost" ? Qt.alpha(Skin.surface2, .38) : Skin.surface
+            line: sheet.cfg.body === "frost" ? "#59FFFFFF" : Skin.border
+        }
+        Rectangle { visible: (sheet.cfg.body || "solid") !== "solid"; x: 21; y: 1; width: parent.width - 22; height: 1; color: "#FFFFFF"; opacity: .22 }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: { pop.shut(); if (sheet.inside) { sheet.inside = null; sheet.trail = [] } } }
         DropArea { anchors.fill: parent; enabled: sheet.held !== null; onDropped: if (!sheet.now && sheet.held) sheet.move(sheet.held, "") }
 

@@ -3,7 +3,7 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QAbstractItemView, QCheckBox, QFrame, QGridLayout, QListWidget, QListWidgetItem, QMessageBox
 
 import dock
-from parts import Choices, Page, Slide, button
+from parts import Choices, Keys, Page, Slide, button, choose_glyph
 from sudosoc_skin import muted
 
 HOW = (("behind", "steps behind windows that need the room"), ("auto", "hidden until I touch the bottom edge, in the middle"), ("always", "always there; windows stop above it"))
@@ -12,8 +12,12 @@ LOOK = (("shape", "Shape", (("plate", "Plate with cut corners"), ("round", "Roun
         ("mark", "What is running", (("line", "A line under it"), ("frame", "A frame around it"), ("block", "A red block behind it"), ("none", "Nothing"))),
         ("side", "Place", (("middle", "In the middle"), ("left", "At the left"), ("right", "At the right"))),
         ("gap", "Between icons", ((0, "Close"), (1, "Normal"), (2, "Wide"), (3, "Very wide"))))
-PIECES = (("drawer", "The programs button", "Stretches the dock into every program"), ("plus", "The + at the end", "Adds programs, folders and actions"), ("trash", "Trash", ""),
+PIECES = (("drawer", "The drawer and its button", "Stretches the dock into every program"), ("plus", "The + at the end", "Adds programs, folders and actions"), ("trash", "Trash", ""),
           ("windows", "List of open windows", ""), ("desktops", "Desktops", ""), ("clock", "A clock", ""))
+BUTTON = (("where", "The button stands", (("among", "Among the programs: drag it anywhere"), ("first", "At the left end"), ("last", "At the right end"))),
+          ("face", "It is", (("plate", "On a plate"), ("bare", "Bare, the picture alone"), ("full", "On red"))))
+SHOW = (("behind", "The screen behind", (("dim", "Goes darker"), ("blur", "Goes out of focus"), ("deep", "Goes away"), ("clear", "Stays as it is"))),
+        ("body", "The drawer is", (("solid", "Solid"), ("glass", "Dark glass"), ("frost", "Clear glass, with a bright edge"))))
 DRAWER = (("open", "It opens on", (("folders", "Folders"), ("all", "Every program, A to Z"))), ("motion", "It comes", (("stretch", "Stretching out of the dock"), ("rise", "Rising from below"), ("none", "At once"))))
 KEY = Qt.ItemDataRole.UserRole
 
@@ -61,9 +65,19 @@ class Dock(Page):
         self.how = Choices((("hide", "It is", HOW),), lambda _k, v: self.told(dock.hide(v)))
         c.v.addLayout(self.how)
 
-        c = self.drawn = self.card("The drawer", "The button with nine squares, or Meta+A. Drag a program onto another there to make a folder; right-click for the rest.")
+        c = self.held = self.card("The button of the drawer", "Among the programs it is one of them, so it is dragged like them, here or on the dock itself.")
+        self.where = Choices(BUTTON, lambda k, v: self.told(bool(dock.button(v)) if k == "where" else dock.drawer(face=v)), 2)
+        c.v.addLayout(self.where)
+        self.key = Keys("drawer", self)
+        c.row(button("Another picture...", self.glyph, icon="image"), self.key)
+        c = self.drawn = self.card("The drawer", "Drag a program onto another there to make a folder; right-click for the rest.")
         self.open = Choices(DRAWER, lambda k, v: self.told(dock.drawer(**{k: v})), 2)
         c.v.addLayout(self.open)
+        self.show_ = Choices(SHOW, lambda k, v: self.told(dock.drawer(**{k: v})), 2)
+        c.v.addLayout(self.show_)
+        self.fill_ = QCheckBox("Over the whole screen")
+        self.fill_.clicked.connect(lambda on: self.told(dock.drawer(fill=on)))
+        c.add(self.fill_)
         self.slides = {}
         for k, name, a, b, step in (("icon", "Icons", 40, 96, 4), ("wide", "Width", 640, 1900, 20), ("tall", "Height", 420, 1040, 20)):
             self.slides[k] = Slide(name, a, b, lambda v, k=k: self.told(dock.drawer(**{k: v})), step=step)
@@ -110,7 +124,12 @@ class Dock(Page):
         for k, b in self.ticks.items():
             b.setChecked(there.get(k) is not None)
         self.drawn.setEnabled(own is not None)
+        self.held.setEnabled(own is not None)
         if own:
+            self.where.put({"where": dock.button() or "among", "face": own["face"]})
+            self.key.put()
+            self.show_.put(own)
+            self.fill_.setChecked(own["fill"])
             self.open.put(own)
             for k, w in self.slides.items():
                 w.put(own[k])
@@ -150,6 +169,11 @@ class Dock(Page):
     def pick(self, kind):
         if dock.pick(kind, self):
             self.told(True)
+
+    def glyph(self):
+        g = choose_glyph(self, (dock.drawer() or dock.DRAWER)["glyph"])
+        if g:
+            self.told(dock.drawer(glyph=g))
 
     def unfold(self):
         if QMessageBox.question(self, "The drawer", "Put every program back in the folder for its kind, and take away the folders you made?") == QMessageBox.StandardButton.Yes:
