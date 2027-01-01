@@ -52,6 +52,7 @@ fi
 if [[ "$group" == desktop ]] && compgen -G '/dev/dri/*' >/dev/null; then
     echo "== a real session"
     docker exec "$box" pacman -S --noconfirm --needed wayland plasma-wayland-protocols gcc spectacle >/dev/null
+    docker exec "$box" chmod 666 /dev/udmabuf || true      # at the start systemd gave it to a group of its own
     as bash tests/session.sh /home/tester/pictures || bad=1
     docker cp "$box:/home/tester/pictures" . >/dev/null || true
 fi

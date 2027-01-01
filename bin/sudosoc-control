@@ -188,9 +188,14 @@ def keyboard(on=None):
     if on and not out("kreadconfig6", "--file", "kwinrc", "--group", "Wayland", "--key", "VirtualKeyboardMode"):
         put("VirtualKeyboardMode", "2")
     run("busctl", "--user", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure")
-    for _ in range(30):
+    # KWin listens for that one word to change, and now and then does not hear it.
+    for n in range(90):
         if bus(*VK, "available") == on:
             break
+        if n in (30, 60):
+            put("InputMethod", "" if on else str(BOARD))
+            time.sleep(.3)
+            put("InputMethod", str(BOARD) if on else "")
         time.sleep(.1)
     else:
         return False
@@ -331,11 +336,15 @@ def main(a):
         return 0 if night(on) else 1
     elif c == "keyboard" and x[:1] == ["when"] and (len(x) == 1 or x[1] in WHEN):
         print(keyboard_when()) if len(x) == 1 else keyboard_when(x[1])
+        return 0
     elif c == "keyboard" and x[:1] == ["languages"]:
         if any(not re.fullmatch(r"[a-z]{2,3}_[A-Z]{2}", i) for i in x[1:]):
             print("A language is written as en_US.", file=sys.stderr)
             return 2
-        print(" ".join(keyboard_languages())) if len(x) == 1 else keyboard_languages(x[1:])
+        if len(x) == 1:
+            print(" ".join(keyboard_languages()))
+            return 0
+        return 0 if keyboard_languages(x[1:]) else 1
     elif c == "keyboard" and x in (["on"], ["off"]):
         return 0 if keyboard(on) else 1
     elif c == "power" and x and x[0] in NAMES.values():
