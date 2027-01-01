@@ -64,7 +64,7 @@ Item {
                 TextInput {
                     id: who
                     anchors { fill: parent; leftMargin: 58; rightMargin: 16 } verticalAlignment: TextInput.AlignVCenter; clip: true
-                    color: Skin.text; font.family: Skin.body; font.pixelSize: 19; focus: true
+                    color: Skin.text; font.family: Skin.body; font.pixelSize: 20; focus: true
                     onTextChanged: nm.card.door.typed(text)
                     onAccepted: if (nm.card.secret) nm.card.secret.input.forceActiveFocus()
                     Component.onCompleted: forceActiveFocus()

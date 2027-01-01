@@ -17,7 +17,7 @@ PlasmoidItem {
     toolTipSubText: [s.wired || s.wifi.name || "Not connected", snd.item && snd.item.there ? "Sound " + (snd.item.muted ? "off" : snd.item.level + " %") : "", s.battery ? "Battery " + s.battery.level + " %" : ""].filter(x => x).join("\n")
     readonly property var cfg: Plasmoid.configuration
     readonly property var none: ({ have: false, on: false })
-    property var s: ({ wifi: { have: false, on: false, name: "" }, wired: "", blue: none, sound: { have: false, level: 0 }, mic: { have: false }, bright: { have: false, level: 0 }, night: none, dark: { have: false, on: true }, power: { have: false, all: [] }, plane: none, vpn: [], battery: null })
+    property var s: ({ wifi: { have: false, on: false, name: "" }, wired: "", blue: none, sound: { have: false, level: 0 }, mic: { have: false }, bright: { have: false, level: 0 }, night: none, keyboard: none, dark: { have: false, on: true }, power: { have: false, all: [] }, plane: none, vpn: [], battery: null })
     property string mode: ""
     property string busy: ""                 // the tile that is changing
     property string note: ""
@@ -84,6 +84,7 @@ PlasmoidItem {
         vpn: { name: "VPN", glyph: "key", have: s.vpn.length > 0, on: s.vpn.some(v => v.on), says: (s.vpn.find(v => v.on) || { name: "Off" }).name, more: "vpn", act: () => { const v = s.vpn.find(v => v.on) || s.vpn[0]; set("vpn", "vpn " + quote(v.id) + (v.on ? " off" : " on")) } },
         power: { name: "Power", glyph: "bolt", have: s.power.have, on: s.power.now === "performance", says: ({ saver: "Saver", balanced: "Balanced", performance: "Performance" })[s.power.now] || "", more: "power", act: () => { const l = s.power.all; set("power", "power " + l[(l.indexOf(s.power.now) + 1) % l.length]) } },
         night: { name: "Night light", glyph: "moon", have: s.night.have, on: s.night.on, says: s.night.on ? "Warm in the evening" : "Off", act: () => set("night", "night " + (s.night.on ? "off" : "on")) },
+        keyboard: { name: "Keyboard", glyph: "keyboard", have: !!s.keyboard && s.keyboard.have, on: !!s.keyboard && s.keyboard.on, says: s.keyboard && s.keyboard.on ? "On the screen" : "Off", act: () => { set("keyboard", "keyboard " + (s.keyboard.on ? "off" : "on")); root.expanded = false } },
         dark: { name: "Dark", glyph: "contrast", have: s.dark.have, on: s.dark.on, says: s.dark.on ? "By night" : "By day", act: () => set("dark", s.dark.on ? "day" : "dark") },
         plane: { name: "Plane", glyph: "plane", have: s.plane.have, on: s.plane.on, says: s.plane.on ? "No radio" : "Off", act: () => set("plane", "plane " + (s.plane.on ? "off" : "on")) },
         mic: { name: "Microphone", glyph: s.mic.muted ? "mic-off" : "mic", have: s.mic.have, on: !s.mic.muted, says: s.mic.muted ? "Nobody hears you" : "On", act: () => set("mic", "mic " + (s.mic.muted ? "on" : "off")) },

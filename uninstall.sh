@@ -106,6 +106,7 @@ FILES=(
     /usr/local/bin/sudosoc-welcome
     /usr/local/bin/systemsettings
     /usr/local/share/applications/systemsettings.desktop
+    /usr/local/share/applications/org.kde.plasma.keyboard.desktop
     /usr/share/applications/sudosoc-welcome.desktop
     /etc/xdg/autostart/sudosoc-welcome.desktop
     /usr/share/kio/servicemenus/sudosoc-open.desktop

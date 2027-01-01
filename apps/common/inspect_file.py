@@ -138,7 +138,7 @@ class Inspect(QWidget):
         for tone, says in r["notes"] or [("ok", "Its name and its content agree. That does not make it safe, only unsurprising.")]:
             w = QLabel(says)
             w.setWordWrap(True)
-            w.setFont(skin.head_font(11.5))
+            w.setFont(skin.head_font(11))
             w.setStyleSheet(f"color:{skin.PAL[dict(ok='success', warn='warning', bad='error')[tone]]};")
             self.sv.insertWidget(at, w)
             at += 1

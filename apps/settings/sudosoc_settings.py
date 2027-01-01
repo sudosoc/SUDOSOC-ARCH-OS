@@ -181,7 +181,7 @@ class Settings(QWidget):
         tv = QVBoxLayout()
         tv.setSpacing(0)
         self.h_title = QLabel()
-        self.h_title.setFont(skin.head_font(17))
+        self.h_title.setFont(skin.head_font(16))
         self.h_about = skin.muted("")
         tv.addWidget(self.h_title)
         tv.addWidget(self.h_about)

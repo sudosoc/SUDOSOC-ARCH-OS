@@ -170,7 +170,7 @@ class Tabs(Bar):
         self.spots = []
         p.save()
         p.setClipRect(QRectF(0, 0, room, H))
-        f = head_font(10)
+        f = head_font(10.5)
         order = [i for i in range(len(self.items)) if i != self.now] + ([self.now] if self.now < len(self.items) else [])
         for i in order:
             it, x = self.items[i], i * w - self.shift

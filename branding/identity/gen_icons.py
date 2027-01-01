@@ -66,7 +66,8 @@ OURS = dict(x.split(":") for x in """add:plus check:tick close:cancel edit:edit 
  text_fields:text link:link bluetooth:bluetooth volume_up:volume volume_down:volume-low volume_mute:volume-low volume_off:volume-off mic:mic mic_off:mic-off brightness_7:sun brightness_5:sun light_mode:sun airplanemode_inactive:plane notifications:bell notifications_off:bell-off
  calendar_month:calendar cloud:cloud call:phone mail:mail print:print content_copy:copy file_copy:copy home:home warning:warning error:warning info:info help:help mop:broom bookmark:book apps:apps menu:menu thermostat:pulse""".split())
 # What the table gets wrong, by name.
-NAMED = dict(x.split(":") for x in """player-volume-muted:volume-off notification-disabled:bell-off gtk-cancel:cancel gtk-close:cancel gtk-quit:logout gtk-ok:tick gtk-yes:tick gtk-apply:tick gtk-no:cancel gtk-stop:stop gtk-add:plus gtk-edit:edit gtk-clear:broom
+NAMED = dict(x.split(":") for x in """keyboard-enter:enter keyboard-caps-locked:caps keyboard-caps-enabled:caps keyboard-caps-disabled:caps input-keyboard-virtual-hide:down globe:globe edit-clear-locationbar-rtl:erase
+ player-volume-muted:volume-off notification-disabled:bell-off gtk-cancel:cancel gtk-close:cancel gtk-quit:logout gtk-ok:tick gtk-yes:tick gtk-apply:tick gtk-no:cancel gtk-stop:stop gtk-add:plus gtk-edit:edit gtk-clear:broom
  preferences-system-search:search system-users:users user-group-new:users user-group-properties:users user-group-delete:users system-hibernate:hibernate system-suspend-hibernate:hibernate system-switch-user:switch input-keyboard-virtual:keyboard weather-clear:sun weather-clouds:cloud
  night-light:moon redshift-status-on:moon preferences-desktop-theme-dark:moon""".split())
 OWN = dict(re.findall(r'"([\w-]+)": "([^"]*)"', next(p for p in (HERE.parent / "shell/common/glyphs.js", Path("/usr/share/sudosoc/shell/common/glyphs.js")) if p.exists()).read_text()))
@@ -85,8 +86,9 @@ def head(defs, body):
 def folder(k, subject=None, tint=None, plain=None):
     base = tint or mix(k.c["deep"], "#4F86D6", .34)
     back, a, b = mix(base, "#000000", .42), mix(base, "#FFFFFF", .16), mix(base, "#000000", .34)
-    s = (k.under(rx=25) + k.p("M4,14 L9,9 H25 L30,15 H60 V52 H4 Z", back) + k.p("M8,19 H56 V30 H8 Z", "W")
-         + k.p("M4,23 H60 V47 L52,55 H4 Z", "url(#f)", "#FFFFFF33", 1) + k.p("M60,41 V47 L52,55 H46 Z", k.line))
+    s = (k.under(rx=25) + k.p("M4,15 A5,5 0 0 1 9,10 H23 Q26,10 28,12.4 L30.4,15 H55 A5,5 0 0 1 60,20 V46 A6,6 0 0 1 54,52 H10 A6,6 0 0 1 4,46 Z", back) + k.r(8, 18.5, 48, 14, "W", 2)
+         + k.p("M4,28 A5,5 0 0 1 9,23 H55 A5,5 0 0 1 60,28 V49 A6,6 0 0 1 54,55 H10 A6,6 0 0 1 4,49 Z", "url(#f)", "#FFFFFF33", 1)
+         + k.p("M60,40 V49 A6,6 0 0 1 54,55 H45 Z", k.line))
     if subject:
         # what the folder is for, standing in front of it
         s += f'<g transform="translate(17 23.5) scale(.53)">{subject(k)}</g>'

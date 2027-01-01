@@ -213,6 +213,17 @@ exec /usr/local/bin/sudosoc-settings "${1#systemsettings://}"
 EOS
     run sudo chmod 755 /usr/local/bin/systemsettings
     run sudo install -d -m 755 /usr/local/share/applications
+    # Plasma's on-screen keyboard, with the looks of ours (gen_shell.py)
+    write_root_file /usr/local/share/applications/org.kde.plasma.keyboard.desktop <<'EOS'
+[Desktop Entry]
+Type=Application
+Name=SUDOSOC Keyboard
+Comment=A keyboard on the screen
+Icon=input-keyboard-virtual
+Exec=env QML_IMPORT_PATH=/usr/share/sudosoc/keyboard plasma-keyboard
+X-KDE-Wayland-VirtualKeyboard=true
+NoDisplay=true
+EOS
     write_root_file /usr/local/share/applications/systemsettings.desktop <<'EOS'
 [Desktop Entry]
 Type=Application

@@ -11,6 +11,7 @@ sudosoc-control - the switches one reaches for every day, in one place.
   sudosoc-control night on|off         warmer light in the evening
   sudosoc-control power saver|balanced|performance
   sudosoc-control vpn NAME on|off
+  sudosoc-control keyboard on|off      a keyboard on the screen; with it on, a touch on a field brings it up
   sudosoc-control day|dark             the theme's other half (asks for the password)
 
 The control centre on the bar shows the same, and needs no typing.
@@ -20,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -161,6 +163,36 @@ def night(on=None):
     return run("busctl", "--user", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure").returncode == 0
 
 
+VK = ("org.kde.KWin", "/VirtualKeyboard", "org.kde.kwin.VirtualKeyboard")
+BOARD = Path("/usr/local/share/applications/org.kde.plasma.keyboard.desktop")
+
+
+def keyboard(on=None):
+    """Plasma's keyboard, which writes through an input method. Every key of the
+    real keyboard goes through that too, so it is there only for who asks."""
+    if on is None:
+        v = bus(*VK, "available", "visible")
+        return {"have": isinstance(v, list) and BOARD.exists() and Path("/usr/bin/plasma-keyboard").exists(), "on": isinstance(v, list) and bool(v[0])}
+    put = lambda k, v: run("kwriteconfig6", "--notify", "--file", "kwinrc", "--group", "Wayland", "--key", k, v)
+    # holding a letter repeats it, as everywhere, and the board is as wide as it is useful
+    for k, v in (("diacriticsPopupEnabled", "false"), ("panelFillScreenWidth", "false"), ("enabledLocales", "en_US,ar_AR")):
+        if not out("kreadconfig6", "--file", "plasmakeyboardrc", "--group", "General", "--key", k):
+            run("kwriteconfig6", "--file", "plasmakeyboardrc", "--group", "General", "--key", k, v)
+    put("InputMethod", str(BOARD) if on else "")
+    put("VirtualKeyboardEnabled", "true" if on else "false")
+    run("busctl", "--user", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure")
+    for _ in range(30):
+        if bus(*VK, "available") == on:
+            break
+        time.sleep(.1)
+    else:
+        return False
+    if on:
+        time.sleep(.6)                       # its window has to be there before it can be shown
+        run("busctl", "--user", "call", *VK, "forceActivate")
+    return True
+
+
 # -------------------------------------------------------------------- power
 PP = ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles", "org.freedesktop.UPower.PowerProfiles")
 NAMES = {"power-saver": "saver", "balanced": "balanced", "performance": "performance"}
@@ -191,7 +223,7 @@ def dark():
 
 def state():
     from concurrent.futures import ThreadPoolExecutor
-    ask = {"wifi": wifi, "blue": lambda: blue()[0], "sound": sound, "mic": lambda: sound("@DEFAULT_AUDIO_SOURCE@"), "screens": screens, "night": night, "power": power, "vpn": vpns}
+    ask = {"wifi": wifi, "blue": lambda: blue()[0], "sound": sound, "mic": lambda: sound("@DEFAULT_AUDIO_SOURCE@"), "screens": screens, "night": night, "keyboard": keyboard, "power": power, "vpn": vpns}
     with ThreadPoolExecutor(len(ask)) as p:
         r = {k: p.submit(f) for k, f in ask.items()}
         r = {k: f.result() for k, f in r.items()}
@@ -224,7 +256,7 @@ def main(a):
         s = state()
         yes = lambda b: "on" if b else "off"
         print(f"  network     {s['wired'] or s['wifi']['name'] or 'not connected'}")
-        for k, n in (("wifi", "wifi"), ("blue", "bluetooth"), ("night", "night"), ("plane", "plane")):
+        for k, n in (("wifi", "wifi"), ("blue", "bluetooth"), ("night", "night"), ("keyboard", "keyboard"), ("plane", "plane")):
             if s[k]["have"]:
                 print(f"  {n:<12}{yes(s[k]['on'])}")
         if s["sound"]["have"]:
@@ -272,6 +304,8 @@ def main(a):
         return 0 if bright(int(x[0])) else 1
     elif c == "night" and x in (["on"], ["off"]):
         return 0 if night(on) else 1
+    elif c == "keyboard" and x in (["on"], ["off"]):
+        return 0 if keyboard(on) else 1
     elif c == "power" and x and x[0] in NAMES.values():
         r = run("busctl", "set-property", *PP, "ActiveProfile", "s", next(k for k, v in NAMES.items() if v == x[0]))
     elif c == "vpn" and len(x) == 2:

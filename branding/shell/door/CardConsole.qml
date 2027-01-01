@@ -7,7 +7,7 @@ Card {
     secret: field
     readonly property string mono: "JetBrains Mono"
     keysY: box.y + box.height + 26
-    component Line: Text { color: Skin.text; font.family: c.mono; font.pixelSize: 19; textFormat: Text.PlainText }
+    component Line: Text { color: Skin.text; font.family: c.mono; font.pixelSize: 20; textFormat: Text.PlainText }
     property int beats: 0
     onBeat: w => { if (w === "more") beats++ }
     Glass {

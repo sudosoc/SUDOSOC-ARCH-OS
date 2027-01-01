@@ -53,7 +53,7 @@ Card {
             Card.Head { text: Qt.formatTime(c.now, "hh"); font.pixelSize: c.below ? 170 : 270; height: font.pixelSize * .94; verticalAlignment: Text.AlignVCenter }
             Card.Head { text: Qt.formatTime(c.now, "mm"); font.pixelSize: c.below ? 170 : 270; height: font.pixelSize * .94; verticalAlignment: Text.AlignVCenter; color: Skin.line }
             Item { width: 1; height: 20 }
-            Card.Body { text: c.day; font.pixelSize: 21; color: Skin.text }
+            Card.Body { text: c.day; font.pixelSize: 20; color: Skin.text }
         }
         Column {                                         // on the right one: you
             id: me

@@ -8,7 +8,9 @@ SHAPE = """\
 button, entry, spinbutton, combobox button, tab, row.activatable, .card, menuitem, modelbutton { border-radius: %(rb)dpx; }
 menu, .menu, .context-menu, popover contents, popover.background contents, tooltip { border-radius: %(rc)dpx; }
 radio, switch, switch slider, scale slider, scrollbar slider, spinner, .circular, avatar { border-radius: 9999px; }
-window.csd, window.csd decoration, headerbar, .titlebar { border-radius: 0; }
+window.csd:not(.maximized):not(.fullscreen):not(.tiled), window.csd:not(.maximized):not(.fullscreen):not(.tiled) decoration { border-radius: %(rw)dpx; }
+window.csd:not(.maximized):not(.fullscreen):not(.tiled) headerbar.titlebar { border-radius: %(rw)dpx %(rw)dpx 0 0; }
+window.maximized, window.fullscreen, window.tiled, window.maximized .titlebar, window.tiled .titlebar { border-radius: 0; }
 """ % FORM
 
 

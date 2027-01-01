@@ -19,7 +19,7 @@ class Security(Page):
         v = QVBoxLayout()
         v.setSpacing(2)
         self.mode = QLabel("...")
-        self.mode.setFont(head_font(19))
+        self.mode.setFont(head_font(21))
         v.addWidget(self.mode)
         self.says = muted("")
         self.says.setWordWrap(True)

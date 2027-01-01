@@ -1,0 +1,4 @@
+module org.kde.plasma.keyboard.lib
+singleton BreezeConstants 1.0 BreezeConstants.qml
+BreezeKeyPanel 1.0 BreezeKeyPanel.qml
+BreezePopup 1.0 BreezePopup.qml

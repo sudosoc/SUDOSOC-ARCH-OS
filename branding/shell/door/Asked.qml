@@ -34,8 +34,8 @@ Item {
                     Glyph { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 26; height: 26; name: r.modelData.id === "new" ? "plus" : "user"; color: r.containsMouse ? Skin.seltext : Skin.text }
                     Column {
                         x: 58; anchors.verticalCenter: parent.verticalCenter
-                        Text { text: r.modelData.name; textFormat: Text.PlainText; color: r.containsMouse ? Skin.seltext : Skin.text; font.family: Skin.head; font.pixelSize: 17; font.weight: Font.DemiBold }
-                        Text { text: r.modelData.where; textFormat: Text.PlainText; color: Skin.muted; font.family: Skin.body; font.pixelSize: 13 }
+                        Text { text: r.modelData.name; textFormat: Text.PlainText; color: r.containsMouse ? Skin.seltext : Skin.text; font.family: Skin.head; font.pixelSize: 16; font.weight: Font.DemiBold }
+                        Text { text: r.modelData.where; textFormat: Text.PlainText; color: Skin.muted; font.family: Skin.body; font.pixelSize: 14 }
                     }
                 }
             }

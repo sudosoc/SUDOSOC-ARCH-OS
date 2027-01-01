@@ -94,7 +94,7 @@ Item {
             Text {
                 visible: !root.all; anchors.centerIn: parent
                 text: root.remaining; color: Skin.text
-                font.family: Skin.head; font.pixelSize: 58; font.weight: Font.DemiBold
+                font.family: Skin.head; font.pixelSize: 58; font.weight: Font.DemiBold   // its own: the count inside the ring
             }
         }
         Text {

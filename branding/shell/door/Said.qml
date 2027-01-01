@@ -5,6 +5,6 @@ import "skin.js" as Skin
 Text {
     required property var door
     height: 22; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: door.note
-    color: door.bad ? Skin.text : Skin.warning; font.family: Skin.body; font.pixelSize: 15; font.weight: door.bad ? Font.DemiBold : Font.Normal
+    color: door.bad ? Skin.text : Skin.warning; font.family: Skin.body; font.pixelSize: 14; font.weight: door.bad ? Font.DemiBold : Font.Normal
     style: Text.Raised; styleColor: "#66000000"
 }

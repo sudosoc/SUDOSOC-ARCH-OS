@@ -30,7 +30,7 @@ Item {
         Glyph { visible: b.glyph !== ""; anchors.verticalCenter: parent.verticalCenter; width: b.side * .44; height: width; name: b.glyph; color: b.warm ? "#FFFFFF" : Skin.text }
         Text { visible: b.words !== ""; anchors.verticalCenter: parent.verticalCenter; text: b.words; color: b.warm ? "#FFFFFF" : Skin.text; font.family: Skin.head; font.pixelSize: b.side < 50 ? 15 : 17; font.weight: Font.DemiBold }
     }
-    Text { visible: b.under !== ""; anchors.horizontalCenter: parent.horizontalCenter; y: b.side + 8; text: b.under; color: tap.containsMouse ? Skin.text : Skin.muted; font.family: Skin.body; font.pixelSize: 13 }
+    Text { visible: b.under !== ""; anchors.horizontalCenter: parent.horizontalCenter; y: b.side + 8; text: b.under; color: tap.containsMouse ? Skin.text : Skin.muted; font.family: Skin.body; font.pixelSize: 14 }
     MouseArea { id: tap; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.clicked() }
     Hint { text: b.label; visible: b.label !== "" && tap.containsMouse }
 }

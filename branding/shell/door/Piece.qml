@@ -69,9 +69,9 @@ Item {
             readonly property int hour: (p.now.getHours() + (p.now.getMinutes() > 32 ? 1 : 0)) % 12
             readonly property string part: ["", "five past", "ten past", "quarter past", "twenty past", "twenty-five past", "half past", "twenty-five to", "twenty to", "quarter to", "ten to", "five to"][five]
             spacing: -8 * p.k
-            Head { text: "It is"; font.pixelSize: 42 * p.k; font.weight: Font.Light }
-            Head { visible: text !== ""; text: parent.part; font.pixelSize: 82 * p.k; color: p.w.ink ? p.ink : Skin.line }
-            Head { text: parent.n[parent.hour] + (parent.five === 0 ? " o'clock" : ""); font.pixelSize: 118 * p.k }
+            Head { text: "It is"; font.pixelSize: 40 * p.k; font.weight: Font.Light }
+            Head { visible: text !== ""; text: parent.part; font.pixelSize: 84 * p.k; color: p.w.ink ? p.ink : Skin.line }
+            Head { text: parent.n[parent.hour] + (parent.five === 0 ? " o'clock" : ""); font.pixelSize: 120 * p.k }
         }
     }
     Component {
@@ -109,9 +109,9 @@ Item {
         id: date
         Loader { sourceComponent: p.style === "stacked" ? tall : p.style === "chip" ? chip : line }
     }
-    Component { id: line; Row { spacing: 18 * p.k; Slash { width: 46 * p.k; height: 3 * p.k; anchors.verticalCenter: parent.verticalCenter } Head { text: p.loc.toString(p.now, "dddd, d MMMM"); font.weight: Font.Medium; font.pixelSize: 30 * p.k } } }
+    Component { id: line; Row { spacing: 18 * p.k; Slash { width: 46 * p.k; height: 3 * p.k; anchors.verticalCenter: parent.verticalCenter } Head { text: p.loc.toString(p.now, "dddd, d MMMM"); font.weight: Font.Medium; font.pixelSize: 32 * p.k } } }
     Component { id: tall; Column { spacing: -4 * p.k; Head { text: p.loc.toString(p.now, "dddd"); font.pixelSize: 54 * p.k } Head { text: p.loc.toString(p.now, "d MMMM yyyy"); font.weight: Font.Light; font.pixelSize: 32 * p.k; color: Skin.muted } } }
-    Component { id: chip; Item { implicitWidth: c.implicitWidth + 40 * p.k; implicitHeight: 48 * p.k; Slab { anchors.fill: parent; size: "card" } Head { id: c; anchors.centerIn: parent; text: p.loc.toString(p.now, "ddd d MMM"); font.pixelSize: 22 * p.k } } }
+    Component { id: chip; Item { implicitWidth: c.implicitWidth + 40 * p.k; implicitHeight: 48 * p.k; Slab { anchors.fill: parent; size: "card" } Head { id: c; anchors.centerIn: parent; text: p.loc.toString(p.now, "ddd d MMM"); font.pixelSize: 24 * p.k } } }
     Component {
         id: calendar
         Item {
@@ -122,7 +122,7 @@ Item {
             id: cal
             implicitWidth: 7 * 44 * p.k + 36 * p.k; implicitHeight: g.implicitHeight + 84 * p.k
             Slab { anchors.fill: parent }
-            Head { x: 24 * p.k; y: 16 * p.k; text: p.loc.toString(p.now, "MMMM yyyy"); font.pixelSize: 21 * p.k }
+            Head { x: 24 * p.k; y: 16 * p.k; text: p.loc.toString(p.now, "MMMM yyyy"); font.pixelSize: 20 * p.k }
             Grid {
                 id: g
                 columns: 7; x: 18 * p.k; y: 56 * p.k
@@ -153,12 +153,12 @@ Item {
                 x: 24 * p.k; y: 18 * p.k; spacing: 18 * p.k
                 Glyph { name: parent.parent.f.sky; width: 58 * p.k; height: width; weight: 1.5; color: p.ink }
                 Head { text: Math.round(parent.parent.f.now) + "°"; font.pixelSize: 54 * p.k; anchors.verticalCenter: parent.verticalCenter }
-                Column { anchors.verticalCenter: parent.verticalCenter; Body { text: line_.parent.f.says; font.pixelSize: 18 * p.k } Body { text: line_.parent.f.place; color: Skin.muted; font.pixelSize: 15 * p.k } }
+                Column { anchors.verticalCenter: parent.verticalCenter; Body { text: line_.parent.f.says; font.pixelSize: 16 * p.k } Body { text: line_.parent.f.place; color: Skin.muted; font.pixelSize: 14 * p.k } }
             }
             Row {
                 id: days
                 visible: p.style === "days"; x: 24 * p.k; y: 98 * p.k; spacing: 26 * p.k
-                Repeater { model: p.style === "days" ? days.parent.f.days : []; Column { required property var modelData; spacing: 3 * p.k; Body { text: modelData.day; color: Skin.muted; font.pixelSize: 14 * p.k } Glyph { name: modelData.sky; width: 26 * p.k; height: width; color: p.ink } Body { text: Math.round(modelData.high) + "° " + Math.round(modelData.low) + "°"; font.pixelSize: 15 * p.k } } }
+                Repeater { model: p.style === "days" ? days.parent.f.days : []; Column { required property var modelData; spacing: 3 * p.k; Body { text: modelData.day; color: Skin.muted; font.pixelSize: 14 * p.k } Glyph { name: modelData.sky; width: 26 * p.k; height: width; color: p.ink } Body { text: Math.round(modelData.high) + "° " + Math.round(modelData.low) + "°"; font.pixelSize: 14 * p.k } } }
             }
         }
     }
@@ -173,8 +173,8 @@ Item {
             Rectangle { x: 14 * p.k; y: 14 * p.k; width: 84 * p.k; height: width; color: Skin.surface2; Glyph { anchors.centerIn: parent; name: "music"; width: 38 * p.k; height: width; color: Skin.muted } Image { anchors.fill: parent; source: med.f.art || ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize: Qt.size(168, 168) } }
             Column {
                 x: 114 * p.k; y: 14 * p.k; width: parent.width - x - 16 * p.k; spacing: 0
-                Head { width: parent.width; elide: Text.ElideRight; text: med.f.title; font.pixelSize: 19 * p.k }
-                Body { width: parent.width; elide: Text.ElideRight; text: med.f.artist; color: Skin.muted; font.pixelSize: 15 * p.k }
+                Head { width: parent.width; elide: Text.ElideRight; text: med.f.title; font.pixelSize: 20 * p.k }
+                Body { width: parent.width; elide: Text.ElideRight; text: med.f.artist; color: Skin.muted; font.pixelSize: 14 * p.k }
                 Row {
                     topPadding: 5 * p.k; spacing: 2
                     Push { width: 54 * p.k; height: 32 * p.k; glyph: "back"; label: "Previous"; onClicked: p.ask("media previous") }
@@ -189,7 +189,7 @@ Item {
         property string says
         spacing: 10 * p.k
         Glyph { name: parent.glyph; width: 26 * p.k; height: width; color: p.ink; anchors.verticalCenter: parent.verticalCenter }
-        Head { text: parent.says; font.pixelSize: 21 * p.k; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
+        Head { text: parent.says; font.pixelSize: 20 * p.k; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
     }
     Component { id: battery; Small { property bool there: p.facts.battery !== undefined && p.facts.battery !== null; glyph: p.facts.charging ? "charging" : "battery"; says: (p.facts.battery ?? 80) + "%" } }
     Component { id: network; Small { property bool there: !!p.facts.network; glyph: p.facts.wired ? "nodes" : p.facts.network === "Offline" ? "wifi-off" : "wifi"; says: p.facts.network || "Your network" } }
@@ -200,11 +200,11 @@ Item {
             Row {
                 spacing: 12 * p.k
                 Slash { width: 7 * p.k; height: 20 * p.k; color: p.facts.mode === "lab" ? Skin.warning : Skin.success; anchors.verticalCenter: parent.verticalCenter }
-                Head { text: p.facts.mode === "lab" ? "LAB" : "LOCKED"; font.pixelSize: 21 * p.k }
+                Head { text: p.facts.mode === "lab" ? "LAB" : "LOCKED"; font.pixelSize: 20 * p.k }
             }
             Body { text: (p.facts.host || "sudosoc") + (p.facts.up ? "   up " + p.facts.up : ""); color: Skin.muted; font.pixelSize: 16 * p.k }
         }
     }
-    Component { id: words; Head { text: p.w.text || "Your words"; font.pixelSize: 34 * p.k; font.family: p.style === "mono" ? "JetBrains Mono" : p.style === "body" ? Skin.body : Skin.head; font.weight: p.style === "light" ? Font.Light : Font.DemiBold } }
+    Component { id: words; Head { text: p.w.text || "Your words"; font.pixelSize: 32 * p.k; font.family: p.style === "mono" ? "JetBrains Mono" : p.style === "body" ? Skin.body : Skin.head; font.weight: p.style === "light" ? Font.Light : Font.DemiBold } }
     Component { id: logo; Image { source: p.style === "word" ? "images/lockup.svg" : "images/mark.svg"; sourceSize.height: (p.style === "word" ? 44 : 120) * p.k } }
 }

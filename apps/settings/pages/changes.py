@@ -74,7 +74,7 @@ class Changes(Page):
             d = day(e["t"])
             if d != last:
                 t = QLabel(d)
-                t.setFont(head_font(12.5))
+                t.setFont(head_font(13))
                 t.setStyleSheet(f"color:{PAL['text']}; padding-top:{10 if last else 0}px;")
                 self.rows.addWidget(t)
                 last = d

@@ -86,7 +86,7 @@ class Updates(Page):
         items = p["news"] if rows else []
         for n in items:
             t = QLabel(f"{n['date']} - {n['title']}")
-            t.setFont(head_font(11.5))
+            t.setFont(head_font(11))
             t.setWordWrap(True)
             if n["hand"]:
                 t.setText(t.text() + "   (may need you to do something first)")

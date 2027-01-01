@@ -14,8 +14,8 @@ Card {
         Behavior on y { enabled: c.door.moves; NumberAnimation { duration: 460; easing.type: Easing.OutBack; easing.overshoot: .7 } }
         Column {
             x: 48; y: 38; width: 430; spacing: 0
-            Card.Head { text: c.day; font.pixelSize: 25; font.weight: Font.Medium; color: Skin.line }
-            Card.Head { text: c.time; font.pixelSize: 122; lineHeight: .9; font.weight: Font.Medium }
+            Card.Head { text: c.day; font.pixelSize: 24; font.weight: Font.Medium; color: Skin.line }
+            Card.Head { text: c.time; font.pixelSize: 120; lineHeight: .9; font.weight: Font.Medium }
             Item { width: 1; height: 6 }
             Rectangle { width: parent.width; height: 1; color: Skin.text; opacity: .16 }
             Item { width: 1; height: 13 }

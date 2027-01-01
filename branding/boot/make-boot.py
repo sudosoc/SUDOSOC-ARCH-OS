@@ -16,7 +16,7 @@ from pathlib import Path
 import cairocffi as cairo
 
 sys.path[:0] = [str(Path(__file__).resolve().parent.parent / "identity"), "/usr/lib/sudosoc/identity"]
-from core import LEG, PLATE, SLASH, load, mix, rgb  # noqa: E402
+from core import FORM, LEG, PLATE, SLASH, load, mix, rgb  # noqa: E402
 
 
 def col(h, a=1.0):
@@ -119,12 +119,12 @@ def splash(c, style, out, H):
         s.write_to_png(str(out / f"{n}.png"))
     s, cr = surf(230 * u, 230 * u); draw_mark(cr, c, 230 * u); png(s, "mark")
     s, cr = surf(330 * u, 40 * u); draw_word(cr, c, 330 * u, c["text"], c["line"]); png(s, "word")
-    # password box: the plate, and a diamond for each character
-    w, h, k = 360 * u, 48 * u, 10 * u
+    # password box: the glass of the lock screen, and a dot for each character
+    w, h = 360 * u, 48 * u
     s, cr = surf(w, h)
-    cr.move_to(k, .5); cr.line_to(w - .5, .5); cr.line_to(w - .5, h - k); cr.line_to(w - k, h - .5); cr.line_to(.5, h - .5); cr.line_to(.5, k); cr.close_path()
-    cr.set_source_rgba(*col(c["surface"])); cr.fill_preserve(); cr.set_source_rgba(*col(c["line"])); cr.set_line_width(max(1, 1.2 * u)); cr.stroke(); png(s, "box")
-    s, cr = surf(14 * u, 14 * u); q = 7 * u; cr.move_to(q, 0); cr.line_to(2 * q, q); cr.line_to(q, 2 * q); cr.line_to(0, q); cr.close_path(); cr.set_source_rgba(*col(c["text"])); cr.fill(); png(s, "bullet")
+    rounded(cr, 1, 1, w - 2, h - 2, FORM["rc"] * u)
+    cr.set_source_rgba(*col(c["surface2"], FORM["glass"])); cr.fill_preserve(); cr.set_source_rgba(*col(c["rim"])); cr.set_line_width(max(1, 1.2 * u)); cr.stroke(); png(s, "box")
+    s, cr = surf(12 * u, 12 * u); cr.arc(6 * u, 6 * u, 5 * u, 0, 2 * math.pi); cr.set_source_rgba(*col(c["text"])); cr.fill(); png(s, "bullet")
     # Status lines are pictures too: the initramfs carries no font we chose.
     for n, t in (("boot", "STARTING"), ("shutdown", "SHUTTING DOWN"), ("reboot", "RESTARTING"), ("updates", "INSTALLING UPDATES")):
         fs, sp = 15 * u, 5 * u
@@ -162,13 +162,18 @@ def grub(c, out, bg, size):
     im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
     x, y = (im.width - W) // 2, (im.height - H) // 2
     im = im.crop((x, y, x + W, y + H)).convert("RGBA")
-    # the blade from the login screen, with the lockup already on it
+    # one pane of glass on the left, with the lockup on it and room for the menu
+    gap, r = 24 * u, FORM["rw"] * u * 1.4
+    px, py, pw, ph = gap, gap, 850 * u, H - 2 * gap
+    from PIL import ImageFilter
+    m, cr = surf(W, H); rounded(cr, px, py, pw, ph, r); cr.set_source_rgba(1, 1, 1, 1); cr.fill()
+    m.write_to_png(str(out / "_m.png")); mask = Image.open(out / "_m.png").convert("RGBA").getchannel("A").copy(); (out / "_m.png").unlink()
+    dark = Image.new("RGBA", (W, H), (0, 0, 0, 0)); dark.putalpha(mask.filter(ImageFilter.GaussianBlur(22 * u)).point(lambda v: int(v * .5)))
+    im.alpha_composite(dark)
+    im.paste(im.filter(ImageFilter.GaussianBlur(34 * u)), (0, 0), mask)
     s, cr = surf(W, H)
-    bw, lean = 800 * u, H * .17
-    cr.move_to(0, 0); cr.line_to(bw, 0); cr.line_to(bw - lean, H); cr.line_to(0, H); cr.close_path()
-    cr.set_source_rgba(*col(c["bg"], .94)); cr.fill()
-    for lw, a in ((44, .05), (20, .10), (8, .22), (2, 1)):
-        cr.set_line_width(lw * u); cr.set_source_rgba(*col(c["line"], a)); cr.move_to(bw, 0); cr.line_to(bw - lean, H); cr.stroke()
+    rounded(cr, px, py, pw, ph, r); cr.set_source_rgba(*col(c["bg"], FORM["glass"])); cr.fill_preserve()
+    cr.set_source_rgba(*col(c["rim"])); cr.set_line_width(max(1, 1.5 * u)); cr.stroke()
     cr.save(); cr.translate(70 * u, 90 * u); draw_mark(cr, c, 120 * u); cr.restore()
     cr.save(); cr.translate(216 * u, 128 * u); draw_word(cr, c, 330 * u, c["text"], c["line"]); cr.restore()
     s.write_to_png(str(out / "_o.png"))
@@ -176,25 +181,23 @@ def grub(c, out, bg, size):
     (out / "_o.png").unlink()
     im.convert("RGB").save(out / "background.png")
 
-    def box(name, m, fill, edge=None, cut_br=False, line=None):
+    def box(name, m, r, fill, line=None):
         """Nine slices, the way GRUB names them."""
         L, M = m, 8
-        S, cr = surf(2 * L + M, 2 * L + M); T = 2 * L + M; kk = L if cut_br else 0
-        cr.move_to(0, 0); cr.line_to(T, 0); cr.line_to(T, T - kk); cr.line_to(T - kk, T); cr.line_to(0, T); cr.close_path()
+        S, cr = surf(2 * L + M, 2 * L + M); T = 2 * L + M
+        rounded(cr, .5, .5, T - 1, T - 1, r)
         cr.set_source_rgba(*fill); cr.fill_preserve()
         if line:
-            cr.set_source_rgba(*line); cr.set_line_width(2); cr.stroke()
+            cr.set_source_rgba(*line); cr.set_line_width(1); cr.stroke()
         else:
             cr.new_path()
-        if edge:
-            cr.rectangle(0, 0, 4, T); cr.set_source_rgba(*edge); cr.fill()
         S.write_to_png(str(out / "_b.png")); b = Image.open(out / "_b.png").convert("RGBA")
         for n, X, Y in (("nw", 0, 0), ("n", 1, 0), ("ne", 2, 0), ("w", 0, 1), ("c", 1, 1), ("e", 2, 1), ("sw", 0, 2), ("s", 1, 2), ("se", 2, 2)):
             px, py = (0, L, L + M)[X], (0, L, L + M)[Y]
             b.crop((px, py, px + (L, M, L)[X], py + (L, M, L)[Y])).save(out / f"{name}_{n}.png")
         (out / "_b.png").unlink()
-    box("select", 10, col(c["deep"]), col(c["line"]), True)
-    box("terminal", 12, col(c["bg"], .97), None, True, col(c["border"]))
+    box("select", 10, FORM["rb"], col(c["sel"]))
+    box("terminal", 16, FORM["rc"], col(c["bg"], .94), col(c["rim"]))
     # GRUB draws in whatever mode the firmware grants, which is often not the
     # one asked for, so nothing here is a position in pixels of one screen.
     # The picture is cropped from the left, which keeps the lockup.
@@ -215,12 +218,12 @@ terminal-height: "80%"
 + boot_menu {{
     left = 3%
     top = 30%
-    width = 6%+440
+    width = 22%+250
     height = 44%
     item_font = "SUDOSOC Head Regular {fs}"
     selected_item_font = "SUDOSOC Head Regular {fs}"
     item_color = "{mix(c['text'], c['muted'], .35)}"
-    selected_item_color = "#FFFFFF"
+    selected_item_color = "{c['seltext']}"
     item_height = {ih}
     item_padding = 14
     item_spacing = 24

@@ -669,7 +669,7 @@ class Monitor(QWidget):
             it = QListWidgetItem(skin.glyph(P.icon, 20), "  " + P.name)
             it.setData(Qt.ItemDataRole.UserRole, P.key)
             it.setSizeHint(QSize(0, 42))
-            f = skin.head_font(11.5)
+            f = skin.head_font(11)
             it.setFont(f)
             self.nav.addItem(it)
         self.nav.currentItemChanged.connect(lambda i, _: i and self.turn(i.data(Qt.ItemDataRole.UserRole)))

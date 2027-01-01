@@ -24,7 +24,7 @@ Card {
         Row {
             visible: opacity > 0; opacity: c.wide ? 0 : 1; anchors.centerIn: parent; spacing: 18
             Glyph { name: "lock"; width: 26; height: 26; anchors.verticalCenter: parent.verticalCenter }
-            Card.Head { text: c.time; font.pixelSize: 34; anchors.verticalCenter: parent.verticalCenter }
+            Card.Head { text: c.time; font.pixelSize: 32; anchors.verticalCenter: parent.verticalCenter }
             Card.Body { text: c.loc.toString(c.now, "ddd d MMM"); color: Skin.text; anchors.verticalCenter: parent.verticalCenter }
         }
         Item {
@@ -32,7 +32,7 @@ Card {
             Behavior on opacity { enabled: c.door.moves; NumberAnimation { duration: 260 } }
             Avatar { x: 16; y: 14; width: 76; height: 76; source: c.door.face }
             Card.Name { card: c; visible: c.door.typeName; x: 104; y: 22; width: 220 }
-            Column { visible: !c.door.typeName; x: 108; width: 170; y: 26; Card.Head { width: parent.width; text: c.door.name; font.pixelSize: 23 } Card.Body { text: c.time + "  ·  " + c.loc.toString(c.now, "ddd d"); font.pixelSize: 15 } }
+            Column { visible: !c.door.typeName; x: 108; width: 210; y: 27; Card.Head { width: parent.width; text: c.door.name; font.pixelSize: 20 } Card.Body { text: c.time + "  ·  " + c.loc.toString(c.now, "ddd d"); font.pixelSize: 14 } }
             Field { id: field; visible: !c.door.free; door: c.door; mist: c.mist; radius: 28; lock: false; x: 334; y: 24; width: 424; height: 56 }
             Round { visible: c.door.free; x: 580; y: 26; mist: c.mist; words: "Unlock"; warm: true; side: 52; onClicked: c.door.submit() }
             Said { door: c.door; x: 334; y: 98; width: 424; horizontalAlignment: Text.AlignHCenter }

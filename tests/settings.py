@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 ROOT, out = Path(__file__).resolve().parent.parent, Path(sys.argv[1])
@@ -24,8 +25,26 @@ def fell(t, e, tb):
 sys.excepthook = fell
 q = app.QApplication([])
 app.skin.dress(q)
-w = app.Settings()
+# Nothing of ours may hold the hand. The limits are wide, because the machine that
+# tests is slow; they are there to refuse an update that is slower by far.
+LIMIT = {"The Settings window": 1.5, "a page": .8}
+slow = []
+
+
+def timed(what, f, limit):
+    a = time.perf_counter()
+    r = f()
+    took = time.perf_counter() - a
+    slow.append((took, what))
+    if took > limit:
+        failed.append(f"{what} takes {took:.1f} s to open; {limit} s is the limit")
+    return r
+
+
+w = timed("The Settings window", app.Settings, LIMIT["The Settings window"])
 w.show()
+
+
 def settle(n=20):
     for _ in range(n):
         q.processEvents()
@@ -33,9 +52,10 @@ def settle(n=20):
 
 titles = [(s.title, t) for s in w.sections for t in s.tabs if not isinstance(t, w.K)]
 for s, t in titles:
-    if not w.go(t.title, s):
+    if not timed(t.title, lambda: (w.go(t.title, s), q.processEvents())[0], LIMIT["a page"]):
         failed.append(f"{t.title} does not open")
     settle()
+print("Slowest: " + ", ".join(f"{n} {t * 1000:.0f} ms" for t, n in sorted(slow, reverse=True)[:4]))
 # whatever a button leads to has to exist
 from pages import SECTIONS as PAGES  # noqa: E402
 for f in (ROOT / "apps/settings").rglob("*.py"):
@@ -50,7 +70,6 @@ for text, first in (("wallp", "Wallpapers"), ("undo", "Snapshots"), ("exe", "Win
 w.find.clear()
 # every page of the monitor, with a second or two of this machine on it
 import monitor  # noqa: E402
-import time  # noqa: E402
 mo = monitor.Monitor()
 mo.show()
 for key in mo.pages:

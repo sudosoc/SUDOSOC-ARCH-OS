@@ -10,7 +10,7 @@ Card {
     readonly property real gap: 30
     readonly property real all: own + (keysH ? gap + keysH : 0)
     keysY: col.y + own + gap
-    Card.Lockup { side: 230; x: Math.max(60, c.width * .09); y: (c.height - height) / 2 - 60; opacity: c.width > 1500 ? 1 : 0 }
+    Card.Lockup { side: 230; x: Math.max(60, c.width * .09); y: (c.height - height) / 2 - 60; opacity: c.width > (c.keysH ? 1850 : 1500) ? 1 : 0 }
     Column {
         id: col
         x: (c.width - width) / 2; width: 460

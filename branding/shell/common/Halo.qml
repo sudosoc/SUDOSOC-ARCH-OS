@@ -9,7 +9,7 @@ Item {
     property real progress: 1
     property color color: Skin.line
     property real thickness: Math.max(1.5, width * 0.008)
-    Behavior on progress { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
+    Behavior on progress { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }   // its own: a ring that fills, not a movement
 
     Repeater {
         model: 5

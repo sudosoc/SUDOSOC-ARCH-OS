@@ -52,7 +52,7 @@ class Startup(Page):
     def build(self):
         c = self.card()
         self.total = QLabel("Measuring...")
-        self.total.setFont(head_font(24))
+        self.total.setFont(head_font(21))
         c.add(self.total)
         self.bar = c.add(Bar())
         self.note = c.add(muted(""))
@@ -98,7 +98,7 @@ class Startup(Page):
         h.setContentsMargins(0, 4, 0, 4)
         h.setSpacing(14)
         t = QLabel("-" if r["now"] else f"{r['s']:.1f} s")
-        t.setFont(head_font(12))
+        t.setFont(head_font(11))
         t.setFixedWidth(64)
         h.addWidget(t)
         v = QVBoxLayout()

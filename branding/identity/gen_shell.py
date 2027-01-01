@@ -102,6 +102,12 @@ def main():
           "[Desktop][ContainmentActions]\nRightButton;NoModifier=org.kde.contextmenu\nMiddleButton;NoModifier=org.kde.paste\n\n"
           "[Panel]\nContainment=org.kde.panel\nToolBox=org.kde.paneltoolbox\n[Panel][ContainmentActions]\nRightButton;NoModifier=org.kde.contextmenu\n")
     door(src, sh / "contents/lockscreen", c)
+    # the keyboard on the screen: the three files that give Plasma's its looks
+    kb = root / "sudosoc/keyboard/org/kde/plasma/keyboard/lib"
+    kb.mkdir(parents=True, exist_ok=True)
+    for f in (src / "keyboard").iterdir():
+        shutil.copy(f, kb)
+    write(kb / "skin.js", skin(c))
     for f in (src / "lock").iterdir():
         shutil.copy(f, sh / "contents/lockscreen")
     common(src, sh / "contents/logout", c, ("mark",))

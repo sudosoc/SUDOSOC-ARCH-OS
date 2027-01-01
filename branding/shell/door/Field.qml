@@ -53,7 +53,7 @@ FocusScope {
             focus: true; readOnly: f.busy; clip: true
             echoMode: f.open ? TextInput.Normal : TextInput.Password
             inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
-            color: f.open ? Skin.text : "transparent"; selectionColor: "transparent"; selectedTextColor: color; font.family: f.family; font.pixelSize: 19
+            color: f.open ? Skin.text : "transparent"; selectionColor: "transparent"; selectedTextColor: color; font.family: f.family; font.pixelSize: 20
             cursorDelegate: Item { }
             // What is typed goes to the end, for only dots are seen.
             onCursorPositionChanged: if (cursorPosition !== length) cursorPosition = length
@@ -71,7 +71,7 @@ FocusScope {
                 Item {
                     width: f.mark ? star.implicitWidth : f.dot; height: f.dot
                     Rectangle { visible: !f.mark; anchors.fill: parent; radius: width / 2; color: Skin.text }
-                    Text { id: star; visible: !!f.mark; anchors.centerIn: parent; text: f.mark; color: Skin.text; font.family: f.family; font.pixelSize: 19 }
+                    Text { id: star; visible: !!f.mark; anchors.centerIn: parent; text: f.mark; color: Skin.text; font.family: f.family; font.pixelSize: 20 }
                     scale: 1
                     NumberAnimation on scale { from: 2.1; to: 1; duration: 230; easing.type: Easing.OutBack; running: f.door.moves }
                 }

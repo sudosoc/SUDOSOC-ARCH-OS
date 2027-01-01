@@ -60,7 +60,7 @@ class Clean(Page):
     def build(self):
         c = self.card()
         self.head = QLabel("Adding it up...")
-        self.head.setFont(head_font(22))
+        self.head.setFont(head_font(21))
         c.add(self.head)
         self.bar = c.add(Where())
         self.kinds = self.card("What can go", "Nothing goes by itself. Each says what it is and what you would notice.")
@@ -115,7 +115,7 @@ class Clean(Page):
         h.setContentsMargins(0, 5, 0, 5)
         h.setSpacing(16)
         t = QLabel(size)
-        t.setFont(head_font(12))
+        t.setFont(head_font(11))
         t.setFixedWidth(80)
         h.addWidget(t)
         b = QVBoxLayout()

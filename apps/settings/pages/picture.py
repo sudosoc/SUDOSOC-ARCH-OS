@@ -111,7 +111,7 @@ class Faces(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
-        p.setFont(head_font(9))
+        p.setFont(head_font(9.5))
         for i, f in enumerate(self.files):
             b = self.box(i)
             p.drawPixmap(b, self.pix[i], QRectF(self.pix[i].rect()))
@@ -246,7 +246,7 @@ class Picture(Page):
         v = QVBoxLayout()
         v.setSpacing(6)
         name = QLabel(os.environ.get("USER", ""))
-        name.setFont(head_font(17))
+        name.setFont(head_font(16))
         self.says = muted("")
         v.addStretch(1)
         v.addWidget(name)
@@ -317,7 +317,7 @@ class Picture(Page):
         p.setPen(QPen(QColor(PAL["border"]), 2 * r))
         p.setBrush(QColor(PAL["deep"]))
         p.drawEllipse(QRectF(r, r, n - 2 * r, n - 2 * r))
-        f = head_font(36)
+        f = head_font(30)
         f.setPixelSize(int(58 * r))
         p.setFont(f)
         p.setPen(QColor(PAL["text"]))

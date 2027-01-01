@@ -11,8 +11,15 @@ three speeds, and red for what is on or chosen.
 - A window frame of our own, round at all four corners, with glass in its title.
   It is built on the machine and replaces a slower one made of pictures.
 - The bar floats, as the dock does. `sudosoc bar set float=no` puts it back.
+- The keyboard on the screen has the looks of the one on the lock screen, in
+  English and Arabic. Its tile is in the control centre, or `sudosoc-control
+  keyboard on`. It is off until asked for.
+- An update that makes our windows slower to open, or that brings a size, a
+  corner or a speed of its own, no longer passes the tests.
 
 **Changed**
+- The boot menu lies on a pane of glass, and the disk's password box is the one
+  of the lock screen. Folders have round corners. GTK windows are round too.
 - Settings opens each section on one page of cards instead of rows of tabs.
   Everything that changes how the system looks is in Appearance; Display, Sound,
   Devices and Notifications have places of their own; Advanced is gone, and what

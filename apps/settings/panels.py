@@ -212,7 +212,7 @@ class Panel(QWidget):
         v = QVBoxLayout(box)
         v.setAlignment(Qt.AlignmentFlag.AlignCenter)
         t = QLabel("This one opens in its own window")
-        t.setFont(head_font(14))
+        t.setFont(head_font(13))
         v.addWidget(t, 0, Qt.AlignmentFlag.AlignCenter)
         v.addWidget(muted("It did not load inside Settings on this system."), 0, Qt.AlignmentFlag.AlignCenter)
         v.addSpacing(10)

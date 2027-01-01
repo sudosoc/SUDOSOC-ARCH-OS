@@ -143,7 +143,7 @@ class Panel(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(9)
         t = QLabel(title)
-        t.setFont(head_font(12))
+        t.setFont(head_font(11))
         t.setContentsMargins(0, 0, 0, 2)
         v.addWidget(t)
         return w, v

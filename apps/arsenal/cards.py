@@ -102,7 +102,7 @@ class Paint(QStyledItemDelegate):
         left, room = x0 + 78, W - 78 - (108 if b else 16)
         side = Qt.AlignmentFlag.AlignRight if ar else Qt.AlignmentFlag.AlignLeft
         side |= Qt.AlignmentFlag.AlignAbsolute
-        p.setFont(head_font(11.5))
+        p.setFont(head_font(11))
         m = p.fontMetrics()
         p.setPen(QColor(PAL["text"]))
         p.drawText(QRect(int(flip(left, room)), box.top() + 10, room, 22), side | Qt.AlignmentFlag.AlignVCenter, m.elidedText(it.say("name", ar), Qt.TextElideMode.ElideRight, room))

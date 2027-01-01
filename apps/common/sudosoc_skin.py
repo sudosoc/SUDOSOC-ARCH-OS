@@ -178,7 +178,7 @@ class Card(Plate):
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         if title:
             self.title = QLabel(title)
-            self.title.setFont(head_font(13.5))
+            self.title.setFont(head_font(13))
             self.v.addWidget(self.title)
         if subtitle:
             s = muted(subtitle)

@@ -590,7 +590,7 @@ class Preview(QWidget):
         i.setAlignment(Qt.AlignmentFlag.AlignCenter)
         v.addWidget(i)
         t = QLabel(title)
-        t.setFont(skin.head_font(15))
+        t.setFont(skin.head_font(16))
         t.setAlignment(Qt.AlignmentFlag.AlignCenter)
         v.addWidget(t)
         m = skin.muted("\n".join(lines))

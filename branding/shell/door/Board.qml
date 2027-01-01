@@ -72,7 +72,7 @@ Item {
         Column {
             anchors.centerIn: parent; visible: !key.glyph; scale: 1 - .06 * key.force
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: key.says; color: Skin.text; font.family: key.round ? Skin.head : Skin.body; font.pixelSize: key.round ? 34 : key.says.length > 1 ? 18 : 25; font.weight: key.round ? Font.Medium : Font.Normal }
-            Text { visible: key.small !== ""; anchors.horizontalCenter: parent.horizontalCenter; text: key.small; color: Skin.muted; font.family: Skin.body; font.pixelSize: 11; font.letterSpacing: 1.5 }
+            Text { visible: key.small !== ""; anchors.horizontalCenter: parent.horizontalCenter; text: key.small; color: Skin.muted; font.family: Skin.body; font.pixelSize: 14; font.letterSpacing: 1.5 }
         }
         Glyph { anchors.centerIn: parent; visible: !!key.glyph; name: key.glyph; width: 26; height: 26; color: key.warm || key.on ? "#FFFFFF" : Skin.text; scale: 1 - .06 * key.force }
         MouseArea { id: tap; property bool held: false; anchors { fill: parent; margins: -5 } hoverEnabled: true; onPressed: key.hit(); onReleased: held = false; onCanceled: held = false }
@@ -126,7 +126,7 @@ Item {
     // Who changed to a password with letters in it is not shut out.
     Text {
         visible: k.pad; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 26 }
-        text: "Letters"; color: lt.containsMouse ? Skin.text : Skin.muted; font.family: Skin.body; font.pixelSize: 15
+        text: "Letters"; color: lt.containsMouse ? Skin.text : Skin.muted; font.family: Skin.body; font.pixelSize: 14
         MouseArea { id: lt; anchors { fill: parent; margins: -10 } hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: k.other = true }
     }
 }

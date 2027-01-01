@@ -115,7 +115,7 @@ class Welcome(QWidget):
 
     def head(self, v, text):
         t = QLabel(text)
-        t.setFont(skin.head_font(12.5))
+        t.setFont(skin.head_font(13))
         v.addWidget(t)
 
     def pick(self, v, rows, first=0):
@@ -152,7 +152,7 @@ class Welcome(QWidget):
             t = QVBoxLayout()
             t.setSpacing(0)
             n = QLabel(name)
-            n.setFont(skin.head_font(12))
+            n.setFont(skin.head_font(11))
             t.addWidget(n)
             t.addWidget(skin.muted(line))
             h.addLayout(t, 1)
@@ -289,7 +289,7 @@ class Welcome(QWidget):
                                 "There is one, locked with BitLocker. Open it in the file manager with its key, then open this again from Settings." if locked else "It has no Windows with files of anybody on it.")
         for disk, p in people:
             t = QLabel(p["name"])
-            t.setFont(skin.head_font(12.5))
+            t.setFont(skin.head_font(13))
             self.bring_box.addWidget(t)
             for k in p["kinds"]:
                 b = QCheckBox(f"{k['id']}   {k['size'] / 1e9:.1f} GB")
