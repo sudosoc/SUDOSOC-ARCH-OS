@@ -1,0 +1,14 @@
+name: motion
+on: { push: { branches: [motion-test] } }
+jobs:
+  motion:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" || true
+          sudo modprobe vkms || true; sudo modprobe vgem || true; sudo chmod 666 /dev/dri/*; ls -l /dev/dri
+          docker run --privileged -v "$PWD:/w" archlinux:latest bash /w/motion-test.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: out, path: out }
