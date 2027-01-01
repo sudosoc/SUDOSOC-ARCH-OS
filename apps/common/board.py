@@ -164,6 +164,7 @@ class Board(QWidget):
             c.addStretch(1)
             h.addLayout(c, 1)
         self.area.setWidget(box)
+        box.setAutoFillBackground(False)        # the window is glass already; a second pane wipes the first
         if self.known:
             self.says.setText("" if rows else "Nothing matches.")
 
@@ -220,11 +221,6 @@ class Board(QWidget):
         if self.waits:
             K.ask("blockGlobalShortcuts", "b", "false")
         super().closeEvent(e)
-
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.fillRect(self.rect(), QColor(PAL["bg"]))
-        p.end()
 
 
 def main():
