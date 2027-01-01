@@ -165,7 +165,7 @@ class About(Page):
         self.new.title.setText(f"What is new in {m[1]}")
         text, out = re.sub(r"\n  +", " ", m[2]), []
         for l in text.splitlines():
-            l = re.sub(r"`([^`]+)`", r"<b>\1</b>", l.replace("<", "&lt;"))
+            l = re.sub(r"`([^`]+)`", r"<b>\1</b>", re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", l.replace("<", "&lt;")) if l.startswith("- ") else l)
             if l.startswith("- "):
                 out.append(f"<tr><td style='color:{skin.PAL['line']}; padding-right:8px'>/</td><td style='padding-bottom:5px'>{l[2:]}</td></tr>")
             elif l.startswith("**") and l.endswith("**") and len(l) < 40:

@@ -31,10 +31,12 @@ differs() { python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat
 # Ours for the way windows come and go, and each of the others can take its place.
 fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$@"; }
 [[ "$(fx isEffectLoaded s sudosoc_glass)" == "b true" && "$(fx isEffectLoaded s sudosoc_popups)" == "b true" && "$(fx isEffectLoaded s scale)" == "b false" ]]; say $? "Windows and menus move our way"
+moved() { python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat; a, b = (Image.open(f).convert("L").crop((300, 100, 1600, 900)) for f in sys.argv[1:3]); sys.exit(ImageStat.Stat(ImageChops.difference(a, b)).mean[0] < .3)' "$out/$1.png" "$out/$2.png"; }
 fx unloadEffect s sudosoc_glass >/dev/null
 for k in rise drop unfold slash ember signal pixels focus; do
     [[ "$(fx loadEffect s sudosoc_$k)" == "b true" ]]; say $? "Motion: $k"
-    kdialog --title "Motion" --msgbox "This is $k" >/dev/null 2>&1 & sleep 3; shot "50-motion-$k"; pkill kdialog; sleep 1; fx unloadEffect s "sudosoc_$k" >/dev/null
+    kwriteconfig6 --file kwinrc --group "Effect-sudosoc_$k" --key Duration 9000; fx reconfigureEffect s "sudosoc_$k" >/dev/null
+    kwrite >/dev/null 2>&1 & sleep 5; shot "50-motion-$k"; moved 1-desktop "50-motion-$k"; say $? "and it is seen: $k"; pkill kwrite; sleep .5; fx unloadEffect s "sudosoc_$k" >/dev/null; kwriteconfig6 --file kwinrc --group "Effect-sudosoc_$k" --key Duration --delete; sleep 1.5
 done
 fx loadEffect s sudosoc_glass >/dev/null
 grep -iE "sudosoc.*(shader|error)|failed to compile|ERROR.*frag" "$out/kwin.log" | head -5; say $(( ${PIPESTATUS[0]} == 0 )) "KWin takes our shaders"

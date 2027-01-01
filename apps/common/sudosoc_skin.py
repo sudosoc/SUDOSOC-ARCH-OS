@@ -186,6 +186,8 @@ class Card(Plate):
             self.v.addWidget(s)
 
     def add(self, w):
+        if isinstance(w, QLabel) and len(w.text()) > 60:
+            w.setWordWrap(True)                 # or the card is as wide as the sentence
         self.v.addWidget(w)
         return w
 
