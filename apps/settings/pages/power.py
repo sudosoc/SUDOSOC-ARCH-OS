@@ -1,10 +1,15 @@
 import re
 import shutil
 
-from PyQt6.QtWidgets import QMessageBox
+from PyQt6.QtWidgets import QCheckBox, QMessageBox
 
+import conf
 import system
 from parts import Choices, Page, Row, button, rule
+
+from .screenlock import TIMES, F, battery, minutes, profiles, tell_power
+
+ACTIONS = ((0, "does nothing"), (1, "sleeps"), (2, "hibernates"), (8, "switches off"), (16, "asks what to do"), (32, "locks the screen"), (64, "turns the screen off"))
 
 MODES = (("power-saver", "Saving", "Quiet and cool. The battery lasts longest."), ("balanced", "Balanced", "Fast when there is work, quiet when there is not."),
          ("performance", "Full power", "Nothing is held back. Louder, warmer, and the battery empties faster."))
@@ -12,7 +17,7 @@ MODES = (("power-saver", "Saving", "Quiet and cool. The battery lasts longest.")
 
 class Power(Page):
     title, icon, about = "Power", "preferences-system-power-management", "How hard this machine works, and leaving it with everything open"
-    words = "battery performance saver balanced hibernate sleep nvidia graphics asus rog fans profile laptop"
+    words = "sleep suspend lid button idle low critical battery performance saver balanced hibernate sleep nvidia graphics asus rog fans profile laptop"
 
     def build(self):
         c = self.card("Power mode")
@@ -21,7 +26,28 @@ class Power(Page):
         self.now = c.add(Row("Now"))
         c.add(rule())
         self.battery = c.add(Row("Battery"))
-        c.row(button("Sleep, lid and screen", lambda: self.app.go("kcm_powerdevilprofilesconfig")))
+
+        c = self.card("Sleep, lid and power button", "Asleep, everything stays open and the machine uses next to nothing.")
+        ps = profiles()
+        rows = []
+        for k, n in ps:
+            on = f", {n.lower()}" if len(ps) > 1 else ""
+            rows.append((f"{k}/AutoSuspendIdleTimeoutSec", f"Sleeps after{on}", tuple((t, minutes(t)) for t in TIMES if t != 1)))
+        rows.append(("PowerButtonAction", "The power button", tuple((a, n) for a, n in ACTIONS)))
+        if battery():
+            rows.append(("LidAction", "Closing the lid", tuple((a, n) for a, n in ACTIONS if a != 16)))
+        self.sleep = Choices(tuple(rows), self.set_sleep)
+        c.v.addLayout(self.sleep)
+        self.dock = QCheckBox("Stay awake with the lid closed while a second screen is connected")
+        self.dock.clicked.connect(lambda on: self.set_sleep("InhibitLidActionWhenExternalMonitorPresent", "true" if on else "false"))
+        c.add(self.dock)
+        self.dock.setVisible(battery())
+        c.row(button("Screen off and lock", lambda: self.app.go("Screen off and lock")))
+        if battery():
+            c = self.card("When the battery runs low")
+            self.low = Choices((("BatteryLowLevel", "Say so at", tuple((n, f"{n} %") for n in (5, 10, 15, 20, 25, 30))), ("BatteryCriticalLevel", "Act at", tuple((n, f"{n} %") for n in (2, 3, 5, 7, 10))),
+                                ("BatteryCriticalAction", "and then", ((0, "do nothing"), (1, "sleep"), (2, "hibernate"), (8, "switch off")))), self.set_low)
+            c.v.addLayout(self.low)
 
         c = self.card("Hibernate", "Everything that is open is written to the disk and the machine switches off. The next start brings it all back, with no battery used meanwhile.")
         self.hib = c.add(Row("On this machine"))
@@ -38,11 +64,46 @@ class Power(Page):
         self.rog = self.asus.add(Row("Fans, lights and charging"))
         self.asus.hide()
 
+    # ------------------------------------------------------------- the sleep
+    def set_sleep(self, k, v):
+        p, _, key = k.rpartition("/")
+        rows = []
+        for g in ([p] if p else [n for n, _ in profiles()] + (["LowBattery"] if battery() else [])):
+            if key == "AutoSuspendIdleTimeoutSec":
+                rows += [(F, g, "SuspendAndShutdown", "AutoSuspendAction", 1 if v else 0)] + ([(F, g, "SuspendAndShutdown", key, v * 60)] if v else [])
+            else:
+                rows.append((F, g, "SuspendAndShutdown", key, v))
+        conf.put(rows)
+        tell_power()
+        self.app.say("Changed.", "ok")
+
+    def set_low(self, k, v):
+        conf.put([(F, "BatteryManagement", k, v)])
+        tell_power()
+        self.app.say("Changed.", "ok")
+
+    def sleeps(self):
+        g = lambda p, k, d: conf.get(F, p, "SuspendAndShutdown", k, default=str(d))
+        state = {"PowerButtonAction": int(g("AC", "PowerButtonAction", 16)), "LidAction": int(g("AC", "LidAction", 1))}
+        for (p, _), first in zip(profiles(), (15, 10)):
+            n = round(int(g(p, "AutoSuspendIdleTimeoutSec", first * 60)) / 60) if g(p, "AutoSuspendAction", 1 if battery() else 0) != "0" else 0
+            b, vs = self.sleep.lists[f"{p}/AutoSuspendIdleTimeoutSec"]
+            if n not in vs:
+                vs.append(n)
+                b.addItem(minutes(n))
+            state[f"{p}/AutoSuspendIdleTimeoutSec"] = n
+        self.sleep.put(state)
+        self.dock.setChecked(conf.yes(g("AC", "InhibitLidActionWhenExternalMonitorPresent", "true")))
+        if battery():
+            self.low.put({k: int(conf.get(F, "BatteryManagement", k, default=str(d))) for k, d in (("BatteryLowLevel", 10), ("BatteryCriticalLevel", 5), ("BatteryCriticalAction", 1))})
+
     # ------------------------------------------------------------- the mode
     def set_mode(self, _, v):
         self.runner.run(["powerprofilesctl", "set", v], "Changing the mode...", dict((k, a) for k, _, a in MODES)[v], then=None)
 
     def shown(self):
+        self.sleeps()
+
         def mode(c, o):
             box = self.mode.lists["mode"][0]
             box.setEnabled(c == 0)

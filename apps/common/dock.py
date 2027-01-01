@@ -108,7 +108,7 @@ STYLE = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "sudo
 PLAIN = {"shape": "round", "tint": "theme", "solid": 74, "mark": "line"}
 STAND = {"side": "middle", "float": True, "wide": False, "gap": 1}
 CAN = {"shape": ("round", "pill", "flat", "line", "bare"), "tint": ("theme", "ink", "deep", "blood"), "mark": ("line", "frame", "block", "none"), "side": ("left", "middle", "right")}
-DRAWER = {"glyph": "dots", "face": "plate", "behind": "dim", "body": "glass", "fill": False, "open": "folders", "motion": "stretch", "icon": 56, "wide": 1120, "tall": 680, "often": True, "tools": True}
+DRAWER = {"glyph": "mark", "face": "plate", "behind": "dim", "body": "glass", "fill": False, "open": "folders", "motion": "stretch", "icon": 56, "wide": 1120, "tall": 680, "often": True, "tools": True}
 DRAWER_CAN = {"face": ("plate", "bare", "full"), "behind": ("dim", "blur", "deep", "clear"), "body": ("solid", "glass", "frost"), "open": ("folders", "all"), "motion": ("stretch", "rise", "none"), "icon": range(40, 97), "wide": range(640, 2401), "tall": range(420, 1501)}
 
 
@@ -246,8 +246,10 @@ def button(where=None):
         return None
     if where == "among":
         draw_button()
-        if BUTTON not in s["items"] and not put([BUTTON] + s["items"]):
-            return None
+        if BUTTON not in s["items"]:
+            n = (len(s["items"]) + 1) // 2      # the middle, until it is dragged elsewhere
+            if not put(s["items"][:n] + [BUTTON] + s["items"][n:]):
+                return None
     elif BUTTON in s["items"]:
         put([x for x in s["items"] if x != BUTTON])
     pre = 'var w=D?D.widgets("com.sudosoc.drawer"):[];if(w.length){w=w[0];w.currentConfigGroup=["General"];'
@@ -322,6 +324,16 @@ if(hit){m[j].writeConfig("pinned",n);m[j].reloadConfig()}}}""")
         flag.write_text("1\n")
     elif button() == "among":
         draw_button()                   # in the colours of a new theme
+    # The mark, in the middle, since 0.15. A picture or a place somebody chose stays.
+    flag = flag.with_name("drawer-mark")
+    if not flag.exists() and (now := drawer()):
+        if now["glyph"] == "dots":
+            drawer(glyph="mark")
+        s = state()
+        if s and s["items"][:1] == [BUTTON]:
+            l = s["items"][1:]
+            put(l[:(len(l) + 1) // 2] + [BUTTON] + l[(len(l) + 1) // 2:])
+        flag.write_text("1\n")
     return True
 
 

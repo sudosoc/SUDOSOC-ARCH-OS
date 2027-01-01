@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""
+sudosoc-access - what each program may reach, and taking some of it away.
+
+  sudosoc-access                     every program and what it uses
+  sudosoc-access who PERMISSION      the programs that have one of them
+  sudosoc-access show PROGRAM
+  sudosoc-access block PROGRAM PERMISSION...
+  sudosoc-access allow PROGRAM PERMISSION...
+  sudosoc-access run PROGRAM -- COMMAND...   (what the menu starts, once something is blocked)
+
+Permissions: network files camera sound usb bluetooth admin start
+
+A Flatpak says what it may do, and the system holds it to that. A program from
+pacman says nothing and may do everything you may; what it uses is read from the
+libraries it was built with. What you take from one of those is taken by starting
+it in a room of its own (bubblewrap) where that thing is not there. This holds
+when it is started from the menu, the dock or a file; not when somebody types its
+name in a terminal.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "sudosoc/access"
+MINE = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share")) / "applications"
+DIRS = (MINE, Path("/usr/local/share/applications"), Path("/usr/share/applications"), HOME / ".local/share/flatpak/exports/share/applications", Path("/var/lib/flatpak/exports/share/applications"))
+DB = Path("/var/lib/pacman/local")
+NAMES = {"network": "Internet and network", "files": "Your files", "camera": "Camera", "sound": "Sound and microphone", "usb": "USB devices", "bluetooth": "Bluetooth", "admin": "Ask for the administrator", "start": "Start by itself"}
+CAN = ("network", "files", "camera", "sound", "usb")     # what a room can be built without
+# A package that needs one of these can do the thing.
+LIBS = {
+    "network": r"curl|libcurl.*|libsoup3?|webkit2?gtk.*|webkitgtk.*|qt6-webengine|qt5-webengine|electron\d*|gnutls|nss|libnm|libtorrent-rasterbar|python-(requests|aiohttp|httpx|urllib3)|libssh2?|glib-networking|openssl|libnice|c-ares|nghttp2|freerdp|libvncserver|gmime3|libetpan|libmicrohttpd|webrtc.*",
+    "camera": r"v4l-utils|libv4l|libcamera.*|webkit2?gtk.*|webkitgtk.*|qt6-webengine|qt5-webengine|electron\d*|opencv|gst-plugins-good|libgphoto2|gphoto2",
+    "sound": r"libpulse|libpipewire|pipewire.*|alsa-lib|qt6-multimedia.*|phonon.*|portaudio|openal|sdl2.*|sdl3|gst-plugins-base.*|jack2?|libcanberra.*|qt6-webengine|qt5-webengine|electron\d*|webkit2?gtk.*|mpv.*|vlc.*|libvlc|rtaudio",
+    "usb": r"libusb.*|hidapi|libfido2|pcsclite|libgphoto2|libmtp|openocd|libftdi.*|libiio|rtl-sdr|hackrf",
+    "bluetooth": r"bluez.*|bluedevil",
+    "admin": r"polkit.*|kauth|sudo|pkexec",
+}
+NET = {"Network", "WebBrowser", "Email", "InstantMessaging", "P2P", "RemoteAccess", "FileTransfer", "Chat", "VideoConference", "IRCClient", "Feed"}
+ITSELF = {"firefox": "network camera sound usb", "chromium": "network camera sound usb", "obs-studio": "network camera sound", "kamoso": "camera sound", "thunderbird": "network sound", "discord": "network camera sound", "wireshark-qt": "network usb admin",
+          "libreoffice-fresh": "network", "libreoffice-still": "network", "steam": "network sound usb", "kdeconnect": "network"}
+
+
+def out(*a, timeout=20):
+    try:
+        r = subprocess.run(a, capture_output=True, text=True, timeout=timeout)
+        return r.stdout if r.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def entry(f):
+    e, here = {}, False
+    try:
+        for line in f.read_text(errors="replace").splitlines():
+            if line.startswith("["):
+                here = line.strip() == "[Desktop Entry]"
+            elif here:
+                k, _, v = line.partition("=")
+                e.setdefault(k.strip(), v.strip())
+    except OSError:
+        pass
+    return e
+
+
+def taken(i):
+    try:
+        return [x for x in json.loads((CONFIG / f"{i}.json").read_text()) if x in CAN]
+    except (OSError, ValueError):
+        return []
+
+
+def packages():
+    """{desktop file: (package, what it depends on)}, from pacman's own records."""
+    o = {}
+    for d in DB.iterdir() if DB.is_dir() else ():
+        try:
+            files = (d / "files").read_text(errors="replace")
+        except OSError:
+            continue
+        l = re.findall(r"^usr/share/applications/(\S+\.desktop)$", files, re.M)
+        if not l:
+            continue
+        s = (d / "desc").read_text(errors="replace")
+        name = s.split("%NAME%\n", 1)[1].split("\n", 1)[0]
+        deps = [re.split(r"[<>=:]", x)[0] for k in ("%DEPENDS%\n",) if k in s for x in s.split(k, 1)[1].split("\n\n", 1)[0].splitlines()]
+        for x in l:
+            o[x] = (name, deps)
+    return o
+
+
+def autostarts():
+    l = {f.stem for f in (HOME / ".config/autostart").glob("*.desktop") if entry(f).get("Hidden") != "true"}
+    return l | {f.stem for f in Path("/etc/xdg/autostart").glob("*.desktop")} - {f.stem for f in (HOME / ".config/autostart").glob("*.desktop") if entry(f).get("Hidden") == "true"}
+
+
+def flat(app):
+    """What a Flatpak may do, with what the user changed about it."""
+    o = out("flatpak", "info", "--show-permissions", app) + "\n" + out("flatpak", "override", "--user", "--show", app)
+    has, no = set(), set()
+    for line in o.splitlines():
+        k, _, v = line.partition("=")
+        for x in v.split(";"):
+            x, off = x.strip(), x.strip().startswith("!")
+            x = x.lstrip("!")
+            p = {("shared", "network"): ["network"], ("devices", "all"): ["camera", "usb"], ("devices", "usb"): ["usb"], ("sockets", "pulseaudio"): ["sound"], ("features", "bluetooth"): ["bluetooth"]}.get((k.strip(), x), [])
+            if k.strip() == "filesystems" and re.match(r"(host|home|~|xdg-(documents|download|pictures|music|videos|desktop|public-share|templates))", x):
+                p = ["files"]
+            if k.strip() == "org.bluez" and x in ("talk", "own"):
+                p = ["bluetooth"]
+            for y in p:
+                (no if off else has).add(y)
+                (has if off else no).discard(y)
+    return has, no
+
+
+def programs():
+    """Every program of the menu: what it is, what it uses, what was taken."""
+    pk, auto, seen, l = packages(), autostarts(), set(), []
+    for d in DIRS:
+        for f in sorted(d.glob("*.desktop")) if d.is_dir() else ():
+            if f.name in seen:
+                continue
+            seen.add(f.name)
+            e = entry(f)
+            if e.get("Type", "Application") != "Application" or e.get("NoDisplay") == "true" or e.get("Hidden") == "true" or not e.get("Exec"):
+                continue
+            i, ex = f.stem, e["Exec"]
+            base = {"id": i, "name": e.get("Name", i), "icon": e.get("Icon", ""), "about": e.get("Comment", ""), "file": str(f)}
+            if "X-Flatpak" in e or "flatpak" in str(f):
+                has, no = flat(e.get("X-Flatpak", i))
+                l.append(dict(base, kind="flatpak", app=e.get("X-Flatpak", i), uses=sorted(has | no), blocked=sorted(no), can=["network", "files", "camera", "sound", "usb"]))
+            elif i.startswith("waydroid."):
+                l.append(dict(base, kind="android", app=i.removeprefix("waydroid."), uses=[], blocked=[], can=[]))
+            elif re.search(r"\bwine\b|sudosoc-run-exe", ex):
+                l.append(dict(base, kind="windows", app="", uses=["network", "files", "sound", "usb"], blocked=taken(i), can=list(CAN)))
+            else:
+                name, deps = pk.get(f.name, ("", []))
+                uses = {p for p, r in LIBS.items() if any(re.fullmatch(r, x) for x in deps + [name])} | set(ITSELF.get(name, "").split())
+                if NET & set(e.get("Categories", "").split(";")):
+                    uses.add("network")
+                if re.search(r"\b(pkexec|sudo)\b", ex):
+                    uses.add("admin")
+                if not name and not ex.startswith("sudosoc"):       # nobody knows where it is from
+                    uses |= {"network", "sound"}
+                l.append(dict(base, kind="linux", app=name, uses=sorted(uses | {"files"}), blocked=taken(i), can=[] if i.startswith("sudosoc-") or i == "org.kde.dolphin" else list(CAN)))
+            if i in auto:
+                l[-1]["uses"].append("start")
+    return sorted(l, key=lambda x: x["name"].lower())
+
+
+def find(n, l=None):
+    l = l or programs()
+    return next((p for p in l if n.lower() in (p["id"].lower(), p["name"].lower(), p["app"].lower())), None) or next((p for p in l if n.lower() in p["name"].lower()), None)
+
+
+# --------------------------------------------------------------- taking it away
+
+def change(p, perms, block):
+    if p["kind"] == "flatpak":
+        for x in perms:
+            a = {"network": ("--unshare=network", "--share=network"), "camera": ("--nodevice=all", "--device=all"), "usb": ("--nodevice=all", "--device=all"), "sound": ("--nosocket=pulseaudio", "--socket=pulseaudio"),
+                 "files": ("--nofilesystem=host --nofilesystem=home --nofilesystem=xdg-documents --nofilesystem=xdg-pictures --nofilesystem=xdg-music --nofilesystem=xdg-videos --nofilesystem=xdg-desktop", "--filesystem=home")}.get(x)
+            if a and subprocess.run(["flatpak", "override", "--user", *a[0 if block else 1].split(), p["app"]]).returncode:
+                return False
+        return True
+    now = set(taken(p["id"]))
+    now = now | set(perms) if block else now - set(perms)
+    own, keep = MINE / f"{p['id']}.desktop", CONFIG / f"{p['id']}.desktop"
+    CONFIG.mkdir(parents=True, exist_ok=True)
+    first = next((d / own.name for d in DIRS[1:] if (d / own.name).exists()), None)
+    ours = own.exists() and "X-SUDOSOC-Access=true" in own.read_text(errors="replace")
+    if own.exists() and not ours:               # one that the user made himself comes back later
+        shutil.copy(own, keep)
+    src = keep if keep.exists() else first
+    if not now:
+        (CONFIG / f"{p['id']}.json").unlink(missing_ok=True)
+        if keep.exists():
+            shutil.move(keep, own)
+        elif ours:
+            own.unlink()
+    elif src:
+        (CONFIG / f"{p['id']}.json").write_text(json.dumps(sorted(now)))
+        t = []
+        for line in src.read_text(errors="replace").splitlines():
+            if line.startswith("Exec="):
+                line = f"Exec=sudosoc-access run {p['id']} -- {line[5:]}"
+            elif line.startswith("DBusActivatable="):
+                line = "DBusActivatable=false"
+            t.append(line)
+            if line.strip() == "[Desktop Entry]":
+                t.append("X-SUDOSOC-Access=true")
+        MINE.mkdir(parents=True, exist_ok=True)
+        own.write_text("\n".join(t) + "\n")
+    subprocess.Popen(["kbuildsycoca6"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if shutil.which("kbuildsycoca6") else None
+    return True
+
+
+def room(no):
+    """bubblewrap, and what is missing in the room it makes."""
+    a = ["bwrap", "--dev-bind", "/", "/"]
+    run = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    nothing = lambda p: ["--dev-bind", "/dev/null", str(p)]
+    if "network" in no:
+        a += ["--unshare-net"]
+    if "files" in no:
+        down = out("xdg-user-dir", "DOWNLOAD").strip()
+        for p in sorted(HOME.iterdir()):
+            hidden = p.name.startswith(".")
+            if str(p) == down or p.is_symlink() or hidden and p.name not in (".ssh", ".gnupg", ".password-store", ".aws", ".kube"):
+                continue
+            a += ["--tmpfs", str(p)] if p.is_dir() else nothing(p) if p.is_file() else []
+        for p in ("/mnt", "/media", f"/run/media/{os.environ.get('USER', '')}"):
+            a += ["--tmpfs", p] if Path(p).is_dir() else []
+    if "camera" in no:
+        for p in [*Path("/dev").glob("video*"), *Path("/dev").glob("media[0-9]*")]:
+            a += nothing(p)
+    if "sound" in no:
+        a += ["--tmpfs", str(run / "pulse")] if (run / "pulse").is_dir() else []
+        for p in run.glob("pipewire-*"):
+            a += nothing(p) if not p.name.endswith(".lock") else []
+        a += ["--tmpfs", "/dev/snd"] if Path("/dev/snd").is_dir() else []
+    if "usb" in no:
+        a += ["--tmpfs", "/dev/bus/usb"] if Path("/dev/bus/usb").is_dir() else []
+        for p in [*Path("/dev").glob("hidraw*"), *Path("/dev").glob("ttyUSB*"), *Path("/dev").glob("ttyACM*")]:
+            a += nothing(p)
+    return a
+
+
+def start(i, cmd):
+    no = taken(i)
+    if not no:
+        os.execvp(cmd[0], cmd)
+    a = room(no) if shutil.which("bwrap") else []
+    if not a or subprocess.run([*a, "--", "true"], capture_output=True).returncode:
+        # Without the room it would have everything, and nobody would know.
+        says = "Some of its permissions are blocked, and the system cannot make a room without them" + ("." if a else ": bubblewrap is not installed.")
+        subprocess.run(["notify-send", "-a", "Permissions", "-i", "sudosoc-glyph-shield", "Not started", says])
+        print(says, file=sys.stderr)
+        return 1
+    os.execvp(a[0], [*a, "--", *cmd])
+
+
+def main(a):
+    c = a[0] if a else "list"
+    if c in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    if c == "run" and len(a) > 3 and a[2] == "--":
+        return start(a[1], a[3:])
+    if c == "--json":
+        print(json.dumps({"names": NAMES, "programs": programs()}))
+        return 0
+    if c == "list" or c == "who" and len(a) == 2 and a[1] in NAMES:
+        for p in programs():
+            if c == "list" or a[1] in p["uses"] and a[1] not in p["blocked"]:
+                print(f"  {p['name'][:30]:<31}{p['kind']:<9}" + " ".join(x + ("(blocked)" if x in p["blocked"] else "") for x in p["uses"]))
+        return 0
+    if c in ("show", "block", "allow") and len(a) > 1:
+        p = find(a[1])
+        if not p:
+            print(f"No program called {a[1]}.", file=sys.stderr)
+            return 2
+        if c != "show":
+            if not a[2:] or any(x not in p["can"] for x in a[2:]):
+                print(f"{p['name']}: can be taken away: {' '.join(p['can']) or 'nothing from here'}", file=sys.stderr)
+                return 2
+            if not change(p, a[2:], c == "block"):
+                return 1
+            p = find(p["id"])
+        print(f"  {p['name']} ({p['kind']}{', ' + p['app'] if p['app'] else ''})")
+        for k, n in NAMES.items():
+            print(f"    {n:<28}" + ("blocked" if k in p["blocked"] else "yes" if k in p["uses"] else "no sign of it"))
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

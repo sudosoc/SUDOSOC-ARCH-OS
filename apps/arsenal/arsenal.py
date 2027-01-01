@@ -40,6 +40,7 @@ import sudosoc_skin as skin  # noqa: E402
 import store  # noqa: E402
 import system  # noqa: E402
 from cards import CATEGORY_ICON, Cards, art, label  # noqa: E402
+from parts import Grip  # noqa: E402
 from sudosoc_skin import PAL, Plate, head_font, muted  # noqa: E402
 from words import TR  # noqa: E402
 
@@ -286,6 +287,9 @@ class Arsenal(QWidget):
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
+        self.grip = Grip(lambda: self.log, self.height, "arsenal")
+        self.grip.hide()
+        v.addWidget(self.grip)
         self.pulse = skin.Pulse()
         v.addWidget(self.pulse)
         bar = QWidget()
@@ -301,7 +305,7 @@ class Arsenal(QWidget):
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(4000)
-        self.log.setFixedHeight(170)
+        self.log.setFixedHeight(self.grip.kept(170))
         self.log.setFrameShape(QFrame.Shape.NoFrame)
         self.log.setStyleSheet(skin.LOG_STYLE)
         self.log.setLayoutDirection(Qt.LayoutDirection.LeftToRight)      # what commands print is not Arabic
@@ -311,6 +315,7 @@ class Arsenal(QWidget):
 
     def details(self, on):
         self.log.setVisible(on)
+        self.grip.setVisible(on)
         self.more.setText(_("hide_details") if on else _("details"))
 
     def say(self, text, tone="muted"):

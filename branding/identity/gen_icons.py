@@ -174,7 +174,7 @@ def main():
         write(d / f"apps/{n}.svg", f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 -60 1440 1440">{plate}</svg>\n')
     # the button of the drawer: apps/common/dock.py draws the others like it
     write(d / "apps/sudosoc-drawer.svg", f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect x="5" y="5" width="54" height="54" rx="15" fill="{c["surface2"]}" stroke="{c["border"]}" stroke-width="1.2"/>'
-          f'<g transform="translate(13.4 13.4) scale(1.55)"><path fill="{c["text"]}" d="{OWN["dots"].split("|")[2]}"/><path fill="{c["line"]}" d="{OWN["dots"].split("|")[3]}"/></g></svg>\n')
+          f'<g transform="translate(13.4 13.4) scale(1.55)"><path fill="{c["text"]}" d="{OWN["mark"].split("|")[2]}"/><path fill="{c["line"]}" d="{OWN["mark"].split("|")[3]}"/></g></svg>\n')
     for fn, names in FOLDERS.items():
         for n in names.split():
             write(d / f"places/{n}.svg", folder(k, fn))

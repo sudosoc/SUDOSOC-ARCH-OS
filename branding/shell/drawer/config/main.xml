@@ -9,7 +9,7 @@
     <entry name="hidden" type="StringList"><default></default></entry>
     <entry name="open" type="String"><label>folders or all</label><default>folders</default></entry>
     <entry name="motion" type="String"><label>stretch, rise or none</label><default>stretch</default></entry>
-    <entry name="glyph" type="String"><label>Picture of the button: one of glyphs.js, or a file</label><default>dots</default></entry>
+    <entry name="glyph" type="String"><label>Picture of the button: one of glyphs.js, or a file</label><default>mark</default></entry>
     <entry name="face" type="String"><label>plate, bare or full</label><default>plate</default></entry>
     <entry name="among" type="Bool"><label>The button is one of the programs on the dock, so this one hides</label><default>false</default></entry>
     <entry name="behind" type="String"><label>dim, blur, deep or clear</label><default>dim</default></entry>

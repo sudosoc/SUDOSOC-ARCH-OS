@@ -7,7 +7,7 @@ sudosoc-theme - one palette, every surface.
   sudosoc-theme set <id>        everything: system files, then this session
   sudosoc-theme apply <id>      this user's session only
   sudosoc-theme system <id>     the files under /usr/share, login and boot (--now: and wait for the boot image)
-  sudosoc-theme wallpaper <id>  just the picture
+  sudosoc-theme wallpaper <id|file> [desktop|lock|both]    just the picture
   sudosoc-theme light|dark|other   the same theme by day, or by night
   sudosoc-theme programs        which programs that draw themselves follow it
   sudosoc-theme plain <program> on|off    let one of them keep its own look
@@ -30,8 +30,9 @@ from pathlib import Path
 
 LIB = Path(os.environ.get("SUDOSOC_LIB", "/usr/lib/sudosoc"))
 SHARE = Path(os.environ.get("SUDOSOC_SHARE", "/usr/share/sudosoc"))
-sys.path.insert(0, str(LIB / "identity"))
+sys.path[:0] = [str(LIB / "identity"), str(LIB)]
 try:
+    from conf import put as settings
     from core import load, rgbs
     import gtk
     import terminal
@@ -100,44 +101,6 @@ def setting(file, *path):
     for g in groups:
         cmd += ["--group", g]
     return quiet(*cmd, "--key", key, value)
-
-
-def settings(rows):
-    """Many at once. Every kwriteconfig6 is a program that starts and ends, and
-    sixty of them are two seconds in which nothing seems to happen."""
-    files = {}
-    for file, *groups, key, value in rows:
-        files.setdefault(file, {}).setdefault("".join(f"[{g}]" for g in groups), {})[key] = value
-    for file, want in files.items():
-        f = CONFIG / file
-        out, group, left = [], "", {g: dict(k) for g, k in want.items()}
-
-        def rest():                             # what this group did not have yet
-            blank = []
-            while out and not out[-1].strip():
-                blank.append(out.pop())
-            out.extend(f"{k}={v}" for k, v in left.pop(group, {}).items())
-            out.extend(blank)
-        for line in (f.read_text().splitlines() if f.exists() else []):
-            if line.startswith("["):
-                rest()
-                group = line.strip()
-            else:
-                k = re.split(r"[=\[]", line, maxsplit=1)[0].strip()
-                if k in left.get(group, {}) and "=" in line:
-                    line = f"{k}={left[group].pop(k)}"
-            out.append(line)
-        rest()
-        for g, k in left.items():
-            if k:
-                out += ["", g] + [f"{a}={b}" for a, b in k.items()]
-        new = "\n".join(out).strip("\n") + "\n"
-        f.parent.mkdir(parents=True, exist_ok=True)
-        tmp = f.with_name(f.name + ".sudosoc")
-        tmp.write_text(new)
-        if f.exists():
-            shutil.copymode(f, tmp)
-        tmp.replace(f.resolve())                # a link to somewhere else stays one
 
 
 # --------------------------------------------------------------- terminal
@@ -571,7 +534,19 @@ def main():
         a, cmd = ["set", t["pair"]], "set"
     if cmd in ("show", "apply", "system", "set", "wallpaper") and len(a) > 1:
         if cmd == "wallpaper":
-            return 0 if wallpaper(a[1]) else 2
+            on = a[2] if len(a) > 2 else "desktop"
+            if on not in ("desktop", "lock", "both"):
+                print("  On the desktop, lock or both.", file=sys.stderr)
+                return 2
+            f = Path(a[1]).expanduser()
+            if f.is_file():
+                f = f.resolve()
+                ok = on == "lock" or subprocess.run(["plasma-apply-wallpaperimage", str(f)]).returncode == 0
+            else:
+                ok = wallpaper(a[1], desktop=on != "lock")
+            if ok and on != "desktop":
+                ok = subprocess.run(["sudosoc-lock", "picture", str(f) if f.is_file() else a[1]]).returncode == 0
+            return 0 if ok else 2
         t = need(a[1])
         if cmd == "show":
             print(f"  {t['name']} - {t['description']}")

@@ -566,6 +566,27 @@ EOS
     run sudo install -d -m 755 /usr/share/kwin/scripts/sudosoc_hands/contents/ui
     run sudo install -m 644 "$SUDOSOC_ROOT/branding/shell/hands/metadata.json" /usr/share/kwin/scripts/sudosoc_hands/
     run sudo install -m 644 "$SUDOSOC_ROOT/branding/shell/hands/contents/ui/main.qml" /usr/share/kwin/scripts/sudosoc_hands/contents/ui/
+    # How windows and menus come and go, and which of them it starts with. What
+    # somebody chooses is in their own file and wins over this one.
+    [[ "${DRY_RUN:-0}" == "1" ]] || sudo python3 "$SUDOSOC_ROOT/branding/motion/gen.py" /usr/share/kwin/effects || warn "Our ways of moving could not be written, so KDE's are used."
+    write_root_file /etc/xdg/kwinrc <<'EOS'
+# SUDOSOC OS: what Motion and effects starts with.
+[Plugins]
+sudosoc_glassEnabled=true
+sudosoc_popupsEnabled=true
+scaleEnabled=false
+fadingpopupsEnabled=false
+blurEnabled=true
+EOS
+    # Only what "At login" lists starts at login, not what was open last time.
+    write_root_file /etc/xdg/ksmserverrc <<'EOS'
+# SUDOSOC OS: Settings > Programs > At login has the switch for this.
+[General]
+loginMode=emptySession
+EOS
+    # What a program may touch.
+    pac_install bubblewrap || warn "Programs cannot be held back until bubblewrap is installed."
+    run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-access" /usr/local/bin/sudosoc-access
     # What has a shortcut and no place in the menu of its own.
     write_root_file /usr/share/applications/sudosoc-keys.desktop <<'EOS'
 [Desktop Entry]

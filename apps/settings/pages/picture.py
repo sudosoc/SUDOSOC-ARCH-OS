@@ -5,10 +5,10 @@ from pathlib import Path
 
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QImage, QImageReader, QPainter, QPainterPath, QPen, QPixmap
-from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QSlider, QVBoxLayout, QWidget
 
 import system
-from parts import Page, button
+from parts import button
 from sudosoc_skin import PAL, head_font, muted
 
 OURS, PLASMA = Path("/usr/local/share/plasma/avatars"), Path("/usr/share/plasma/avatars")
@@ -232,55 +232,51 @@ def use(image):
     return ""
 
 
-class Picture(Page):
-    title, icon, about = "Picture", "user-identity", "The picture beside your name, at login, on the lock screen and in the menu"
-    words = "avatar face photo user account profile image"
+class Chooser(QDialog):
+    """Every picture there is, and your own photos. image is what was taken."""
 
-    def build(self):
-        c = self.card()
-        h = QHBoxLayout()
-        h.setSpacing(24)
+    def __init__(self, parent, now=""):
+        super().__init__(parent)
+        self.setWindowTitle("Your picture")
+        self.resize(900, 680)
+        self.image, self.want, self.packs = None, "", packs()
+        v = QVBoxLayout(self)
+        v.setContentsMargins(20, 18, 20, 18)
+        v.setSpacing(12)
+        top = QHBoxLayout()
+        top.setSpacing(18)
         self.big = QLabel()
-        self.big.setFixedSize(132, 132)
-        h.addWidget(self.big)
-        v = QVBoxLayout()
-        v.setSpacing(6)
-        name = QLabel(os.environ.get("USER", ""))
-        name.setFont(head_font(16))
-        self.says = muted("")
-        v.addStretch(1)
-        v.addWidget(name)
-        v.addWidget(self.says)
-        row = QHBoxLayout()
-        row.setSpacing(10)
+        self.big.setFixedSize(96, 96)
+        top.addWidget(self.big)
+        self.says = QLabel("Choose one, or double-click it")
+        self.says.setFont(head_font(13))
+        top.addWidget(self.says, 1)
         self.go = button("Use this picture", self.take, True)
-        for b in (self.go, button("A photo of mine", self.photo, icon="image")):
-            row.addWidget(b)
-        row.addStretch(1)
-        v.addSpacing(6)
-        v.addLayout(row)
-        v.addStretch(1)
-        h.addLayout(v, 1)
-        c.v.addLayout(h)
-        self.want, self.packs = "", packs()
-        c = self.card("Choose one", f"{sum(map(len, self.packs.values()))} pictures in {len(self.packs)} packs. Double-click to use one at once.")
-        self.tabs, bar, line = {}, QVBoxLayout(), None
+        self.go.setEnabled(False)
+        for b in (button("A photo of mine...", self.photo, icon="image"), self.go):
+            top.addWidget(b)
+        v.addLayout(top)
+        self.tabs, bar = {}, QGridLayout()
         bar.setSpacing(8)
         for i, k in enumerate(self.packs):
-            if i % 6 == 0:
-                line = QHBoxLayout()
-                line.setSpacing(8)
-                bar.addLayout(line)
             b = QPushButton(k)
             b.setCheckable(True)
             b.setAutoExclusive(True)
+            b.setAutoDefault(False)
             b.clicked.connect(lambda _=0, k=k: self.open(k))
             self.tabs[k] = b
-            line.addWidget(b, 1)
-        c.v.addLayout(bar)
-        self.faces = c.add(Faces())
+            bar.addWidget(b, i // 7, i % 7)
+        v.addLayout(bar)
+        self.faces = Faces()
         self.faces.chosen.connect(self.look)
         self.faces.taken.connect(lambda f: (self.look(f), self.take()))
+        sc = QScrollArea()
+        sc.setWidgetResizable(True)
+        sc.setFrameShape(QFrame.Shape.NoFrame)
+        sc.setWidget(self.faces)
+        self.faces.setAutoFillBackground(False)
+        v.addWidget(sc, 1)
+        show_face(self.big, now, 96)
         if self.packs:
             self.open(next(iter(self.packs)))
 
@@ -288,52 +284,16 @@ class Picture(Page):
         self.tabs[k].setChecked(True)
         self.faces.put(self.packs[k])
 
-    def shown(self):
-        self.want = ""
-        self.look(current(), False)
-
-    def look(self, f, new=True):
-        if new:
-            self.want = f
-        pix = QPixmap()
-        pix.loadFromData(Path(f).read_bytes()) if f else None
-        r = self.devicePixelRatioF()
-        if pix.isNull():
-            self.big.setPixmap(self.letter(int(132 * r), r))
-        else:
-            side = min(pix.width(), pix.height())
-            p = round_(pix.copy((pix.width() - side) // 2, (pix.height() - side) // 2, side, side), int(132 * r))
-            p.setDevicePixelRatio(r)
-            self.big.setPixmap(p)
-        self.says.setText(f"{Path(f).stem}, not used yet" if new else "Your picture now" if f else "No picture yet")
-        self.go.setEnabled(bool(self.want))
-
-    def letter(self, n, r):
-        """Until there is a picture: the first letter of the name."""
-        out = QPixmap(n, n)
-        out.fill(Qt.GlobalColor.transparent)
-        p = QPainter(out)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setPen(QPen(QColor(PAL["border"]), 2 * r))
-        p.setBrush(QColor(PAL["deep"]))
-        p.drawEllipse(QRectF(r, r, n - 2 * r, n - 2 * r))
-        f = head_font(30)
-        f.setPixelSize(int(58 * r))
-        p.setFont(f)
-        p.setPen(QColor(PAL["text"]))
-        p.drawText(QRectF(0, 0, n, n), Qt.AlignmentFlag.AlignCenter, (os.environ.get("USER") or "?")[0].upper())
-        p.end()
-        out.setDevicePixelRatio(r)
-        return out
-
-    def give(self, image):
-        bad = use(image)
-        self.app.say(bad or "This is your picture now.", "warn" if bad else "ok")
-        self.shown()
+    def look(self, f):
+        self.want = f
+        show_face(self.big, f, 96)
+        self.says.setText(Path(f).stem.replace("-", " ").capitalize())
+        self.go.setEnabled(True)
 
     def take(self):
         if self.want:
-            self.give(QImage(self.want))
+            self.image = QImage(self.want)
+            self.accept()
 
     def photo(self):
         f, _ = QFileDialog.getOpenFileName(self, "A photo of yours", str(Path.home() / "Pictures" if (Path.home() / "Pictures").is_dir() else Path.home()), "Pictures (*.png *.jpg *.jpeg *.webp *.bmp *.avif *.heic)")
@@ -346,8 +306,39 @@ class Picture(Page):
             rd.setScaledSize(size.scaled(QSize(3000, 3000), Qt.AspectRatioMode.KeepAspectRatio))
         i = rd.read()
         if i.isNull():
-            self.app.say("That file could not be read as a picture.", "warn")
+            self.says.setText("That file could not be read as a picture.")
             return
         d = Crop(i, self)
         if d.exec() == QDialog.DialogCode.Accepted:
-            self.give(d.result())
+            self.image = d.result()
+            self.accept()
+
+
+def show_face(label, f, n, name=""):
+    """A round picture, or the first letter of the name until there is one."""
+    r, pix = label.devicePixelRatioF(), QPixmap()
+    try:
+        pix.loadFromData(Path(f).read_bytes()) if f else None
+    except OSError:
+        pass
+    if not pix.isNull():
+        side = min(pix.width(), pix.height())
+        p = round_(pix.copy((pix.width() - side) // 2, (pix.height() - side) // 2, side, side), int(n * r))
+        p.setDevicePixelRatio(r)
+        label.setPixmap(p)
+        return
+    out = QPixmap(int(n * r), int(n * r))
+    out.setDevicePixelRatio(r)
+    out.fill(Qt.GlobalColor.transparent)
+    p = QPainter(out)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(QPen(QColor(PAL["border"]), 2))
+    p.setBrush(QColor(PAL["surface2"]))
+    p.drawEllipse(QRectF(1, 1, n - 2, n - 2))
+    f = head_font(30)
+    f.setPixelSize(int(n * .44))
+    p.setFont(f)
+    p.setPen(QColor(PAL["text"]))
+    p.drawText(QRectF(0, 0, n, n), Qt.AlignmentFlag.AlignCenter, (name or os.environ.get("USER") or "?")[0].upper())
+    p.end()
+    label.setPixmap(out)

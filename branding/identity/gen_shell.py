@@ -204,7 +204,8 @@ Theme=com.sudosoc.arch
 
     # what stands beside the lamp: the control centre and the notifications
     for n, name, icon, about in (("control", "Control centre", "sudosoc-glyph-sliders", "Network, sound, light, power and protection in one place"),
-                                 ("notes", "Notification centre", "sudosoc-glyph-bell", "What programs said, the month, and do not disturb")):
+                                 ("notes", "Notification centre", "sudosoc-glyph-bell", "What programs said, the month, and do not disturb"),
+                                 ("running", "What is running", "preferences-system-windows", "Every open window on the bar, and the ones that were put away")):
         w = root / f"plasma/plasmoids/com.sudosoc.{n}"
         write(w / "metadata.json", meta(f"com.sudosoc.{n}", name, "Plasma/Applet", plugin={"Icon": icon, "Category": "System Information", "Description": about}, **{"X-Plasma-API-Minimum-Version": "6.0"}))
         common(src, w / "contents/ui", c, ())

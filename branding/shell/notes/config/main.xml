@@ -5,5 +5,5 @@
     <entry name="asked" type="Bool"><label>Quiet while the screen is shared has been set once</label><default>false</default></entry>
     <entry name="popups" type="Bool"><label>Plasma's own notifications are out of the tray, so what is said is drawn here</label><default>false</default></entry>
     <entry name="week" type="Int"><label>The day a week begins with: 0 is Sunday, 6 Saturday</label><default>6</default></entry>
-  </group>
+  <entry name="month" type="Bool"><default>true</default></entry></group>
 </kcfg>

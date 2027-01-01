@@ -20,6 +20,8 @@ sudosoc-lock - how the lock screen looks, and what it shows.
   sudosoc-lock echo fog|key|off     what answers a letter of the real keyboard: the
                                     glass behind (tells nobody which one it was),
                                     the key on the screen as well, or nothing
+  sudosoc-lock letters drop|fall|spark|slash|bars|decode|ring|wave
+                                    how each letter of the password arrives
   sudosoc-lock test                 see it without locking anything
   sudosoc-lock people               who else is signed in (JSON)
   sudosoc-lock switch new|<session>
@@ -44,12 +46,12 @@ CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "sudosoc/lo
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "sudosoc/weather.json"
 LOOK, OWN, PLACE, PICTURE = CONFIG / "Look.qml", CONFIG / "mine.json", CONFIG / "place.json", CONFIG / "picture"
 SHELL = "com.sudosoc.desktop"
-KINDS = {"clock": ("big", "thin", "stacked", "slash", "analog", "words", "binary", "mono"), "date": ("line", "stacked", "chip"), "calendar": ("month",), "weather": ("card", "days", "plain"), "media": ("card",),
-         "battery": ("small",), "network": ("small",), "status": ("small",), "text": ("head", "light", "body", "mono"), "logo": ("mark", "word")}
+KINDS = {"clock": ("big", "thin", "stacked", "slash", "analog", "words", "binary", "mono", "ring", "flip", "dots"), "date": ("line", "stacked", "chip", "number", "page"), "calendar": ("month", "plain", "week"), "weather": ("card", "days", "plain", "big", "line"), "media": ("card", "cover", "line"),
+         "battery": ("small", "ring", "cell", "bars", "chip", "words"), "network": ("small", "chip", "dot", "mark", "words"), "status": ("small", "chip", "lamp", "line"), "text": ("head", "light", "body", "mono", "slash"), "logo": ("mark", "word")}
 CARDS = ("glass", "panel", "orb", "people", "eclipse", "gate", "island", "console")
 # What they were called up to 0.12.
 WERE = {"blade": "glass", "centre": "glass", "split": "orb", "corner": "island", "strip": "island", "bare": "island"}
-TYPING = {"board": ("auto", "button"), "pad": ("auto", "letters", "numbers"), "echo": ("fog", "key", "off")}
+TYPING = {"board": ("auto", "button"), "pad": ("auto", "letters", "numbers"), "echo": ("fog", "key", "off"), "beads": ("drop", "fall", "spark", "slash", "bars", "decode", "ring", "wave")}
 
 
 def out(*cmd, timeout=6):
@@ -322,8 +324,8 @@ def main():
             return 2
         put(l["look"])
         print(f"  {l['name']}, from the next time it locks.")
-    elif c in ("keyboard", "keys", "echo"):
-        k = {"keyboard": "board", "keys": "pad"}.get(c, c)
+    elif c in ("keyboard", "keys", "echo", "letters"):
+        k = {"keyboard": "board", "keys": "pad", "letters": "beads"}.get(c, c)
         if x not in TYPING[k]:
             print(f"  {c} is {typing()[k]}. It can be: {', '.join(TYPING[k])}")
             return 0 if not x else 2

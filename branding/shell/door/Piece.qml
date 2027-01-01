@@ -29,6 +29,17 @@ Item {
     component Slab: Plate { size: "card"; fill: Qt.alpha(Skin.bg, .72); line: Skin.border }
     component Slash: Rectangle { id: sl; color: Skin.line; transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -.34, 0, sl.height * .17, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) } }
 
+    // A ring that is as full as part, from the top.
+    component Ring: Shape {
+        id: ring
+        property real part: 1
+        property real wide: 6 * p.k
+        property color ink: Skin.line
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath { strokeColor: Qt.alpha(Skin.surface2, .8); strokeWidth: ring.wide; fillColor: Qt.alpha(Skin.bg, .5); PathAngleArc { centerX: ring.width / 2; centerY: ring.height / 2; radiusX: (ring.width - ring.wide) / 2; radiusY: radiusX; startAngle: 0; sweepAngle: 360 } }
+        ShapePath { strokeColor: ring.ink; strokeWidth: ring.wide; fillColor: "transparent"; capStyle: ShapePath.RoundCap; PathAngleArc { centerX: ring.width / 2; centerY: ring.height / 2; radiusX: (ring.width - ring.wide) / 2; radiusY: radiusX; startAngle: -90; sweepAngle: Math.max(.1, 360 * ring.part) } }
+    }
+
     component Hand: Rectangle {
         id: hand
         property real tail: 0
@@ -39,7 +50,55 @@ Item {
 
     Component {
         id: clock
-        Loader { sourceComponent: ({ stacked: stacked, slash: slashed, thin: thin, analog: analog, words: said, binary: binary, mono: mono })[p.style] || big }
+        Loader { sourceComponent: ({ stacked: stacked, slash: slashed, thin: thin, analog: analog, words: said, binary: binary, mono: mono, ring: ringed, flip: flip, dots: dots })[p.style] || big }
+    }
+    // The seconds go round the time.
+    Component {
+        id: ringed
+        Item {
+            implicitWidth: 340 * p.k; implicitHeight: implicitWidth
+            Ring { anchors.fill: parent; wide: 7 * p.k; part: (p.now.getSeconds() + 1) / 60 }
+            Head { id: rt; anchors.centerIn: parent; text: Qt.formatTime(p.now, "hh:mm"); font.pixelSize: 84 * p.k }
+            Body { anchors { horizontalCenter: parent.horizontalCenter; top: rt.bottom; topMargin: -6 * p.k } text: p.loc.toString(p.now, "dddd"); color: Skin.muted; font.pixelSize: 20 * p.k }
+        }
+    }
+    Component {
+        id: flip
+        Row {
+            spacing: 14 * p.k
+            Repeater {
+                model: [Qt.formatTime(p.now, "hh"), Qt.formatTime(p.now, "mm")]
+                Item {
+                    id: leaf
+                    required property string modelData
+                    property string says: modelData
+                    width: 210 * p.k; height: 200 * p.k
+                    onModelDataChanged: if (p.edit) says = modelData; else turn.restart()
+                    SequentialAnimation { id: turn; NumberAnimation { target: fold; property: "angle"; to: 90; duration: 160; easing.type: Easing.InCubic } ScriptAction { script: leaf.says = leaf.modelData } NumberAnimation { target: fold; property: "angle"; from: -90; to: 0; duration: 220; easing.type: Easing.OutCubic } }
+                    transform: Rotation { id: fold; origin.x: leaf.width / 2; origin.y: leaf.height / 2; axis { x: 1; y: 0; z: 0 } }
+                    Slab { anchors.fill: parent }
+                    Head { anchors.centerIn: parent; text: leaf.says; font.pixelSize: 150 * p.k }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; x: 1; width: parent.width - 2; height: Math.max(1, 2 * p.k); color: Skin.bg; opacity: .8 }
+                }
+            }
+        }
+    }
+    Component {
+        id: dots
+        Row {
+            spacing: 18 * p.k
+            Repeater {
+                model: Array.from(Qt.formatTime(p.now, "hhmm"))
+                Grid {
+                    id: fig
+                    required property string modelData
+                    required property int index
+                    readonly property var rows: ({ 0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 2: [7, 1, 7, 4, 7], 3: [7, 1, 7, 1, 7], 4: [5, 5, 7, 1, 1], 5: [7, 4, 7, 1, 7], 6: [7, 4, 7, 5, 7], 7: [7, 1, 1, 1, 1], 8: [7, 5, 7, 5, 7], 9: [7, 5, 7, 1, 7] })[modelData]
+                    columns: 3; spacing: 7 * p.k; rightPadding: index === 1 ? 26 * p.k : 0
+                    Repeater { model: 15; Rectangle { required property int index; width: 24 * p.k; height: width; radius: width / 2; readonly property bool on: fig.rows[Math.floor(index / 3)] >> (2 - index % 3) & 1; color: on ? (fig.index > 1 && !p.w.ink ? Skin.line : p.ink) : Qt.alpha(Skin.surface2, .45) } }
+                }
+            }
+        }
     }
     Component { id: big; Head { text: Qt.formatTime(p.now, "hh:mm"); font.pixelSize: 184 * p.k; lineHeight: .84 } }
     Component { id: thin; Head { text: Qt.formatTime(p.now, "hh:mm"); font.pixelSize: 150 * p.k; font.weight: Font.Light; font.letterSpacing: 6 * p.k } }
@@ -107,13 +166,40 @@ Item {
     }
     Component {
         id: date
-        Loader { sourceComponent: p.style === "stacked" ? tall : p.style === "chip" ? chip : line }
+        Loader { sourceComponent: ({ stacked: tall, chip: chip, number: number, page: page })[p.style] || line }
     }
     Component { id: line; Row { spacing: 18 * p.k; Slash { width: 46 * p.k; height: 3 * p.k; anchors.verticalCenter: parent.verticalCenter } Head { text: p.loc.toString(p.now, "dddd, d MMMM"); font.weight: Font.Medium; font.pixelSize: 32 * p.k } } }
+    Component { id: number; Row { spacing: 20 * p.k; Head { id: dn; text: p.now.getDate(); font.pixelSize: 150 * p.k; lineHeight: .84 } Slash { width: 8 * p.k; height: 104 * p.k; anchors.verticalCenter: parent.verticalCenter } Column { anchors.verticalCenter: parent.verticalCenter; spacing: -4 * p.k; Head { text: p.loc.toString(p.now, "MMMM"); font.pixelSize: 40 * p.k } Head { text: p.loc.toString(p.now, "dddd"); font.weight: Font.Light; font.pixelSize: 32 * p.k; color: Skin.muted } } } }
+    Component { id: page; Item { implicitWidth: 170 * p.k; implicitHeight: 190 * p.k; Slab { anchors.fill: parent } Rectangle { x: 14 * p.k; y: 44 * p.k; width: parent.width - 2 * x; height: Math.max(1, 2 * p.k); color: Skin.line } Head { anchors.horizontalCenter: parent.horizontalCenter; y: 12 * p.k; text: p.loc.toString(p.now, "MMMM"); font.pixelSize: 20 * p.k; color: Skin.muted } Head { anchors.horizontalCenter: parent.horizontalCenter; y: 40 * p.k; text: p.now.getDate(); font.pixelSize: 84 * p.k } Body { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 12 * p.k } text: p.loc.toString(p.now, "dddd"); font.pixelSize: 16 * p.k; color: Skin.muted } } }
     Component { id: tall; Column { spacing: -4 * p.k; Head { text: p.loc.toString(p.now, "dddd"); font.pixelSize: 54 * p.k } Head { text: p.loc.toString(p.now, "d MMMM yyyy"); font.weight: Font.Light; font.pixelSize: 32 * p.k; color: Skin.muted } } }
     Component { id: chip; Item { implicitWidth: c.implicitWidth + 40 * p.k; implicitHeight: 48 * p.k; Slab { anchors.fill: parent; size: "card" } Head { id: c; anchors.centerIn: parent; text: p.loc.toString(p.now, "ddd d MMM"); font.pixelSize: 24 * p.k } } }
     Component {
         id: calendar
+        Loader { sourceComponent: p.style === "week" ? week : month }
+    }
+    Component {
+        id: week
+        Row {
+            readonly property int start: Number(p.w.start ?? 6)
+            readonly property date first: new Date(p.now.getFullYear(), p.now.getMonth(), p.now.getDate() - (p.now.getDay() - start + 7) % 7)
+            id: wk
+            spacing: 8 * p.k
+            Repeater {
+                model: 7
+                Item {
+                    required property int index
+                    readonly property date d: new Date(wk.first.getFullYear(), wk.first.getMonth(), wk.first.getDate() + index)
+                    readonly property bool today: d.getDate() === p.now.getDate()
+                    width: 62 * p.k; height: 84 * p.k
+                    Plate { anchors.fill: parent; size: "card"; fill: parent.today ? Skin.accent : Qt.alpha(Skin.bg, .6); line: parent.today ? Skin.line : Skin.border }
+                    Body { anchors.horizontalCenter: parent.horizontalCenter; y: 10 * p.k; text: p.loc.toString(parent.d, "ddd"); font.pixelSize: 14 * p.k; color: parent.today ? "#FFFFFF" : Skin.muted }
+                    Head { anchors.horizontalCenter: parent.horizontalCenter; y: 32 * p.k; text: parent.d.getDate(); font.pixelSize: 32 * p.k; color: parent.today ? "#FFFFFF" : p.ink }
+                }
+            }
+        }
+    }
+    Component {
+        id: month
         Item {
             readonly property date first: new Date(p.now.getFullYear(), p.now.getMonth(), 1)
             readonly property int start: Number(p.w.start ?? 6)            // Saturday, where he lives
@@ -121,7 +207,7 @@ Item {
             readonly property int many: new Date(p.now.getFullYear(), p.now.getMonth() + 1, 0).getDate()
             id: cal
             implicitWidth: 7 * 44 * p.k + 36 * p.k; implicitHeight: g.implicitHeight + 84 * p.k
-            Slab { anchors.fill: parent }
+            Slab { anchors.fill: parent; visible: p.style !== "plain" }
             Head { x: 24 * p.k; y: 16 * p.k; text: p.loc.toString(p.now, "MMMM yyyy"); font.pixelSize: 20 * p.k }
             Grid {
                 id: g
@@ -142,8 +228,22 @@ Item {
     }
     Component {
         id: weather
+        Loader { property bool there: !!p.facts.weather; sourceComponent: p.style === "big" ? skyBig : p.style === "line" ? skyLine : skyCard }
+    }
+    Component {
+        id: skyBig
+        Row {
+            readonly property var f: p.facts.weather || ({ now: 24, sky: "partly", says: "Partly cloudy", place: "Your city" })
+            id: sb
+            spacing: 24 * p.k
+            Glyph { name: sb.f.sky; width: 130 * p.k; height: width; weight: 1.2; color: p.ink; anchors.verticalCenter: parent.verticalCenter }
+            Column { spacing: -12 * p.k; Head { text: Math.round(sb.f.now) + "°"; font.pixelSize: 120 * p.k; lineHeight: .9 } Head { text: sb.f.says; font.pixelSize: 32 * p.k; font.weight: Font.Light } }
+        }
+    }
+    Component { id: skyLine; Small { readonly property var f: p.facts.weather || ({ now: 24, sky: "partly", says: "Partly cloudy" }); glyph: f.sky; says: Math.round(f.now) + "°  " + f.says } }
+    Component {
+        id: skyCard
         Item {
-            property bool there: !!p.facts.weather
             readonly property var f: p.facts.weather || ({ now: 24, sky: "partly", says: "Partly cloudy", place: "Your city", days: [] })
             implicitWidth: (p.style === "days" ? Math.max(line_.implicitWidth, days.implicitWidth) : line_.implicitWidth) + 48 * p.k
             implicitHeight: (p.style === "days" && f.days.length ? 190 : 96) * p.k
@@ -164,9 +264,30 @@ Item {
     }
     Component {
         id: media
+        Loader { property bool there: !!p.facts.media; sourceComponent: p.style === "line" ? songLine : p.style === "cover" ? songCover : songCard }
+    }
+    Component { id: songLine; Small { glyph: "music"; says: p.facts.media ? p.facts.media.title + (p.facts.media.artist ? "  ·  " + p.facts.media.artist : "") : "What is playing" } }
+    Component {
+        id: songCover
+        Column {
+            id: cov
+            readonly property var f: p.facts.media || ({ title: "What is playing", artist: "Shows here", on: true, art: "" })
+            spacing: 10 * p.k; width: 300 * p.k
+            Item { width: parent.width; height: width; Slab { anchors.fill: parent } Glyph { anchors.centerIn: parent; name: "music"; width: 90 * p.k; height: width; weight: 1.2; color: Skin.muted } Image { anchors { fill: parent; margins: 10 * p.k } source: cov.f.art || ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize: Qt.size(600, 600) } }
+            Head { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: cov.f.title; font.pixelSize: 24 * p.k }
+            Body { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: cov.f.artist; color: Skin.muted; font.pixelSize: 16 * p.k }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter; spacing: 4
+                Push { width: 64 * p.k; height: 40 * p.k; glyph: "back"; label: "Previous"; onClicked: p.ask("media previous") }
+                Push { width: 64 * p.k; height: 40 * p.k; glyph: cov.f.on ? "pause" : "play"; label: cov.f.on ? "Pause" : "Play"; onClicked: p.ask("media toggle") }
+                Push { width: 64 * p.k; height: 40 * p.k; glyph: "skip"; label: "Next"; onClicked: p.ask("media next") }
+            }
+        }
+    }
+    Component {
+        id: songCard
         Item {
             id: med
-            property bool there: !!p.facts.media
             readonly property var f: p.facts.media || ({ title: "What is playing", artist: "Shows here", on: true, art: "" })
             implicitWidth: 430 * p.k; implicitHeight: 112 * p.k
             Slab { anchors.fill: parent }
@@ -191,10 +312,51 @@ Item {
         Glyph { name: parent.glyph; width: 26 * p.k; height: width; color: p.ink; anchors.verticalCenter: parent.verticalCenter }
         Head { text: parent.says; font.pixelSize: 20 * p.k; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
     }
-    Component { id: battery; Small { property bool there: p.facts.battery !== undefined && p.facts.battery !== null; glyph: p.facts.charging ? "charging" : "battery"; says: (p.facts.battery ?? 80) + "%" } }
-    Component { id: network; Small { property bool there: !!p.facts.network; glyph: p.facts.wired ? "nodes" : p.facts.network === "Offline" ? "wifi-off" : "wifi"; says: p.facts.network || "Your network" } }
+    component Chip: Item {
+        property string glyph
+        property string says
+        property color tone: p.ink
+        implicitWidth: cr.implicitWidth + 36 * p.k; implicitHeight: 48 * p.k
+        Plate { anchors.fill: parent; size: "window"; fill: Qt.alpha(Skin.bg, .72); line: Skin.border }
+        Row { id: cr; anchors.centerIn: parent; spacing: 10 * p.k; Glyph { name: parent.parent.glyph; width: 22 * p.k; height: width; color: parent.parent.tone; anchors.verticalCenter: parent.verticalCenter } Head { text: parent.parent.says; font.pixelSize: 20 * p.k; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter } }
+    }
+    readonly property int power: facts.battery ?? 80
+    readonly property color strength: facts.charging ? Skin.success : power <= 15 ? Skin.line : power <= 30 ? Skin.warning : ink
+    Component { id: battery; Loader { property bool there: p.facts.battery !== undefined && p.facts.battery !== null; sourceComponent: ({ ring: batRing, cell: batCell, bars: batBars, chip: batChip, words: batWords })[p.style] || batSmall } }
+    Component { id: batSmall; Small { glyph: p.facts.charging ? "charging" : "battery"; says: p.power + "%" } }
+    Component { id: batChip; Chip { glyph: p.facts.charging ? "charging" : "battery"; says: p.power + "%"; tone: p.strength } }
+    Component { id: batWords; Head { text: p.power + "% " + (p.facts.charging ? "and charging" : p.power <= 15 ? "left. Find a socket" : "left"); font.pixelSize: 32 * p.k; font.weight: Font.Light } }
+    Component { id: batRing; Item { implicitWidth: 130 * p.k; implicitHeight: implicitWidth; Ring { anchors.fill: parent; wide: 9 * p.k; part: p.power / 100; ink: p.strength } Column { anchors.centerIn: parent; spacing: -4 * p.k; Head { anchors.horizontalCenter: parent.horizontalCenter; text: p.power; font.pixelSize: 40 * p.k } Glyph { anchors.horizontalCenter: parent.horizontalCenter; name: p.facts.charging ? "charging" : "battery"; width: 20 * p.k; height: width; color: Skin.muted } } } }
     Component {
-        id: status
+        id: batCell
+        Row {
+            spacing: 4 * p.k
+            Rectangle {
+                width: 150 * p.k; height: 64 * p.k; radius: 14 * p.k; color: Qt.alpha(Skin.bg, .6); border { width: Math.max(1, 3 * p.k); color: p.ink }
+                Rectangle { x: 8 * p.k; y: 8 * p.k; height: parent.height - 2 * y; width: (parent.width - 2 * x) * p.power / 100; radius: 7 * p.k; color: p.strength; opacity: .85 }
+                Head { anchors.centerIn: parent; text: p.power; font.pixelSize: 32 * p.k; color: "#FFFFFF" }
+            }
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 7 * p.k; height: 24 * p.k; radius: 3 * p.k; color: p.ink }
+        }
+    }
+    Component { id: batBars; Row { id: bb; spacing: 8 * p.k; Repeater { model: 10; Rectangle { required property int index; width: 9 * p.k; height: 40 * p.k; radius: 2 * p.k; color: index * 10 < p.power ? p.strength : Qt.alpha(Skin.surface2, .8); transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -.34, 0, 7 * p.k, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) } } } Head { leftPadding: 10 * p.k; text: p.power + "%"; font.pixelSize: 24 * p.k; anchors.verticalCenter: parent.verticalCenter } } }
+
+    readonly property bool lost: facts.network === "Offline"
+    readonly property string wire: facts.wired ? "nodes" : lost ? "wifi-off" : "wifi"
+    Component { id: network; Loader { property bool there: !!p.facts.network; sourceComponent: ({ chip: netChip, dot: netDot, mark: netMark, words: netWords })[p.style] || netSmall } }
+    Component { id: netSmall; Small { glyph: p.wire; says: p.facts.network || "Your network" } }
+    Component { id: netChip; Chip { glyph: p.wire; says: p.facts.network || "Your network"; tone: p.lost ? Skin.line : p.ink } }
+    Component { id: netDot; Row { spacing: 12 * p.k; Rectangle { width: 12 * p.k; height: width; radius: width / 2; color: p.lost ? Skin.line : Skin.success; anchors.verticalCenter: parent.verticalCenter } Head { text: p.facts.network || "Your network"; font.pixelSize: 20 * p.k; font.weight: Font.Medium } } }
+    Component { id: netMark; Glyph { implicitWidth: 64 * p.k; implicitHeight: implicitWidth; name: p.wire; color: p.lost ? Skin.line : p.ink } }
+    Component { id: netWords; Head { text: p.lost ? "Not connected" : (p.facts.wired ? "On the cable" : "On " + (p.facts.network || "your network")); font.pixelSize: 32 * p.k; font.weight: Font.Light } }
+
+    readonly property bool lab: facts.mode === "lab"
+    Component { id: status; Loader { sourceComponent: ({ chip: stChip, lamp: stLamp, line: stLine })[p.style] || stSmall } }
+    Component { id: stChip; Chip { glyph: p.lab ? "flask" : "shield"; says: p.lab ? "Lab" : "Locked"; tone: p.lab ? Skin.warning : Skin.success } }
+    Component { id: stLamp; Slash { width: 16 * p.k; height: 64 * p.k; color: p.lab ? Skin.warning : Skin.success } }
+    Component { id: stLine; Head { text: (p.lab ? "Lab" : "Locked") + "  \u00b7  " + (p.facts.host || "sudosoc") + (p.facts.up ? "  \u00b7  up " + p.facts.up : ""); font.pixelSize: 20 * p.k; font.weight: Font.Medium } }
+    Component {
+        id: stSmall
         Column {
             spacing: 6 * p.k
             Row {
@@ -205,6 +367,6 @@ Item {
             Body { text: (p.facts.host || "sudosoc") + (p.facts.up ? "   up " + p.facts.up : ""); color: Skin.muted; font.pixelSize: 16 * p.k }
         }
     }
-    Component { id: words; Head { text: p.w.text || "Your words"; font.pixelSize: 32 * p.k; font.family: p.style === "mono" ? "JetBrains Mono" : p.style === "body" ? Skin.body : Skin.head; font.weight: p.style === "light" ? Font.Light : Font.DemiBold } }
+    Component { id: words; Row { spacing: 20 * p.k; Slash { visible: p.style === "slash"; width: 7 * p.k; height: wt.implicitHeight * .8; anchors.verticalCenter: parent.verticalCenter } Head { id: wt; text: p.w.text || "Your words"; font.pixelSize: 32 * p.k; font.family: p.style === "mono" ? "JetBrains Mono" : p.style === "body" ? Skin.body : Skin.head; font.weight: p.style === "light" ? Font.Light : Font.DemiBold } } }
     Component { id: logo; Image { source: p.style === "word" ? "images/lockup.svg" : "images/mark.svg"; sourceSize.height: (p.style === "word" ? 44 : 120) * p.k } }
 }

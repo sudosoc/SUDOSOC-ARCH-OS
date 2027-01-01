@@ -37,8 +37,12 @@ class Page(QWidget):
         self.v = QVBoxLayout(self)
         self.v.setContentsMargins(0, 0, 0, 0)
         self.v.setSpacing(16)
+        self.before()
         self.build()
         self.v.addStretch(1)
+
+    def before(self):
+        """What has to be there before build."""
 
     def build(self):
         pass
@@ -274,6 +278,71 @@ class TileArt(QStyledItemDelegate):
         p.restore()
 
 
+class Grip(QWidget):
+    """The edge above what a window says it is doing: drag it up for more. The
+    height is remembered, and a double click gives the usual one back."""
+
+    def __init__(self, what, room, name):
+        super().__init__()
+        self.what, self.room, self.name, self.from_ = what, room, name, None
+        self.setFixedHeight(9)
+        self.setCursor(Qt.CursorShape.SizeVerCursor)
+        self.setToolTip("Drag to make it taller or shorter")
+        self.setAccessibleName("Height of the details")
+
+    def file(self):
+        import conf
+        return conf.CONFIG / "sudosoc/details"
+
+    def kept(self, usual):
+        self.usual = usual
+        try:
+            return max(80, min(1200, int(dict(l.split("=") for l in self.file().read_text().split())[self.name])))
+        except (OSError, ValueError, KeyError):
+            return usual
+
+    def to(self, h):
+        self.what().setFixedHeight(max(80, min(int(self.room() * .75), int(h))))
+
+    def mousePressEvent(self, e):
+        self.from_ = (e.globalPosition().y(), self.what().height())
+
+    def mouseMoveEvent(self, e):
+        if self.from_:
+            self.to(self.from_[1] + self.from_[0] - e.globalPosition().y())
+
+    def mouseReleaseEvent(self, _):
+        self.from_ = None
+        self.keep()
+
+    def mouseDoubleClickEvent(self, _):
+        self.to(self.usual)
+        self.keep()
+
+    def keep(self):
+        f = self.file()
+        try:
+            d = dict(l.split("=") for l in f.read_text().split()) if f.exists() else {}
+            d[self.name] = str(self.what().height())
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text("\n".join(f"{k}={v}" for k, v in d.items()) + "\n")
+        except (OSError, ValueError):
+            pass
+
+    def enterEvent(self, e):
+        self.update()
+
+    leaveEvent = enterEvent
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(PAL["line" if self.underMouse() else "muted"]))
+        p.drawRoundedRect(QRectF(self.width() / 2 - 22, 3, 44, 3), 1.5, 1.5)
+        p.end()
+
+
 class Tiles(QListWidget):
     """A list that lays its tiles out in as many columns as fit, and is
     exactly as tall as that needs - the page scrolls, not the grid."""
@@ -342,22 +411,27 @@ class Choices(QGridLayout):
 class Slide(QHBoxLayout):
     """A name, a slider and its number; told(value) when it is let go."""
 
-    def __init__(self, name, least, most, told, unit=" px", step=1, wide=280):
+    def __init__(self, name, least, most, told, unit=" px", step=1, wide=280, live=False):
         super().__init__()
         self.setSpacing(14)
         self.bar, self.says = QSlider(Qt.Orientation.Horizontal), QLabel()
         self.bar.setRange(least // step, most // step)
         self.bar.setFixedWidth(wide)
         self.bar.setAccessibleName(name)
-        self.step = step
+        self.step, self.quiet = step, False
         self.bar.valueChanged.connect(lambda v: self.says.setText(f"{v * step}{unit}"))
-        self.bar.sliderReleased.connect(lambda: told(self.bar.value() * step))
+        if live:                                # on a picture, at every step
+            self.bar.valueChanged.connect(lambda v: self.quiet or told(v * step))
+        else:
+            self.bar.sliderReleased.connect(lambda: told(self.bar.value() * step))
         for w in (QLabel(name), self.bar, self.says):
             self.addWidget(w)
         self.addStretch(1)
 
     def put(self, v):
+        self.quiet = True
         self.bar.setValue(int(v) // self.step)
+        self.quiet = False
 
 
 class Keys(QPushButton):
@@ -468,3 +542,159 @@ def choose_glyph(parent, now=""):
     h.addWidget(button("Cancel", d.reject))
     v.addLayout(h)
     return got[0] if d.exec() and got else None
+
+
+# ------------------------------------------------------- seen before it is done
+
+_wall = {}
+
+
+def wallpaper(w, h):
+    """The picture on the desktop now, cut to this size; kept, because every
+    stroke of a slider draws it again."""
+    from pathlib import Path
+    from PyQt6.QtGui import QImageReader, QPixmap
+
+    import conf
+    k = (w, h)
+    if k not in _wall:
+        f = ""
+        try:
+            for l in (conf.CONFIG / "plasma-com.sudosoc.desktop-appletsrc").read_text(errors="replace").splitlines():
+                if l.startswith("Image="):
+                    f = l[6:].strip().removeprefix("file://")
+        except OSError:
+            pass
+        d = Path(f) if f else Path("/usr/share/wallpapers/SUDOSOC-blood-moon")
+        if d.is_dir():
+            f = str(next(iter(sorted(d.glob("contents/images/*"))), ""))
+        r = QImageReader(f)
+        r.setScaledSize(r.size().scaled(QSize(w, h), Qt.AspectRatioMode.KeepAspectRatioByExpanding)) if r.size().isValid() else None
+        i = r.read()
+        _wall[k] = QPixmap.fromImage(i.copy((i.width() - w) // 2, (i.height() - h) // 2, w, h)) if not i.isNull() else QPixmap()
+    return _wall[k]
+
+
+class Sight(QWidget):
+    """What it will look like. draw(painter, width, height, state) is the page's."""
+
+    def __init__(self, draw, high=170):
+        super().__init__()
+        self.draw, self.state = draw, {}
+        self.setFixedHeight(high)
+        self.setAccessibleName("Preview")
+
+    def put(self, state):
+        self.state = dict(state)
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+        w, h = self.width(), self.height()
+        shape = pane(w, h, "card")
+        p.save()
+        p.setClipPath(shape)
+        p.fillRect(0, 0, w, h, QColor(PAL["bg"]))
+        if self.state:
+            self.draw(p, w, h, self.state)
+        p.restore()
+        p.setPen(QPen(QColor(PAL["rim"] if "rim" in PAL else PAL["border"]), 1.2))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(shape)
+        p.end()
+
+
+class Draft(Page):
+    """A page whose changes are tried on a picture first. draft is what is
+    chosen, kept what the system has. A page gives read(), write(changed) and
+    draw(); the picture stays in sight above the page while it scrolls."""
+    high = 170
+    beside = ""                                 # a word beside the buttons
+
+    def before(self):
+        self.kept, self.draft = {}, {}
+        self.sight = self.make_sight()
+        self.top = QWidget()
+        v = QVBoxLayout(self.top)
+        v.setContentsMargins(24, 14, 24, 10)
+        v.setSpacing(10)
+        v.addLayout(self.around(self.sight))
+        h = QHBoxLayout()
+        h.setSpacing(10)
+        self.note = muted("", 12)
+        h.addWidget(self.note, 1)
+        self.undo_, self.apply_ = button("Undo", self.reset), button("Apply", self.save, True)
+        h.addWidget(self.undo_)
+        h.addWidget(self.apply_)
+        v.addLayout(h)
+
+    # for the page
+    def make_sight(self):
+        return Sight(self.draw, self.high)
+
+    def around(self, sight):
+        """The row of the picture, and whatever stands beside it."""
+        h = QHBoxLayout()
+        h.addWidget(sight, 1)
+        return h
+
+    def read(self):
+        return {}
+
+    def write(self, changed):
+        return True
+
+    def draw(self, p, w, h, d):
+        pass
+
+    def controls(self, d):
+        """Put every control to d."""
+
+    # what the window asks for
+    @property
+    def dirty(self):
+        return self.draft != self.kept
+
+    def shown(self):
+        if self.dirty:
+            return                              # a draft is not thrown away by looking elsewhere
+        s = self.read()
+        self.setEnabled(s is not None)
+        self.top.setEnabled(s is not None)
+        if s is None:
+            self.app.say("The desktop did not answer, so there is nothing to change here.", "warn")
+            return
+        self.kept, self.draft = dict(s), dict(s)
+        self.controls(self.draft)
+        self.look()
+
+    def try_(self, k, v):
+        """One choice, on the picture only."""
+        self.draft[k] = v
+        self.look()
+
+    def look(self):
+        self.sight.put(self.draft)
+        n = sum(self.draft.get(k) != self.kept.get(k) for k in self.draft)
+        self.apply_.setEnabled(n > 0)
+        self.undo_.setEnabled(n > 0)
+        self.note.setText(f"{n} {'change' if n == 1 else 'changes'} on the picture, not on the desktop yet" if n else self.beside or "This is how it is now. What you change is shown here first.")
+
+    def save(self):
+        ch = {k: v for k, v in self.draft.items() if v != self.kept.get(k)}
+        if not ch:
+            return
+        ok = self.write(ch)
+        if ok is None:                          # it is still at work and says so itself
+            self.kept = dict(self.draft)
+            self.look()
+            return
+        self.app.say("Applied." if ok else "The desktop did not take it.", "ok" if ok else "warn")
+        self.kept = dict(self.draft)
+        self.shown()
+
+    def reset(self):
+        self.draft = dict(self.kept)
+        self.controls(self.draft)
+        self.look()

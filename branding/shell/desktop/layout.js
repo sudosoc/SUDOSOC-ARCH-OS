@@ -1,8 +1,8 @@
 // The SUDOSOC desktop: a status bar along the top, a dock at the bottom
 // that gets out of the way, and nothing on the wallpaper.
 var side = {
-    launchers: ["applications:sudosoc-drawer.desktop", "applications:org.kde.dolphin.desktop", "preferred://browser",
-                "applications:sudosoc-terminal.desktop", "applications:sudosoc-arsenal.desktop",
+    launchers: ["applications:org.kde.dolphin.desktop", "preferred://browser", "applications:sudosoc-terminal.desktop",
+                "applications:sudosoc-drawer.desktop", "applications:sudosoc-arsenal.desktop",
                 "applications:org.kde.kate.desktop", "applications:sudosoc-settings.desktop"]
 };
 
@@ -31,6 +31,7 @@ for (var s = 0; s < wanted; ++s) {
     var menu = safeAdd(bar, "com.sudosoc.launcher");
     menu.currentConfigGroup = ["Shortcuts"];
     menu.writeConfig("global", "Meta");
+    safeAdd(bar, "com.sudosoc.running");
     safeAdd(bar, "org.kde.plasma.appmenu");
     safeAdd(bar, "org.kde.plasma.panelspacer");
     var clock = safeAdd(bar, "org.kde.plasma.digitalclock");
@@ -61,7 +62,7 @@ for (var s = 0; s < wanted; ++s) {
         drawer.currentConfigGroup = ["Shortcuts"];
         drawer.writeConfig("global", "Meta+A");
         drawer.currentConfigGroup = ["General"];
-        drawer.writeConfig("among", true);       // its button is the first of the programs
+        drawer.writeConfig("among", true);       // its button is in the middle of the programs
         var tasks = safeAdd(dock, "org.kde.plasma.icontasks");
         tasks.currentConfigGroup = ["General"];
         tasks.writeConfig("launchers", side.launchers.join(","));

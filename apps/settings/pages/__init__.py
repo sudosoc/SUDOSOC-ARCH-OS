@@ -11,16 +11,22 @@ so nothing can be lost by being forgotten.
 from collections import namedtuple
 
 from .about import About
+from .access import Access
+from .atlogin import AtLogin
 from .bar import Bar
 from .boot import Boot
 from .changes import Changes
 from .clean import Clean
 from .clock import Clock
+from .defaults import Defaults
 from .dock import Dock
+from .effects import Effects
 from .everyday import Everyday
 from .hands import Hands
+from .happened import Happened
 from .health import Health
 from .lan import Lan
+from .language import Language
 from .layers import Android, Windows
 from .lockscreen import LockScreen
 from .look import Themes, Wallpapers
@@ -28,16 +34,18 @@ from .menu_page import Menu
 from .others import Others
 from .overview import Overview
 from .paper import Paper
-from .picture import Picture
 from .power import Power
 from .problem import Problem
+from .screenlock import ScreenLock
 from .search import Search
 from .security import Security
 from .shared import Shared
+from .signin import SignIn
 from .snapshots import Snapshots
 from .startup import Startup
 from .terminal_page import Terminal
 from .updates import Updates
+from .users import Users
 from .vpn import Vpn
 
 # groups: ((name, tabs), ...), in the order of the page; tabs is all of them in a
@@ -51,7 +59,7 @@ SECTIONS = (
         ("The whole look", (Themes, Wallpapers, LockScreen)),
         ("Bar, dock and menu", (Bar, Dock, Menu)),
         ("Pieces", (K("kcm_icons", "Icons"), K("kcm_cursortheme", "Pointer", "cursor mouse"), K("kcm_fonts", "Fonts", "text size"), Terminal, Others)),
-        ("Movement", (K("kcm_animations", "Motion", "animation speed"), K("kcm_kwin_effects", "Effects", "blur wobbly"))),
+        ("Movement", (Effects, K("kcm_kwin_effects", "Every effect", "kwin effects list"))),
         ("Single parts of a theme", (K("kcm_colors", "Colours"), K("kcm_style", "Application style"), K("kcm_desktoptheme", "Panels and popups", "plasma style"),
                                      K("kcm_kwindecoration", "Window frames", "decoration titlebar buttons"), K("kcm_splashscreen", "Splash screen"), K("kcm_fontinst", "Font files", "install font"))))),
     Section("Windows", "preferences-desktop-virtual", "How windows behave, and how to move between them", (
@@ -61,7 +69,7 @@ SECTIONS = (
                                      K("kcm_kwinxwayland", "Old X11 programs"), K("kcm_qtquicksettings", "Drawing", "rendering qt quick"))))),
     Section("Notifications", "preferences-desktop-notification", "What may interrupt you, and how", (("", (K("kcm_notifications", "Notifications", "do not disturb popups"),)),)),
     Section("Display", "preferences-desktop-display", "Screens, brightness and night light", (
-        ("", (K("kcm_kscreen", "Screens", "display resolution scale monitor refresh"), K("kcm_nightlight", "Night light", "warm blue"), K("kcm_nighttime", "Day and night", "sunrise sunset"))),)),
+        ("", (K("kcm_kscreen", "Screens", "display resolution scale monitor refresh"), ScreenLock, K("kcm_nightlight", "Night light", "warm blue"), K("kcm_nighttime", "Day and night", "sunrise sunset"))),)),
     Section("Sound", "preferences-desktop-sound", "What you hear, and what hears you", (
         ("", (K("kcm_pulseaudio", "Volume and devices", "sound volume speaker microphone audio"), K("kcm_soundtheme", "System sounds"))),)),
     Section("Network", "preferences-system-network", "Wi-Fi, cable, VPN and what is shared", (
@@ -74,19 +82,19 @@ SECTIONS = (
         ("", (K("kcm_keyboard", "Keyboard", "layout arabic english language"), K("kcm_keys", "Shortcuts", "keys hotkeys"), K("kcm_mouse", "Mouse"), K("kcm_touchpad", "Touchpad"))),
         ("More to hold", (K("kcm_virtualkeyboard", "On-screen keyboard"), K("kcm_touchscreen", "Touch screen"), K("kcm_tablet", "Drawing tablet"), K("kcm_gamecontroller", "Controller", "gamepad joystick"))))),
     Section("Programs", "applications-all", "Linux, Windows and Android side by side", (
-        ("", (Everyday, K("kcm_componentchooser", "Defaults", "default browser mail"), K("kcm_filetypes", "File types", "associations open with"), K("kcm_autostart", "At login", "autostart startup"))),
+        ("", (Access, Defaults, K("kcm_filetypes", "File types", "associations open with"), AtLogin, Everyday)),
         ("Other systems", (Windows, Android, Shared)))),
     Section("Search and folders", "system-search", "What is found, and where things are kept", (
         ("", (Search, K("kcm_baloofile", "File search", "index baloo"), K("kcm_plasmasearch", "What is asked", "krunner plugins"), K("kcm_krunnersettings", "Search box", "krunner"),
-              K("kcm_webshortcuts", "Web search"), K("kcm_desktoppaths", "Folders", "desktop documents downloads paths"))),)),
+              K("kcm_webshortcuts", "Web search"), K("kcm_desktoppaths", "Folders", "desktop documents downloads paths"), K("kcm_recentFiles", "Recent files", "recent history privacy"))),)),
     Section("Protection", "preferences-security", "Who and what gets in", (
-        ("", (Security, K("kcm_screenlocker", "Screen lock", "password timeout"), K("kcm_firewall", "Firewall"), K("kcm_kwallet5", "Passwords", "wallet"), K("kcm_recentFiles", "History", "recent files privacy"))),)),
+        ("", (Security, Happened, K("kcm_firewall", "Firewall"), K("kcm_kwallet5", "Passwords", "wallet"))),)),
     Section("Accounts and language", "preferences-system-users", "People, language and time", (
-        ("", (K("kcm_users", "Users", "account password"), Picture, K("kcm_regionandlang", "Language", "region format"), Clock)),
+        ("", (Users, Language, Clock)),
         ("Help with reading and writing", (K("kcm_access", "Accessibility", "zoom reader sticky"), K("kcm_spellchecking", "Spelling"), K("kcmspellchecking", "Spelling"))))),
     Section("Power and start", "preferences-system-power-management", "From switching on to going to sleep", (
-        ("", (Power, K("kcm_powerdevilprofilesconfig", "Sleep and lid", "suspend screen dim brightness"), K("kcm_smserver", "Leaving", "session logout restore"))),
-        ("Starting", (Boot, Startup, K("kcm_sddm", "Login options", "automatic login"))))),
+        ("", (Power, K("kcm_smserver", "Leaving", "session logout restore"))),
+        ("Starting", (Boot, Startup, SignIn)))),
     Section("System", "utilities-system-monitor", "Keep it current, whole and recoverable", (
         ("", (Updates, Problem, Clean, Health, About)),
         ("Going back", (Snapshots, K("kcm_kup", "File backup", "backup copy restore external drive kup documents time machine"), Changes)),
@@ -101,6 +109,10 @@ SECTIONS = (
 )
 # What a section was called up to 0.13, for whoever still asks for it.
 WERE = {"look": "Appearance", "desktop": "Windows", "display and sound": "Display", "input": "Keyboard and mouse", "personal": "Accounts and language", "advanced": "System"}
+# Plasma still asks for its own by name, and so do its notices and menus.
+TAKEN = {"kcm_componentchooser": "Defaults", "kcm_autostart": "At login", "kcm_screenlocker": "Screen off and lock", "kcm_users": "Users", "kcm_regionandlang": "Language", "kcm_powerdevilprofilesconfig": "Power",
+         "kcm_sddm": "Signing in", "kcm_animations": "Motion and effects", "kcm_clock": "Date and time", "kcm_updates": "Updates", "kcm_about-distro": "About", "picture": "Users", "login options": "Signing in", "screen lock": "Screen off and lock",
+         "sleep and lid": "Power", "motion": "Motion and effects"}
 OTHER = "Other"
 # Plasma's own front page, its phone panels, what a page of ours does in full
 # (clock, updates, about), and the choices a SUDOSOC theme
@@ -108,7 +120,9 @@ OTHER = "Other"
 # whoever wants a single piece.
 NOT_HERE = {"kcm_landingpage", "kcm_wallpaper", "kcm_lookandfeel", "kcm_plasmalogin", "kcm_mobile_hotspot", "kcm_mobile_power", "kcm_mobile_wifi", "kcm_mobile_wired",
             "kcm_cellular_network", "kcm_trash", "kcm_samba", "kwincompositing", "kcm_feedback",
-            "kcm_clock", "kcm_updates", "kcm_about-distro"}
+            "kcm_clock", "kcm_updates", "kcm_about-distro",
+            # slow to open, or without what our page shows at a glance
+            "kcm_componentchooser", "kcm_autostart", "kcm_screenlocker", "kcm_users", "kcm_regionandlang", "kcm_powerdevilprofilesconfig", "kcm_sddm", "kcm_animations"}
 
 
 def sections():

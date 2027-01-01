@@ -68,13 +68,7 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter; spacing: f.mark ? 2 : f.dot * .75
             Repeater {
                 model: beads_
-                Item {
-                    width: f.mark ? star.implicitWidth : f.dot; height: f.dot
-                    Rectangle { visible: !f.mark; anchors.fill: parent; radius: width / 2; color: Skin.text }
-                    Text { id: star; visible: !!f.mark; anchors.centerIn: parent; text: f.mark; color: Skin.text; font.family: f.family; font.pixelSize: 20 }
-                    scale: 1
-                    NumberAnimation on scale { from: 2.1; to: 1; duration: 230; easing.type: Easing.OutBack; running: f.door.moves }
-                }
+                Bead { mark: f.mark; dot: f.dot; family: f.family; kind: f.door.beads; moves: f.door.moves; total: beads_.count }
             }
         }
         Text { visible: input.length === 0 && !!text; anchors { fill: parent; leftMargin: f.centred ? 0 : 16 } verticalAlignment: Text.AlignVCenter; horizontalAlignment: f.centred ? Text.AlignHCenter : Text.AlignLeft; text: f.busy ? "One moment" : f.placeholder; color: Skin.muted; font.family: Skin.body; font.pixelSize: 16 }

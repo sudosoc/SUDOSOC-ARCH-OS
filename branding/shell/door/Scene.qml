@@ -21,6 +21,7 @@ Item {
     // How typing is answered, and by which keyboard. Kept apart from the look:
     // it stays when another design is chosen.
     readonly property var typing: look.typing || ({})
+    Binding { target: scene.door; property: "beads"; value: scene.typing.beads || "drop" }
     readonly property string echo: typing.echo || "fog"
     readonly property bool itself: (typing.board || "auto") === "auto"
     readonly property var cards: ({ glass: "Glass", panel: "Panel", orb: "Orb", people: "People", eclipse: "Eclipse", gate: "Gate", island: "Island", console: "Console" })

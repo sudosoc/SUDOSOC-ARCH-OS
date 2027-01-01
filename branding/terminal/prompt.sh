@@ -1,10 +1,10 @@
 # The SUDOSOC prompt. Sourced from ~/.bashrc; delete that line to be rid of it.
 #
-#    seif  SUDOSOC ARCH OS  ~/Projects/argus  main*  LAB  12s  failed 2
+#    seif  SUDOSOC ARCH OS  ~/Projects/argus  main*  12s  failed 2
 #   ❯
 #
 # Who you are, on red; the system, on blue (over SSH, the machine); where you
-# are; the git branch; LAB while the system is in lab mode, so an open machine
+# are; the git branch;
 # is never forgotten; how long the last command took if that was long, and its
 # code if it failed. The colours are those of the theme.
 #
@@ -45,8 +45,6 @@ __sudosoc_look() {
     [ -r "$__sudosoc_state/prompt-style" ] && read -r __sudosoc_style <"$__sudosoc_state/prompt-style"
     # The slanted edges are in a font of ours; a machine without it gets plain ones.
     [ "$__sudosoc_style" != slash ] || [ -e /usr/share/fonts/sudosoc/SUDOSOCSlash.ttf ] || __sudosoc_style=blocks
-    __sudosoc_mode=''
-    [ -r /var/lib/sudosoc/mode ] && read -r __sudosoc_mode </var/lib/sudosoc/mode
 }
 
 # __sudosoc_plate BACKGROUND TEXT-COLOUR TEXT - one more plate on the line
@@ -105,19 +103,17 @@ __sudosoc_prompt() {
         return
     fi
     PS2="${fg}${u}${m}  ... ${off}"
-    local tail='' lab=''
-    [ "$__sudosoc_mode" = lab ] && lab=LAB
+    local tail=''
     [ -n "$took_text" ] && tail+="  ${fg}${u}${m}${took_text}"
     [ "$rc" -ne 0 ] && tail+="  ${fg}${e}${m}failed ${rc}"
     case "$__sudosoc_style" in
         minimal)
             __sudosoc_line="${b}${fg}${r}${m}\u${off}${fg}${u}${m} in ${b}${fg}${t}${m}\w${off}"
-            [ -n "$branch" ] && __sudosoc_line+="${fg}${u}${m} on ${fg}${g}${m}${branch}${dirty}"
-            [ -n "$lab" ] && __sudosoc_line+="  ${b}${fg}${w}${m}${lab}${off}" ;;
+            [ -n "$branch" ] && __sudosoc_line+="${fg}${u}${m} on ${fg}${g}${m}${branch}${dirty}" ;;
         classic)
             [ "$tip" = '#' ] || tip='$'
             [ -n "${SSH_CONNECTION:-}" ] || where=sudosoc
-            PS1="${mark_a}${lab:+${b}${fg}${w}${m}(lab) ${off}}${fg}${u}${m}[${b}${fg}${r}${m}\u${off}${fg}${u}${m}@${where} ${b}${fg}${t}${m}\W${off}${branch:+ ${fg}${g}${m}${branch}${dirty}}${fg}${u}${m}]${tail:+${tail# }}${off}${fg}${r}${m}${tip}${off} ${mark_b}"
+            PS1="${mark_a}${fg}${u}${m}[${b}${fg}${r}${m}\u${off}${fg}${u}${m}@${where} ${b}${fg}${t}${m}\W${off}${branch:+ ${fg}${g}${m}${branch}${dirty}}${fg}${u}${m}]${tail:+${tail# }}${off}${fg}${r}${m}${tip}${off} ${mark_b}"
             return ;;
         *)
             __sudosoc_line="$b" __sudosoc_last=''
@@ -125,7 +121,6 @@ __sudosoc_prompt() {
             __sudosoc_plate "$d" '255;255;255' "$where"
             __sudosoc_plate "$p" "$t" '\w'
             [ -n "$branch" ] && __sudosoc_plate "$p" "$g" "${branch}${dirty}"
-            [ -n "$lab" ] && __sudosoc_plate "$w" '10;11;13' "$lab"
             case "$__sudosoc_style" in
                 slash)  __sudosoc_line+="${off}${fg}${__sudosoc_last}${m}"$'\ue0bc' ;;
                 angled) __sudosoc_line+="${off}${fg}${__sudosoc_last}${m}"$'\ue0b0' ;;

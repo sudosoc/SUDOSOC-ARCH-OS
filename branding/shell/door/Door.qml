@@ -17,6 +17,7 @@ QtObject {
     property var buttons: []                 // [glyph, label]
     property var people: []                  // [{name, face}], when there is more than one
     property int who: 0
+    property string beads: "drop"            // how a letter appears: see Bead.qml
     property string kind: "letters"          // or numbers: what the password is made of
     signal submit()
     signal touched()

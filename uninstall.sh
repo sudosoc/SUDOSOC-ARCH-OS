@@ -156,6 +156,13 @@ FILES=(
     /etc/modprobe.d/sudosoc-binder.conf
     /etc/tmpfiles.d/sudosoc-waydroid.conf
     /var/lib/sudosoc
+    /etc/sudoers.d/zz-sudosoc-easy
+    /etc/systemd/system/sudosoc-boot-look.service
+    /usr/local/bin/sudosoc-access
+    /usr/share/plasma/plasmoids/com.sudosoc.running
+    /etc/xdg/networkmanagement.notifyrc
+    /etc/xdg/kwinrc
+    /etc/xdg/ksmserverrc
     /etc/os-release
     /etc/issue
 )
@@ -194,7 +201,7 @@ if [[ -x /usr/local/bin/sudosoc-theme && -d /usr/share/plasma/shells/com.sudosoc
     fi
 fi
 shopt -s nullglob
-FILES+=(/usr/share/wallpapers/SUDOSOC-* /usr/share/org.kde.syntax-highlighting/themes/sudosoc-*.theme /usr/share/color-schemes/SUDOSOC-*.colors)
+FILES+=(/usr/share/kwin/effects/sudosoc_* /usr/share/wallpapers/SUDOSOC-* /usr/share/org.kde.syntax-highlighting/themes/sudosoc-*.theme /usr/share/color-schemes/SUDOSOC-*.colors)
 shopt -u nullglob
 
 # It has a file on the disk and a word in the boot menu; only it knows both.

@@ -122,7 +122,12 @@ PlasmoidItem {
 
     fullRepresentation: Item {
         Layout.preferredWidth: 420; Layout.minimumWidth: 420; Layout.maximumWidth: 420
-        Layout.preferredHeight: 680; Layout.minimumHeight: 480; Layout.maximumHeight: 760
+        id: pane
+        // As tall as the screen has room for: what waits is why it was opened,
+        // and three of them are seen without scrolling.
+        readonly property int room: Math.max(520, (Screen.height || 1080) - 150)
+        readonly property bool months: Plasmoid.configuration.month
+        Layout.preferredHeight: Math.min(room, 920); Layout.minimumHeight: Math.min(room, 640); Layout.maximumHeight: room
 
         ColumnLayout {
             anchors { fill: parent; margins: 10 }
@@ -145,7 +150,7 @@ PlasmoidItem {
             }
             ListView {
                 id: list
-                Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 4; boundsBehavior: Flickable.StopAtBounds
+                Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: Math.min(300, contentHeight); clip: true; spacing: 4; boundsBehavior: Flickable.StopAtBounds
                 model: root.expanded ? notes : null
                 C.ScrollBar.vertical: C.ScrollBar { id: bar; width: 6; policy: size < 1 ? C.ScrollBar.AlwaysOn : C.ScrollBar.AlwaysOff; contentItem: Rectangle { radius: 3; color: bar.pressed || bar.hovered ? Skin.text : Skin.border } background: null }
                 Column {
@@ -212,11 +217,13 @@ PlasmoidItem {
                 Round { glyph: "circle"; says: "Today"; visible: cal.at.getMonth() !== root.now.getMonth() || cal.at.getFullYear() !== root.now.getFullYear(); onClicked: cal.at = new Date(root.now.getFullYear(), root.now.getMonth(), 1) }
                 Round { glyph: "left"; says: "The month before"; onClicked: cal.at = new Date(cal.at.getFullYear(), cal.at.getMonth() - 1, 1) }
                 Round { glyph: "right"; says: "The month after"; onClicked: cal.at = new Date(cal.at.getFullYear(), cal.at.getMonth() + 1, 1) }
+                Round { glyph: pane.months ? "down" : "up"; says: pane.months ? "Fold the month" : "Show the month"; onClicked: Plasmoid.configuration.month = !pane.months }
             }
             GridLayout {
                 id: month
                 readonly property int first: Plasmoid.configuration.week % 7
                 readonly property int skip: (cal.at.getDay() - first + 7) % 7
+                visible: pane.months
                 Layout.fillWidth: true; columns: 7; columnSpacing: 2; rowSpacing: 2
                 Repeater { model: 7; Small { id: wd; required property int index; Layout.fillWidth: true; Layout.preferredWidth: 1; horizontalAlignment: Text.AlignHCenter; text: root.loc.dayName((index + month.first) % 7, Locale.NarrowFormat) ; HoverHandler { cursorShape: Qt.PointingHandCursor; id: over } TapHandler { onTapped: Plasmoid.configuration.week = (wd.index + month.first) % 7 } Hint { text: "Start the week here"; visible: over.hovered } } }
                 Repeater {

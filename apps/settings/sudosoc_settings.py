@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdi
 
 import sudosoc_skin as skin  # noqa: E402
 from index import Index  # noqa: E402
+from parts import Grip  # noqa: E402
 
 APP = "Settings"
 KEY = Qt.ItemDataRole.UserRole
@@ -222,7 +223,9 @@ class Settings(QWidget):
             for s, t in spots:
                 if test(s, t):
                     return s, t
-        from pages import WERE
+        from pages import TAKEN, WERE
+        if n in TAKEN and TAKEN[n].lower() != n:
+            return self.resolve(TAKEN[n], section)
         for s in self.sections:
             if s.title.lower() in (n, WERE.get(n, "").lower()):
                 return s, s.tabs[0] if len(s.tabs) == 1 else None
@@ -250,6 +253,14 @@ class Settings(QWidget):
                 sc.setFrameShape(QFrame.Shape.NoFrame)
                 sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
                 sc.setWidget(holder)
+                if hasattr(page, "top"):        # a picture that stays in sight
+                    both = QWidget()
+                    bv = QVBoxLayout(both)
+                    bv.setContentsMargins(0, 0, 0, 0)
+                    bv.setSpacing(0)
+                    bv.addWidget(page.top)
+                    bv.addWidget(sc, 1)
+                    sc = both
                 self.stack.addWidget(sc)
                 self.pages[key] = (page, sc)
         return self.pages[key]
@@ -338,6 +349,8 @@ class Settings(QWidget):
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
+        self.grip = Grip(lambda: self.log, self.height, "settings")
+        v.addWidget(self.grip)
         self.pulse = skin.Pulse()
         v.addWidget(self.pulse)
         bar = QWidget()
@@ -357,16 +370,18 @@ class Settings(QWidget):
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(4000)
-        self.log.setFixedHeight(190)
+        self.log.setFixedHeight(self.grip.kept(190))
         self.log.setFrameShape(QFrame.Shape.NoFrame)
         self.log.setStyleSheet(skin.LOG_STYLE)
         self.log.setPlaceholderText("The commands this window runs, and what they print.")
         self.log.hide()
+        self.grip.hide()
         v.addWidget(self.log)
         return w
 
     def details(self, on):
         self.log.setVisible(on)
+        self.grip.setVisible(on)
         self.more.setChecked(on)
         self.more.setText("Hide details" if on else "Details")
 
