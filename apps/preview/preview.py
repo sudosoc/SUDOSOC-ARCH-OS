@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(p) for p in (HERE.parent, HERE.parent / "common", Path("/usr/lib/sudosoc")) if p.is_dir()]
 
 from PyQt6.QtCore import QFileInfo, QMimeDatabase, QProcess, QSize, Qt, QThread, QTimer, QUrl, pyqtSignal  # noqa: E402
-from PyQt6.QtGui import QColor, QDesktopServices, QFont, QFontDatabase, QIcon, QImageReader, QMovie, QPixmap, QSyntaxHighlighter, QTextCharFormat  # noqa: E402
+from PyQt6.QtGui import QColor, QDesktopServices, QFont, QFontDatabase, QIcon, QImageReader, QMovie, QPainter, QPixmap, QSyntaxHighlighter, QTextCharFormat  # noqa: E402
 from PyQt6.QtWidgets import (QApplication, QFileIconProvider, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy,  # noqa: E402
                              QSlider, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget)
 
@@ -611,6 +611,12 @@ class Preview(QWidget):
 
     def bare(self, f):
         self.facts(QIcon.fromTheme(self.kind.iconName(), QIcon.fromTheme("unknown")), self.kind.comment() or "A file", ["There is no picture of this kind of file."])
+
+    def paintEvent(self, _):
+        """Not glass: a picture is looked at on a quiet ground."""
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor(skin.PAL["surface"]))
+        p.end()
 
 
 def main():
