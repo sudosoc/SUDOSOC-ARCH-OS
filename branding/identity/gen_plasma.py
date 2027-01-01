@@ -34,29 +34,23 @@ def margins(s, prefix, l, t=None, r=None, b=None):
     hints(s, prefix, left_margin=l, top_margin=t, right_margin=r, bottom_margin=b)
 
 
-def shadow(s, n=18, a=.55):
-    """A soft edge outside the plate."""
-    x0, y0, mid = 4, s.y, 24
-    s.items.append(
-        '<defs>'
-        + "".join(f'<linearGradient id="g{k}" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">'
-                  f'<stop offset="0" stop-color="#000" stop-opacity="{a}"/><stop offset=".45" stop-color="#000" stop-opacity="{a*.3:g}"/>'
-                  f'<stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>'
-                  for k, x1, y1, x2, y2 in (("t", 0, 1, 0, 0), ("b", 0, 0, 0, 1), ("l", 1, 0, 0, 0), ("r", 0, 0, 1, 0)))
-        + "".join(f'<radialGradient id="g{k}" gradientUnits="userSpaceOnUse" cx="{cx}" cy="{cy}" r="{n}">'
-                  f'<stop offset="0" stop-color="#000" stop-opacity="{a}"/><stop offset=".45" stop-color="#000" stop-opacity="{a*.3:g}"/>'
-                  f'<stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>'
-                  for k, cx, cy in (("tl", n, n), ("tr", 0, n), ("bl", n, 0), ("br", 0, 0)))
-        + '</defs>')
-    for id_, x, y, w, h, g in (
-            ("topleft", 0, 0, n, n, "tl"), ("top", n, 0, mid, n, "t"), ("topright", n + mid, 0, n, n, "tr"),
-            ("left", 0, n, n, mid, "l"), ("right", n + mid, n, n, mid, "r"),
-            ("bottomleft", 0, n + mid, n, n, "bl"), ("bottom", n, n + mid, mid, n, "b"),
-            ("bottomright", n + mid, n + mid, n, n, "br")):
-        s.items.append(f'<g id="shadow-{id_}" transform="translate({x0+x} {y0+y})">'
-                       f'<rect width="{w}" height="{h}" fill="url(#g{g})"/></g>')
-    s.items.append(f'<rect id="shadow-center" x="{x0+n}" y="{y0+n}" width="{mid}" height="{mid}" fill="#000" fill-opacity="0"/>')
-    s.y += 2 * n + mid + 6
+def shadow(s, n=20, a=.42, k=0):
+    """A soft edge outside the pane. Where the pane is round the shadow is too: a
+    corner reaches k under it, which the margins below do not count."""
+    x0, y0, mid, w = 4, s.y, 24, n + k
+    stops = lambda at: "".join(f'<stop offset="{at + (1 - at) * t:.4f}" stop-color="#000" stop-opacity="{a * v:.3f}"/>' for t, v in ((0, 1), (.2, .58), (.45, .25), (.7, .08), (1, 0)))
+    s.items.append("<defs>" + "".join(f'<linearGradient id="g{i}" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">{stops(0)}</linearGradient>'
+                                      for i, x1, y1, x2, y2 in (("t", 0, 1, 0, 0), ("b", 0, 0, 0, 1), ("l", 1, 0, 0, 0), ("r", 0, 0, 1, 0)))
+                   + "".join(f'<radialGradient id="g{i}" gradientUnits="userSpaceOnUse" cx="{cx}" cy="{cy}" r="{w}"><stop offset="{max(0, k / w - .001):.4f}" stop-color="#000" stop-opacity="0"/>{stops(k / w)}</radialGradient>'
+                             for i, cx, cy in (("tl", w, w), ("tr", 0, w), ("bl", w, 0), ("br", 0, 0))) + "</defs>")
+    for id_, x, y, bw, bh, g in (
+            ("topleft", 0, 0, w, w, "tl"), ("top", w, 0, mid, n, "t"), ("topright", w + mid, 0, w, w, "tr"),
+            ("left", 0, w, n, mid, "l"), ("right", w + mid + k, w, n, mid, "r"),
+            ("bottomleft", 0, w + mid, w, w, "bl"), ("bottom", w, w + mid + k, mid, n, "b"),
+            ("bottomright", w + mid, w + mid, w, w, "br")):
+        s.items.append(f'<g id="shadow-{id_}" transform="translate({x0+x} {y0+y})"><rect width="{bw}" height="{bh}" fill="url(#g{g})"/></g>')
+    s.items.append(f'<rect id="shadow-center" x="{x0+w}" y="{y0+w}" width="{mid}" height="{mid}" fill="#000" fill-opacity="0"/>')
+    s.y += 2 * w + mid + 6
     margins(s, "shadow-", n)
 
 
@@ -69,7 +63,7 @@ def surface(c, op, cut=FORM["rw"], pad=8, m=FORM["rw"] + 2, more=None):
     s.items = [i.replace('id="X-', 'id="') for i in s.items]
     s.box("mask", m, "#000000", None, cut, center="mask-center")
     margins(s, "", pad)
-    shadow(s)
+    shadow(s, k=cut, a=.42 if int(c["bg"][1:3], 16) < 128 else .20)
     s.element("hint-tile-center", 6, 6, "")
     if more:
         more(s)

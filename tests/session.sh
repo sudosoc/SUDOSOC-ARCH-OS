@@ -49,7 +49,7 @@ at="$(python3 -c 'import sys; from PIL import Image; i = Image.open(sys.argv[1])
 /tmp/pointer "$((at + 14))" 1014 click; sleep 3; shot 7b-drawer; differs 7a-dock 7b-drawer; say $? "The dock stretches into the drawer"
 /tmp/pointer 60 500 click; sleep 1.5; shot 7c-shut; ! differs 7a-dock 7c-shut; say $? "It goes back when one clicks beside it"
 sudosoc-dock look shape=round tint=deep mark=block && sleep 4; shot 7d-round; differs 7a-dock 7d-round; say $? "The dock takes another look"
-sudosoc-dock reset && sudosoc-dock | grep -q "shape: plate"; say $? "And goes back to its own"; sleep 2
+sudosoc-dock reset && sudosoc-dock | grep -q "shape: round"; say $? "And goes back to its own"; sleep 2
 sudosoc-menu set title=user effect=decode view=list && sudosoc-menu | grep -q "title *user"; say $? "The menu can be changed"; sudosoc-menu reset
 # ------ what came with 0.12: every one is called the way a person would
 seen() { python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat; a, b = (Image.open(f).convert("L") for f in sys.argv[1:3]); sys.exit(ImageStat.Stat(ImageChops.difference(a, b)).mean[0] < float(sys.argv[3]))' "$out/$1.png" "$out/$2.png" "${3:-3}"; }

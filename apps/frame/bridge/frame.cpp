@@ -219,10 +219,11 @@ void Frame::shade()
     // Drawn once for each look and kept: every window has the same one.
     static std::shared_ptr<DecorationShadow> kept[2];
     static qreal at = -1;
-    if (at != m_look.round) {
+    const bool day = m_look.bar.lightnessF() > .5;
+    if (at != m_look.round + (day ? 1000 : 0)) {
         kept[0].reset();
         kept[1].reset();
-        at = m_look.round;
+        at = m_look.round + (day ? 1000 : 0);
     }
     const bool on = window()->isActive();
     auto &s = kept[on];
@@ -236,7 +237,7 @@ void Frame::shade()
                 const qreal qx = std::abs(x + .5 - n / 2.) - half + r, qy = std::abs(y + .5 - n / 2. - 6) - half + r;
                 const qreal d = std::hypot(std::max(qx, 0.), std::max(qy, 0.)) + std::min(std::max(qx, qy), 0.) - r;
                 const qreal t = std::clamp(1 - d / (pad - 6), 0., 1.);
-                i.setPixelColor(x, y, QColor(0, 0, 0, int(255 * (on ? .42 : .24) * t * t * (d > 0 ? 1 : 1))));
+                i.setPixelColor(x, y, QColor(0, 0, 0, int(255 * (on ? .42 : .24) * (day ? .5 : 1) * t * t)));
             }
         QPainter p(&i);
         p.setRenderHint(QPainter::Antialiasing);

@@ -1,5 +1,30 @@
 # Changes
 
+## 0.14.0 - 2027-01-01
+
+**One look.** The bar, the dock, the menus, the popups, the windows, Settings,
+Arsenal, the monitor and the terminal are made of the same glass as the lock
+screen. There is one measure for all of it: three corners, one scale of words,
+three speeds, and red for what is on or chosen.
+
+**Added**
+- A window frame of our own, round at all four corners, with glass in its title.
+  It is built on the machine and replaces a slower one made of pictures.
+- The bar floats, as the dock does. `sudosoc bar set float=no` puts it back.
+
+**Changed**
+- Settings opens each section on one page of cards instead of rows of tabs.
+  Everything that changes how the system looks is in Appearance; Display, Sound,
+  Devices and Notifications have places of their own; Advanced is gone, and what
+  was in it stands where one would look for it.
+- A page that takes a moment says so at once instead of standing still.
+- Arsenal opens at once and reads its lists beside the window.
+- By day the shadows are lighter.
+
+**Fixed**
+- A panel was shut out of Settings for good when the window was closed while the
+  panel opened. It now takes two real failures.
+
 ## 0.13.0 - 2026-12-31
 
 **Added**
