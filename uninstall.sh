@@ -109,6 +109,7 @@ FILES=(
     /usr/local/share/applications/org.kde.plasma.keyboard.desktop
     /usr/share/applications/sudosoc-welcome.desktop
     /etc/xdg/autostart/sudosoc-welcome.desktop
+    /etc/xdg/dolphinrc
     /usr/share/kio/servicemenus/sudosoc-open.desktop
     /usr/share/kio/servicemenus/sudosoc-shared.desktop
     /usr/share/kio/servicemenus/sudosoc-security.desktop

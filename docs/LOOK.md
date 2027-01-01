@@ -1,10 +1,14 @@
 # The look
 
-Three rules, applied to every surface:
+Three rules, applied to every surface, from the boot menu to the last window:
 
-- **Plate** - dark and flat, with two opposite corners cut.
-- **Slash** - the red stroke of the mark. It means "this one is active".
-- **Depth** - dark blue lies under a selection; it is never a second accent.
+- **Glass** - one material. What lies on the desktop is a frosted pane with a light
+  edge, it floats, and the gap around it is the same everywhere.
+- **Slash** - red means "on" or "chosen", and nothing else. The stroke of the mark
+  stands beside what is active.
+- **Measure** - three corners (window, card, button), one scale of words, three
+  speeds. They are `FORM` in `branding/identity/core.py`; a surface takes its
+  numbers from there, and `tests/form.py` refuses one that brings its own.
 
 Everything is generated from one palette by `branding/identity`, so a theme
 changes menus, buttons, icons, window frames, login, lock, power, splash and
@@ -53,6 +57,9 @@ The glass moves with every letter, so you know that it arrived. A key pressed on
 the screen starts the wave where it is. A letter of the real keyboard always
 starts it at the same place, so the screen does not say which one it was; `echo
 key` gives that up to light the key. Without graphics the glass is plain plates.
+
+The keyboard of the desktop looks the same and writes into any program. **Control
+centre > Keyboard** turns it on, or `sudosoc control keyboard on`.
 
 ## The top bar
 

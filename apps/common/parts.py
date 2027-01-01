@@ -215,11 +215,12 @@ def rule():
     return f
 
 
-def grid(widgets, cols, gap=10):
+def grid(widgets, cols, gap=10, fill=False):
+    """With fill, the last one takes the room that is left beside it."""
     g = QGridLayout()
     g.setSpacing(gap)
     for i, w in enumerate(widgets):
-        g.addWidget(w, i // cols, i % cols)
+        g.addWidget(w, i // cols, i % cols, 1, cols - i % cols if fill and i == len(widgets) - 1 else 1)
     for c in range(cols):
         g.setColumnStretch(c, 1)
     return g

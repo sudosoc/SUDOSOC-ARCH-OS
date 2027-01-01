@@ -29,6 +29,9 @@ three speeds, and red for what is on or chosen.
 - By day the shadows are lighter.
 
 **Fixed**
+- A notification closed the menu that was open and took the keyboard from the
+  program one was writing in. It no longer touches either.
+- The file manager cut short the line that counts its files.
 - A panel was shut out of Settings for good when the window was closed while the
   panel opened. It now takes two real failures.
 

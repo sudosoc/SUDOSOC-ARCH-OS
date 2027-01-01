@@ -26,7 +26,11 @@ Window {
     LayerShell.Window.margins.top: Skin.edge
     LayerShell.Window.margins.right: Skin.edge
     LayerShell.Window.exclusionZone: 0
-    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityOnDemand
+    // It never takes the keyboard by itself: that closed the menu one had open, and
+    // took the letters of whoever was writing. Only the pointer on one that can be
+    // answered gives it the right to be clicked into.
+    property bool asked: false
+    LayerShell.Window.keyboardInteractivity: asked ? LayerShell.Window.KeyboardInteractivityOnDemand : LayerShell.Window.KeyboardInteractivityNone
 
     // What comes while one is left alone is marked as such, and is in the centre.
     Binding { target: Nm.Server; property: "inhibited"; value: win.quiet }
@@ -121,6 +125,8 @@ Window {
                             }
                         }
                         RowLayout {
+                            HoverHandler { onHoveredChanged: if (hovered) win.asked = true; else if (!answer.activeFocus) win.asked = false }
+                            Component.onDestruction: win.asked = false
                             visible: one.model.hasReplyAction === true; Layout.topMargin: 4; spacing: 6
                             C.TextField {
                                 id: answer

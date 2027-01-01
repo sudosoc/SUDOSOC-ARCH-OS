@@ -213,6 +213,11 @@ exec /usr/local/bin/sudosoc-settings "${1#systemsettings://}"
 EOS
     run sudo chmod 755 /usr/local/bin/systemsettings
     run sudo install -d -m 755 /usr/local/share/applications
+    # the small bar of the file manager cuts its own words short
+    [[ -e /etc/xdg/dolphinrc ]] || write_root_file /etc/xdg/dolphinrc <<'EOS'
+[General]
+ShowStatusBar=FullWidth
+EOS
     # Plasma's on-screen keyboard, with the looks of ours (gen_shell.py)
     write_root_file /usr/local/share/applications/org.kde.plasma.keyboard.desktop <<'EOS'
 [Desktop Entry]

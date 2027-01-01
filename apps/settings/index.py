@@ -78,4 +78,4 @@ class Index(Page):
                     about, icon = t.about, t.icon
                 pic = QIcon.fromTheme(icon)
                 cards.append(Entry(pic if not pic.isNull() else QIcon.fromTheme(self.section.icon), t.title, about, lambda t=t: self.app.go(t.title, self.section.title)))
-            self.v.addLayout(grid(cards, 2, FORM["gap"] + 2))
+            self.v.addLayout(grid(cards, 2, FORM["gap"] + 2, fill=True))
