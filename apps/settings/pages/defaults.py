@@ -56,6 +56,13 @@ def programs():
             if e.get("Type", "Application") != "Application" or e.get("Hidden") == "true" or not e.get("MimeType") or e.get("X-SUDOSOC-Hidden") == "true":
                 continue
             out[i] = (e.get("Name", i), e.get("Icon", ""), set(e["MimeType"].split(";")) - {""}, e.get("NoDisplay") == "true")
+    # Okular has a hidden entry for each kind of file, beside the one in the menu.
+    # They are one program, and it is known by the one in the menu.
+    for name, _, kinds, quiet in out.values():
+        if quiet:
+            for n, _, mine, hid in out.values():
+                if not hid and n == name:
+                    mine |= kinds
     return out
 
 
@@ -117,7 +124,7 @@ class Defaults(Page):
         there = programs()
         for b, kinds in self.boxes:
             now = next((u for u in (used(k, there) for k in kinds[:2]) if u), "")
-            can = sorted((i for i, (_, _, m, quiet) in there.items() if kinds[0] in m and (not quiet or i == now)), key=lambda i: there[i][0].lower())
+            can = sorted((i for i, (_, _, m, quiet) in there.items() if i == now or kinds[0] in m and not quiet), key=lambda i: there[i][0].lower())
             b.blockSignals(True)
             b.clear()
             if not can:
