@@ -34,7 +34,7 @@ class Updates(Page):
         c = self.card("Housekeeping")
         run = self.runner.run
         c.v.addLayout(grid([Tile("network-server", "Find fast mirrors", "Speeds up downloads", lambda: run(["reflector", "--latest", "40", "--sort", "rate", "--number", "20", "--protocol", "https", "--save", "/etc/pacman.d/mirrorlist"], "Timing the download servers...", "The fastest twenty are in use.", root=True)),
-                            Tile("user-trash", "Clear old downloads", "Keeps the last two versions", lambda: run(["paccache", "-rk2"], "Clearing old packages...", "Old packages are gone.", root=True)),
+                            Tile("user-trash", "Clear old downloads", "Keeps the last two versions", lambda: run(["clean", "packages"], "Clearing old packages...", "Old packages are gone.", root="easy")),
                             Tile("package-new", "Unneeded packages", "Shows them before removing", self.orphans)], 3))
 
     def ready(self, *_):

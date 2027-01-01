@@ -6,7 +6,7 @@ sudosoc-theme - one palette, every surface.
   sudosoc-theme show <id>
   sudosoc-theme set <id>        everything: system files, then this session
   sudosoc-theme apply <id>      this user's session only
-  sudosoc-theme system <id>     the files under /usr/share, login and boot
+  sudosoc-theme system <id>     the files under /usr/share, login and boot (--now: and wait for the boot image)
   sudosoc-theme wallpaper <id>  just the picture
   sudosoc-theme light|dark|other   the same theme by day, or by night
   sudosoc-theme programs        which programs that draw themselves follow it
@@ -19,6 +19,7 @@ A theme is a JSON palette. Every shape on screen is generated from it, so
 changing the palette changes menus, icons, frames, login and boot
 together and none of them can be left behind.
 """
+import fcntl
 import json
 import os
 import re
@@ -101,6 +102,44 @@ def setting(file, *path):
     return quiet(*cmd, "--key", key, value)
 
 
+def settings(rows):
+    """Many at once. Every kwriteconfig6 is a program that starts and ends, and
+    sixty of them are two seconds in which nothing seems to happen."""
+    files = {}
+    for file, *groups, key, value in rows:
+        files.setdefault(file, {}).setdefault("".join(f"[{g}]" for g in groups), {})[key] = value
+    for file, want in files.items():
+        f = CONFIG / file
+        out, group, left = [], "", {g: dict(k) for g, k in want.items()}
+
+        def rest():                             # what this group did not have yet
+            blank = []
+            while out and not out[-1].strip():
+                blank.append(out.pop())
+            out.extend(f"{k}={v}" for k, v in left.pop(group, {}).items())
+            out.extend(blank)
+        for line in (f.read_text().splitlines() if f.exists() else []):
+            if line.startswith("["):
+                rest()
+                group = line.strip()
+            else:
+                k = re.split(r"[=\[]", line, maxsplit=1)[0].strip()
+                if k in left.get(group, {}) and "=" in line:
+                    line = f"{k}={left[group].pop(k)}"
+            out.append(line)
+        rest()
+        for g, k in left.items():
+            if k:
+                out += ["", g] + [f"{a}={b}" for a, b in k.items()]
+        new = "\n".join(out).strip("\n") + "\n"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f.name + ".sudosoc")
+        tmp.write_text(new)
+        if f.exists():
+            shutil.copymode(f, tmp)
+        tmp.replace(f.resolve())                # a link to somewhere else stays one
+
+
 # --------------------------------------------------------------- terminal
 
 def konsole_profile(t):
@@ -164,7 +203,10 @@ def apply(t):
             "scheme": read("kdeglobals", "General", "ColorScheme"), "cursor": read("kcminputrc", "Mouse", "cursorTheme"),
             "plasma": read("plasmarc", "Theme", "name")}))
     ui, head = "IBM Plex Sans Arabic", "Chakra Petch"
-    for s in (
+    # The picture on the screen stays until the new one is complete, and the one
+    # fades into the other.
+    quiet("busctl", "--user", "call", "org.kde.KWin", "/org/kde/KWin/BlendChanges", "org.kde.KWin.BlendChanges", "start", "i", "300")
+    settings((
             ("kdeglobals", "KDE", "LookAndFeelPackage", "com.sudosoc.arch"), ("kdeglobals", "KDE", "widgetStyle", "kvantum"),
             ("kdeglobals", "KDE", "DefaultDarkLookAndFeel" if t["dark"] else "DefaultLightLookAndFeel", "com.sudosoc.arch"),
             ("kdeglobals", "KDE", "AutomaticLookAndFeel", "false"),
@@ -178,8 +220,7 @@ def apply(t):
             ("ksplashrc", "KSplash", "Engine", "KSplashQML"), ("ksplashrc", "KSplash", "Theme", "com.sudosoc.arch"),
             ("kcminputrc", "Mouse", "cursorTheme", "SUDOSOC-Blade"), ("plasmarc", "Theme", "name", "sudosoc"),
             ("konsolerc", "Desktop Entry", "DefaultProfile", "SUDOSOC.profile"), ("konsolerc", "KonsoleWindow", "ShowMenuBarByDefault", "false"),
-            ("kscreenlockerrc", "Greeter", "WallpaperPlugin", "org.kde.image")):
-        setting(*s)
+            ("kscreenlockerrc", "Greeter", "WallpaperPlugin", "org.kde.image")))
     menus()
     # Nudge the running session. The scheme and style are set to themselves
     # through Plasma's own tools because those also tell open windows.
@@ -208,15 +249,17 @@ def apply(t):
     quiet("kbuildsycoca6", "--noincremental")
     if first:
         setting("plasmashellrc", "Shell", "ShellPackage", SHELL)
+    quiet("sudosoc-terminal", "sync")       # its own colours, if it has any, stay
+    # It is written down before the desktop goes: whoever asked may go with it.
+    done(t)
+    if first:
+        print("  Log out and back in once, so every program starts with the new look.")
+    sys.stdout.flush()
     # The desktop has to be started again to change its layout or to let go
     # of drawings it has cached.
     restart_desktop()
     if not first:
         quiet("sudosoc-dock", "upgrade")
-    done(t)
-    quiet("sudosoc-terminal", "sync")       # its own colours, if it has any, stay
-    if first:
-        print("  Log out and back in once, so every program starts with the new look.")
 
 
 # ------------------------------------------------- programs that draw themselves
@@ -418,19 +461,6 @@ def off():
 
 # --------------------------------------------------------- the whole system
 
-def screen():
-    """The mode of a connected screen, else 1920x1080."""
-    for s in sorted(Path("/sys/class/drm").glob("card*-*/status")):
-        try:
-            if s.read_text().strip() == "connected":
-                m = re.match(r"(\d+)x(\d+)", (s.parent / "modes").read_text())
-                if m and int(m[2]) >= 600:
-                    return int(m[1]), int(m[2])
-        except OSError:
-            pass
-    return 1920, 1080
-
-
 def step(label, *cmd):
     r = subprocess.run([str(x) for x in cmd], capture_output=True, text=True)
     if r.returncode:
@@ -440,9 +470,21 @@ def step(label, *cmd):
     return True
 
 
-def system(t):
+def system(t, now=False):
+    """now: the boot image as well, before this returns. Otherwise it is built
+    later, because nobody sees it before the next start."""
     if os.geteuid() != 0:
-        os.execvp("sudo", ["sudo", "-E", sys.argv[0], "system", t["id"]])
+        # One that is shipped goes without the password; one of your own is a
+        # file that root would read, so that asks.
+        easy = LIB / "easy"
+        if easy.exists() and not now and Path(t["_path"]).parent == Path("/usr/share/sudosoc/themes"):
+            r = subprocess.run(["sudo", "-n", str(easy), "theme", t["id"]], capture_output=True, text=True)
+            if "password" not in r.stderr:
+                sys.stdout.write(r.stdout)
+                sys.stderr.write(r.stderr)
+                return r.returncode == 0
+        ask = ["-A"] if os.environ.get("SUDO_ASKPASS") and not sys.stdin.isatty() else []
+        return subprocess.run(["sudo", *ask, "-E", sys.argv[0], "system", t["id"], *(["--now"] if now else [])]).returncode == 0
     root, src, py, ok = Path(os.environ.get("SUDOSOC_DATADIR", "/usr/share")), t["_path"], sys.executable, True
     ok &= step("window frames, panels and colours", py, LIB / "identity/gen_plasma.py", src, root)
     ok &= step("menus, buttons and fields", py, LIB / "identity/gen_kvantum.py", src, root / "Kvantum")
@@ -452,14 +494,29 @@ def system(t):
     if not ok:
         return False
     place()
-    w, h = screen()
     write(SHARE / "theme", t["id"] + "\n")
-    if (LIB / "build-splash").exists() and shutil.which("plymouthd"):
-        style = SHARE / "splash-style"
-        ok &= step("boot splash", LIB / "build-splash", style.read_text().strip() if style.exists() else "eclipse", t["id"])
-    if (LIB / "build-grub").exists() and Path("/etc/default/grub").exists():
-        ok &= step("boot menu", LIB / "build-grub", t["id"], f"{w}x{h}")
+    if not (SHARE / "splash-style").exists():
+        write(SHARE / "splash-style", "eclipse\n")
+    if (LIB / "boot-look").exists():
+        ok &= step("boot screens" if now else "boot screens, in the background", LIB / "boot-look", "now" if now else "later")
     return ok
+
+
+def alone():
+    """The switch in the control centre is a part of the desktop, and this starts
+    the desktop again, which ends all its parts: the theme was left half changed.
+    So it runs beside it. And only one at a time."""
+    try:
+        inside = "plasma-plasmashell" in Path("/proc/self/cgroup").read_text()
+    except OSError:
+        inside = False
+    if inside and "SUDOSOC_ALONE" not in os.environ and shutil.which("systemd-run"):
+        keep = [f"--setenv={k}={os.environ[k]}" for k in ("PATH", "LANG", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "SUDO_ASKPASS") if k in os.environ]
+        os.execvp("systemd-run", ["systemd-run", "--user", "--collect", "--quiet", "--wait", "--pipe", "--setenv=SUDOSOC_ALONE=1", *keep, sys.argv[0], *sys.argv[1:]])
+    STATE.mkdir(parents=True, exist_ok=True)
+    lock = open(STATE / "theme.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    return lock
 
 
 def main():
@@ -498,6 +555,8 @@ def main():
             dress(a[1])
         print(f"  {PROGRAMS[a[1]][0]} {'keeps its own look' if a[2] == 'on' else 'follows the theme'} from its next start.")
         return 0
+    if cmd in ("light", "dark", "other", "apply", "set", "off"):
+        held = alone()  # noqa: F841 - held until this ends
     if cmd == "off":
         off()
         return 0
@@ -520,11 +579,9 @@ def main():
                 print(f"    \033[48;2;{rgbs(v).replace(',', ';')}m    \033[0m  {k:<10}{v}")
             return 0
         if cmd == "system":
-            return 0 if system(t) else 1
-        if cmd == "set":
-            r = subprocess.run([sys.argv[0], "system", t["id"]]).returncode if os.geteuid() else 1
-            if r:
-                return r
+            return 0 if system(t, "--now" in a) else 1
+        if cmd == "set" and (not os.geteuid() or not system(t)):
+            return 1
         apply(t)
         return 0
     print(__doc__.strip(), file=sys.stderr)

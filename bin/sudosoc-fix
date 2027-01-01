@@ -89,11 +89,28 @@ def sound():
               ["paplay" if shutil.which("paplay") else "pw-play", "/usr/share/sounds/sudosoc/stereo/message.oga"], tone="off")
 
 
+def cable(ports):
+    """One that connects and lets go all day: what it is, from the log."""
+    log = out("journalctl", "-b", "-u", "NetworkManager", "--since", "-6h", "--no-pager", "-o", "cat", "-g", "ip-config-unavailable|carrier-changed|dhcp4.*timed out")
+    for p in ports:
+        mine = [x for x in log.splitlines() if f"({p})" in x]
+        mute, fell = sum("ip-config-unavailable" in x for x in mine), sum("carrier-changed" in x for x in mine)
+        con = out("nmcli", "-t", "-g", "GENERAL.CONNECTION", "device", "show", p) or next((x.split(":")[0] for x in out("nmcli", "-t", "-f", "NAME,TYPE", "connection").splitlines() if x.endswith("802-3-ethernet")), "")
+        stop = ("Leave the cable alone", ["nmcli", "connection", "modify", con, "connection.autoconnect", "no"]) if con else ()
+        if mute > 2:
+            yield bad("Cable", f"Something is plugged into {p}, but it hands out no address. The system has tried {mute} times in six hours, and lets go each time. If that cable is not your way to the internet, it can be left alone.", *stop, tone="warn")
+        elif fell > 4:
+            yield bad("Cable", f"The link on {p} went {fell} times in six hours. That is the cable, its plug, or the port at the other end: try another of each.", tone="warn")
+
+
 def network():
     if not active("NetworkManager.service"):
         yield bad("Network service", "NetworkManager is not running, and without it nothing connects.", "Start it", ["systemctl", "enable", "--now", "NetworkManager.service"], True)
         return
     yield ok("Network service", "Running.")
+    if active("systemd-networkd.service"):
+        yield bad("Two at the wheel", "systemd-networkd manages the network as well, so the two take the cable from each other: it connects, lets go, and connects again.", "Keep NetworkManager",
+                  ["systemctl", "disable", "--now", "systemd-networkd-wait-online.service", "systemd-networkd.socket", "systemd-networkd.service"], True, tone="bad")
     dev = [x.split(":") for x in out("nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device").splitlines()]
     real = [d for d in dev if d[1] in ("wifi", "ethernet")]
     if not real:
@@ -107,6 +124,7 @@ def network():
         elif any(x[1] == "blocked" for x in w) or out("nmcli", "radio", "wifi") == "disabled":
             yield bad("Wi-Fi switch", "Wi-Fi is switched off.", "Turn it on", ["sh", "-c", "rfkill unblock wlan; nmcli radio wifi on"])
             return
+    yield from cable([d[0] for d in real if d[1] == "ethernet"])
     up = [d for d in real if d[2] == "connected"]
     if not up:
         yield bad("Connection", "No cable and no Wi-Fi network is connected.", "Choose a network", open_="Connections")

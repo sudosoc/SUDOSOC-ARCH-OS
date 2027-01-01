@@ -53,12 +53,12 @@ class Snapshots(Page):
         system.probe(["sudosoc-snapshot", "status"], got)
 
     def take(self):
-        note, ok = QInputDialog.getText(self, "Take a snapshot", "What is it for?", text="Before I change something")
+        note, ok = QInputDialog.getText(self, "Take a snapshot", "What is it for? Left empty, it is taken without the password.")
         if ok:
-            self.runner.run(["sudosoc-snapshot", "create", note or "By hand"], "Taking a snapshot...", "Taken.", root=True, then=self.fetch)
+            self.runner.run(["sudosoc-snapshot", "create", note] if note.strip() else ["snapshot"], "Taking a snapshot...", "Taken.", root=True if note.strip() else "easy", then=self.fetch)
 
     def fetch(self):
-        self.runner.run(["sudosoc-snapshot", "raw"], "Reading the list...", "", root=True, then=self.fill)
+        self.runner.run(["snapshots"], "Reading the list...", "", root="easy", then=self.fill)
 
     def fill(self):
         self.app._finished(0, "Ready")

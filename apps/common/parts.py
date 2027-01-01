@@ -163,6 +163,13 @@ class Row(QWidget):
         h.addWidget(self.fix)
         self._act = None
         self.fix.clicked.connect(lambda: self._act and self._act())
+        self.line = h
+
+    def also(self, *buttons):
+        """More than one way out of it."""
+        for b in buttons:
+            self.line.addWidget(b)
+        return self
 
     def set(self, tone, says, fix=None, act=None):
         self.dot.set(tone)

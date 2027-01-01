@@ -834,7 +834,7 @@ class App:
         if mode == self.mode and ends is None or self.going:
             return
         self.asked = win
-        if self.runner.run(["sudosoc-mode", mode, *(["--for", ends] if ends else [])], f"Switching to {mode}", "lab" if mode == "lab" else "locked", root=True):
+        if self.runner.run(["locked"] if mode == "locked" else ["sudosoc-mode", mode, *(["--for", ends] if ends else [])], f"Switching to {mode}", "lab" if mode == "lab" else "locked", root="easy" if mode == "locked" else True):
             self.going = mode
             win.refresh()
 

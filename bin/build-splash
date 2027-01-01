@@ -66,6 +66,22 @@ find "$DEST" -maxdepth 1 -type f -delete
 install -m 644 "$tmp"/* "$DEST/" || exit 1
 echo "$style" >"$SHARE/splash-style"
 command -v plymouth-set-default-theme >/dev/null && plymouth-set-default-theme sudosoc
+# The driver of an NVIDIA card comes late, and the splash would wait for it until
+# there is nothing left to show. The screen the firmware set up is there at once.
+conf=/etc/plymouth/plymouthd.conf
+if [[ -f "$conf" ]] && ! grep -q '^UseSimpledrm=' "$conf"; then sed -i '/^\[Daemon\]/a UseSimpledrm=1' "$conf"; fi
+# A unified kernel image has a logo and the kernel's options inside it: those of
+# Arch, and not the ones in GRUB's file.
+if grep -qE '^[a-z_]+_uki=' /etc/mkinitcpio.d/*.preset 2>/dev/null; then
+    install -m 644 "$tmp/uki.bmp" "$SHARE/uki.bmp"
+    for f in /etc/mkinitcpio.d/*.preset; do
+        [[ -e "$f.sudosoc-backup" ]] || cp -- "$f" "$f.sudosoc-backup"
+        sed -i -E "s|^([a-z_]+_options=.*--splash )[^ \"']+|\1$SHARE/uki.bmp|" "$f"
+    done
+    line=/etc/kernel/cmdline
+    [[ -s "$line" ]] || tr ' ' '\n' </proc/cmdline | grep -vE '^(BOOT_IMAGE|initrd)=' | tr '\n' ' ' | sed 's/ *$/\n/' >"$line"
+    for k in quiet splash; do grep -qw -- "$k" "$line" || sed -i "1s/\$/ $k/" "$line"; done
+fi
 (( initramfs )) || { echo "Splash '$style' is in place. The initramfs was not rebuilt."; exit 0; }
 if command -v mkinitcpio >/dev/null; then
     if mkinitcpio -P >"$tmp/log" 2>&1; then

@@ -1,0 +1,51 @@
+#!/bin/bash -p
+#
+# sudosoc-easy - what an administrator may do without typing the password.
+#
+# /etc/sudoers.d/sudosoc lets the group wheel run this one file as root, and
+# nothing else. So it has to be read as a list of what anyone sitting at the
+# machine may do: how it looks, its clock, a snapshot, old downloads, a service
+# that hangs. Nothing here takes a path, a command or an option from outside;
+# a word is either one of those written here or it is refused.
+set -u
+export PATH=/usr/bin:/usr/local/bin HOME=/root LANG=C.UTF-8
+unset PYTHONPATH PYTHONHOME LD_PRELOAD LD_LIBRARY_PATH SUDOSOC_LIB SUDOSOC_SHARE SUDOSOC_DATADIR
+cd / || exit 1
+no() { echo "Not one of those that go without the password: $*" >&2; exit 2; }
+[[ $EUID -eq 0 ]] || exec sudo -n "$0" "$@"
+case "${1:-} $#" in
+    "theme 2")      # one that is shipped: a file of your own is not read as root
+        [[ "$2" =~ ^[a-z0-9-]{1,40}$ && -f "/usr/share/sudosoc/themes/$2.json" ]] || no "$@"
+        exec /usr/bin/python3 -I /usr/local/bin/sudosoc-theme system "$2" ;;
+    "splash 2")
+        [[ "$2" =~ ^[a-z0-9-]{1,40}$ && -f "/usr/lib/sudosoc/boot/styles/$2.script" && "$2" != common && "$2" != end ]] || no "$@"
+        echo "$2" >/usr/share/sudosoc/splash-style
+        exec /usr/lib/sudosoc/boot-look later ;;
+    "login 2")      # cleaned by sudosoc-lock: only names and numbers it knows get through
+        (( ${#2} < 20000 )) || no login
+        exec /usr/bin/python3 -I /usr/local/bin/sudosoc-lock login "$2" ;;
+    "zone 2")
+        timedatectl list-timezones 2>/dev/null | grep -qxF -- "$2" || no "$@"
+        exec timedatectl set-timezone "$2" ;;
+    "ntp 2")        [[ "$2" == on ]] || no "$@"; exec timedatectl set-ntp true ;;
+    "snapshot 1")   exec /usr/local/bin/sudosoc-snapshot create "By hand" ;;
+    "snapshots 1")  exec /usr/local/bin/sudosoc-snapshot raw ;;
+    "changes 1")    exec /usr/local/bin/sudosoc-history look ;;
+    "locked 1")     exec /usr/local/bin/sudosoc-mode locked ;;
+    "clean 2")
+        case "$2" in
+            packages) paccache -rk2; exec paccache -ruk0 ;;
+            journal)  exec journalctl --vacuum-size=200M ;;
+            crashes)  exec find /var/lib/systemd/coredump -mindepth 1 -type f -delete ;;
+            *) no "$@" ;;
+        esac ;;
+    "restart 2")
+        case "$2" in
+            NetworkManager|bluetooth|cups|systemd-resolved|systemd-timesyncd|power-profiles-daemon|upower|udisks2|fwupd) exec systemctl restart "$2.service" ;;
+            *) no "$@" ;;
+        esac ;;
+    "forget 2")     # a unit that failed and is not wanted: its mark goes, nothing is started
+        [[ "$2" =~ ^[A-Za-z0-9:_.@-]{1,120}$ && "$2" != -* ]] || no "$@"
+        exec systemctl reset-failed -- "$2" ;;
+    *) no "$@" ;;
+esac

@@ -35,6 +35,7 @@ step_base() {
 
     enable_service NetworkManager.service
     enable_service bluetooth.service
+    one_network_manager
 
     _base_guest_tools
     detect_or_install_aur_helper

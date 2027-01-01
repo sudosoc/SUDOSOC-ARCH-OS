@@ -96,11 +96,12 @@ def wine():
 
 
 # kind: name, what it is, what happens when it goes, how large, how it goes, root
+EASY = "/usr/lib/sudosoc/easy"               # goes without the password
 KINDS = {
-    "packages": ("Old packages", "Every update leaves the package files it brought. The newest two of each stay, so that one can go back.", "A version older than those has to be downloaded again.", packages, ["sh", "-c", "paccache -rk2; paccache -ruk0"], True),
+    "packages": ("Old packages", "Every update leaves the package files it brought. The newest two of each stay, so that one can go back.", "A version older than those has to be downloaded again.", packages, [EASY, "clean", "packages"], True),
     "orphans": ("Packages nobody needs", "They came with something that has been removed since.", "If you use one of them by itself, it is gone too. The list is shown first.", orphans, ["sh", "-c", 'l="$(pacman -Qdtq)"; [ -z "$l" ] || pacman -Rns --noconfirm $l'], True),
-    "journal": ("Old system log", "All but the last 200 MB of what the system wrote down.", "You cannot look back at what happened weeks ago.", journal, ["journalctl", "--vacuum-size=200M"], True),
-    "crashes": ("Crash records", "The memory of programs that crashed, kept for whoever repairs them.", "A crash of the past cannot be examined any more.", lambda: size(Path("/var/lib/systemd/coredump")), ["sh", "-c", "rm -rf /var/lib/systemd/coredump/*"], True),
+    "journal": ("Old system log", "All but the last 200 MB of what the system wrote down.", "You cannot look back at what happened weeks ago.", journal, [EASY, "clean", "journal"], True),
+    "crashes": ("Crash records", "The memory of programs that crashed, kept for whoever repairs them.", "A crash of the past cannot be examined any more.", lambda: size(Path("/var/lib/systemd/coredump")), [EASY, "clean", "crashes"], True),
     "thumbnails": ("Small pictures of files", "What the file manager shows for photos and films.", "They are drawn again as you open the folders.", lambda: size(CACHE / "thumbnails"), None, False),
     "cache": ("What programs keep to be faster", "Pages of the browser, covers, lists. Close your programs first.", "They start a little slower the first time. Nothing you saved is in it, and you stay signed in.", lambda: size(*old_cache()), None, False),
     "trash": ("Trash", "What you deleted.", "It cannot be brought back.", lambda: size(DATA / "Trash"), None, False),

@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+#
+# boot-look now      draw the splash and the boot menu, and build the boot image
+# boot-look later    the same, a little later and out of the way
+# boot-look repair   put back what the splash needs, and build
+# boot-look check    what stands between this machine and its splash
+#
+# The boot image takes half a minute and nobody sees it before the next start,
+# so a change of theme does not wait for it. Changing the theme ten times builds
+# it once.
+set -u
+LIB=/usr/lib/sudosoc; SHARE=/usr/share/sudosoc; DONE=/var/lib/sudosoc/boot-look
+want() { echo "$(cat "$SHARE/theme" 2>/dev/null || echo sudosoc) $(cat "$SHARE/splash-style" 2>/dev/null || echo eclipse) $(cat "$SHARE/version" 2>/dev/null)"; }
+presets() { grep -lE '^[a-z_]+_uki=' /etc/mkinitcpio.d/*.preset 2>/dev/null; }
+
+check() {
+    local bad=0; say() { echo "$*"; bad=1; }
+    [[ -e /usr/bin/plymouthd ]] || { echo "Plymouth is not installed: sudosoc install branding"; return 1; }
+    cat /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf 2>/dev/null | grep -E '^HOOKS=' | tail -n1 | grep -qw plymouth || say "The boot image does not carry the splash"
+    grep -qw splash /proc/cmdline || { cat /etc/default/grub /etc/kernel/cmdline 2>/dev/null | grep -v '^#' | grep -qw splash && say "It is set up, and shows from the next start" || say "The kernel was not told to show a splash"; }
+    [[ "$(sed -n 's/^Theme=//p' /etc/plymouth/plymouthd.conf 2>/dev/null | tail -n1)" == sudosoc ]] || say "The splash of somebody else is selected"
+    [[ -n "$(presets)" ]] && grep -qE '^[a-z_]+_options=.*splash-arch' /etc/mkinitcpio.d/*.preset && say "The logo of Arch is built into the kernel image"
+    [[ "$(want)" == "$(cat "$DONE" 2>/dev/null)" ]] || systemctl is-active --quiet sudosoc-boot-look || say "The boot image is older than the theme"
+    (( bad )) || echo "The splash is in place."
+    return $bad
+}
+
+now() {
+    local w theme style size ok=0
+    w="$(want)"; read -r theme style _ <<<"$w"
+    size="$(python3 -I - <<'PY'
+import re
+from pathlib import Path
+for s in sorted(Path("/sys/class/drm").glob("card*-*/status")):
+    m = re.match(r"(\d+)x(\d+)", (s.parent / "modes").read_text()) if s.read_text().strip() == "connected" else None
+    if m and int(m[2]) >= 600:
+        print(f"{m[1]}x{m[2]}")
+        break
+else:
+    print("1920x1080")
+PY
+)"
+    if [[ -e /usr/bin/plymouthd ]]; then "$LIB/build-splash" "$style" "$theme" || ok=1; fi
+    if [[ -e /etc/default/grub ]]; then "$LIB/build-grub" "$theme" "$size" || ok=1; fi
+    (( ok )) || { install -d -m 755 /var/lib/sudosoc; echo "$w" >"$DONE"; }
+    return $ok
+}
+
+# What the installer should have done and what somebody undid since.
+repair() {
+    local conf=/etc/mkinitcpio.conf g=/etc/default/grub e
+    if ! cat "$conf" /etc/mkinitcpio.conf.d/*.conf 2>/dev/null | grep -E '^HOOKS=' | tail -n1 | grep -qw plymouth; then
+        for e in "$conf" /etc/mkinitcpio.conf.d/*.conf; do
+            [[ -f "$e" ]] && grep -qE '^HOOKS=' "$e" || continue
+            cp -n -- "$e" "$e.sudosoc-backup"
+            sed -i -E '/^HOOKS=/{/plymouth/!{s/\bsystemd\b/systemd plymouth/;t;s/\budev\b/udev plymouth/}}' "$e"
+        done
+    fi
+    if ! grep -qw splash /proc/cmdline; then
+        if [[ -f "$g" ]] && ! grep -E '^GRUB_CMDLINE_LINUX(_DEFAULT)?=' "$g" | grep -qw splash; then
+            cp -n -- "$g" "$g.sudosoc-backup"
+            sed -i -E 's/^(GRUB_CMDLINE_LINUX_DEFAULT=)(["'"'"'])(.*)\2/\1\2\3 quiet splash\2/' "$g"
+        fi
+        shopt -s nullglob
+        for e in /boot/loader/entries/*.conf /efi/loader/entries/*.conf; do
+            grep -q '^options' "$e" && ! grep -qw splash "$e" && { cp -n -- "$e" "$e.sudosoc-backup"; sed -i '/^options/s/$/ quiet splash/' "$e"; }
+        done
+        shopt -u nullglob
+    fi
+    now
+}
+
+[[ "${1:-}" == check ]] && { check; exit; }
+[[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+case "${1:-}" in
+    now) now ;;
+    repair) repair ;;
+    later)
+        if [[ -d /run/systemd/system && -e /etc/systemd/system/sudosoc-boot-look.service ]]; then systemctl start --no-block sudosoc-boot-look.service; else now; fi ;;
+    settle)         # what the service runs: wait until no more changes come, then build
+        while [[ "$(want)" != "$(cat "$DONE" 2>/dev/null)" ]]; do
+            w="$(want)"; sleep 25; [[ "$w" == "$(want)" ]] || continue
+            systemd-inhibit --what=shutdown:sleep --who="SUDOSOC" --why="The boot image is being written" "$0" now || exit 1
+        done ;;
+    *) sed -n '3,10p' "$0" | sed 's/^# \?//'; exit 2 ;;
+esac

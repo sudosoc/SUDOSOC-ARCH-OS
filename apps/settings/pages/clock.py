@@ -31,7 +31,7 @@ class Clock(Page):
         c.add(self.now)
         c.add(self.day)
         self.sync = c.add(Row("Set by itself"))
-        self.auto = button("Turn on", lambda: self.runner.run(["timedatectl", "set-ntp", "true"], "Setting the clock from the network...", "The clock sets itself now.", root=True), True)
+        self.auto = button("Turn on", lambda: self.runner.run(["ntp", "on"], "Setting the clock from the network...", "The clock sets itself now.", root="easy"), True)
         self.hand = button("Set it by hand", self.by_hand)
         c.row(self.auto, self.hand)
         self.when = QDateTimeEdit()
@@ -104,7 +104,7 @@ class Clock(Page):
             self.app.say("No city by that name. Try the nearest large one.", "warn")
             return
         self.zone.setText(z)
-        self.runner.run(["timedatectl", "set-timezone", z], "Changing the time zone...", f"The clock shows {z.split('/')[-1].replace('_', ' ')} time.", root=True)
+        self.runner.run(["zone", z], "Changing the time zone...", f"The clock shows {z.split('/')[-1].replace('_', ' ')} time.", root="easy")
 
     def on_bar(self, *_):
         ok = dock.clock(self.hours.currentIndex(), self.secs.isChecked())

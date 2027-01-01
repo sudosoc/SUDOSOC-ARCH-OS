@@ -33,7 +33,7 @@ class Changes(Page):
         self.find.setMinimumWidth(280)
         self.find.setClearButtonEnabled(True)
         self.find.textChanged.connect(self.draw)
-        c.row(*self.tabs.values(), self.find, button("Look now", lambda: self.runner.run(["sudosoc-history", "look"], "Looking for changed files...", "Looked. What was found is in the list.", root=True)))
+        c.row(*self.tabs.values(), self.find, button("Look now", lambda: self.runner.run(["changes"], "Looking for changed files...", "Looked. What was found is in the list.", root="easy")))
         c.add(muted("Settings files are looked at every hour and after every installation. Files with passwords or keys are never copied here.", 13)).setWordWrap(True)
         self.card_ = self.card()
         self.box = QWidget()

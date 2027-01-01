@@ -8,8 +8,8 @@ sudosoc-lock - how the lock screen looks, and what it shows.
   sudosoc-lock forget <name>
   sudosoc-lock picture <file|wallpaper|theme>
                                     behind it: a file, one of ours, or the theme's
-  sudosoc-lock login                the login screen looks like it too (asks for
-                                    the password); "login reset" undoes that
+  sudosoc-lock login                the login screen looks like it too;
+                                    "login reset" undoes that
   sudosoc-lock weather <city>|off   for the weather piece. Once an hour the place
                                     is sent to open-meteo.com, and nothing else
   sudosoc-lock keyboard auto|button the keyboard on the screen: by itself, or only
@@ -289,7 +289,7 @@ def switch(to):
 def login(what):
     if os.geteuid():
         me = json.dumps(dict(current(), typing=typing()))
-        return subprocess.run(["pkexec" if not sys.stdin.isatty() else "sudo", sys.argv[0], "login", what or me]).returncode
+        return subprocess.run(["sudo", *(["-A"] if os.environ.get("SUDO_ASKPASS") and not sys.stdin.isatty() else []), "/usr/lib/sudosoc/easy", "login", what or me]).returncode
     own, theme = Path("/etc/sudosoc/login.json"), Path("/usr/share/sddm/themes/sudosoc")
     if what == "reset":
         own.unlink(missing_ok=True)

@@ -409,7 +409,8 @@ class Welcome(QWidget):
         self.rows, j = [], []
         z = self.zone.text()
         if z in self.zones and z != self.was_zone:
-            j.append((f"Set the clock to {z.split('/')[-1].replace('_', ' ')} time", ["sh", "-c", f"timedatectl set-timezone {z} && timedatectl set-ntp true"], True))
+            j.append((f"Set the clock to {z.split('/')[-1].replace('_', ' ')} time", ["zone", z], "easy"))
+            j.append(("Keep the clock right over the network", ["ntp", "on"], "easy"))
         k = next((i for i, r in enumerate(self.keys) if r.isChecked()), len(KEYS))
         if k < len(KEYS) and KEYS[k][1] != self.had_keys:
             _, lay, var = KEYS[k]
@@ -419,7 +420,7 @@ class Welcome(QWidget):
         t = self.tiles.picked()
         if t and t != self.was_theme:
             n = self.themes[t]["name"]
-            j += [(f"Draw the {n} theme", ["sudosoc-theme", "system", t], True), (f"Use {n}", ["sudosoc-theme", "apply", t], False)]
+            j += [(f"Draw the {n} theme", ["theme", t], "easy"), (f"Use {n}", ["sudosoc-theme", "apply", t], False)]
         if self.browser:
             b = next(i for i, r in enumerate(self.browser) if r.isChecked())
             if BROWSERS[b][1]:
@@ -431,7 +432,7 @@ class Welcome(QWidget):
             m = "locked" if self.mode[0].isChecked() else "lab"
             now = subprocess.run(["sudosoc-mode", "--porcelain"], capture_output=True, text=True).stdout
             if f"mode={m}" not in now.split():
-                j.append((f"Protection: {m}", ["sudosoc-mode", m], True))
+                j.append((f"Protection: {m}", *((["locked"], "easy") if m == "locked" else (["sudosoc-mode", m], True))))
         if self.snap.isChecked() and not self.snap_on:
             j.append(("Turn on snapshots and take the first one", ["sudosoc-snapshot", "setup"], True))
         if self.new_face and self.new_face != self.had_face:

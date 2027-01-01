@@ -54,14 +54,13 @@ PlasmoidItem {
     function open(p) {
         if (p !== page) list = [];
         page = p;
-        if (p === "wifi" || p === "bluetooth") { asked = true; sh.run("sudosoc-control " + p + " list") }
+        if (p === "bluetooth") { asked = true; sh.run("sudosoc-control " + p + " list") }
         else if (p === "output") { asked = true; sh.run("sudosoc-control outputs") }
         else if (p === "vpn") list = s.vpn;
         else if (p === "power") list = s.power.all.map(x => ({ id: x, name: ({ saver: "Power saver", balanced: "Balanced", performance: "Performance" })[x], on: x === s.power.now }));
     }
     function pick(i) {
-        if (page === "wifi") set("wifi", "wifi join " + quote(i.id));
-        else if (page === "bluetooth") set("bluetooth", "bluetooth " + (i.on ? "disconnect " : "connect ") + quote(i.id));
+        if (page === "bluetooth") set("bluetooth", "bluetooth " + (i.on ? "disconnect " : "connect ") + quote(i.id));
         else if (page === "output") set("output", "output " + i.id);
         else if (page === "vpn") set("vpn", "vpn " + quote(i.id) + (i.on ? " off" : " on"));
         else if (page === "power") set("power", "power " + i.id);
@@ -77,10 +76,10 @@ PlasmoidItem {
     Timer { interval: 30000; running: root.away && root.had; onTriggered: { root.had = false; sh.run("sudosoc-fix network --offer") } }
 
     readonly property var tiles: ({
-        wifi: { name: "Wi-Fi", glyph: s.wifi.on ? "wifi" : "wifi-off", have: s.wifi.have, on: s.wifi.on, says: !s.wifi.on ? "Off" : s.wifi.name || "Not connected", more: "wifi", act: () => set("wifi", "wifi " + (s.wifi.on ? "off" : "on")) },
-        wired: { name: "Cable", glyph: "nodes", have: s.wired !== "" && !s.wifi.have, on: true, says: s.wired, act: () => go("sudosoc-settings Connections") },
+        wifi: { name: "Wi-Fi", glyph: s.wifi.on ? "wifi" : "wifi-off", have: s.wifi.have, on: s.wifi.on, says: !s.wifi.on ? (s.wired ? "Off. On the cable" : "Off") : s.wifi.name || (s.wired ? "On the cable" : "Not connected"), more: "net", act: () => set("wifi", "wifi " + (s.wifi.on ? "off" : "on")) },
+        wired: { name: "Network", glyph: "nodes", have: !!s.cable && !s.wifi.have, on: s.wired !== "", says: s.wired ? "On the cable" : s.cable === "out" ? "No cable plugged in" : "Not connected", more: "net", act: () => open("net") },
         bluetooth: { name: "Bluetooth", glyph: "bluetooth", have: s.blue.have, on: s.blue.on, says: !s.blue.on ? "Off" : (s.blue.names || []).join(", ") || "On", more: "bluetooth", act: () => set("bluetooth", "bluetooth " + (s.blue.on ? "off" : "on")) },
-        mode: { name: lab ? "Lab" : "Locked", glyph: lab ? "flask" : "lock", have: mode !== "", on: true, tone: lab ? Skin.warning : Skin.success, says: lab ? "Private networks get in" : "Nothing gets in", act: () => { busy = "mode"; sh.run("SUDO_ASKPASS=/usr/lib/sudosoc/sudosoc-askpass sudo -A sudosoc-mode " + (lab ? "locked" : "lab")) } },
+        mode: { name: lab ? "Lab" : "Locked", glyph: lab ? "flask" : "lock", have: mode !== "", on: true, tone: lab ? Skin.warning : Skin.success, says: lab ? "Private networks get in" : "Nothing gets in", act: () => { busy = "mode"; sh.run("SUDOSOC_ASKS_FOR='Lab mode: private networks get in' SUDO_ASKPASS=/usr/lib/sudosoc/sudosoc-askpass sudo -A " + (lab ? "/usr/lib/sudosoc/easy locked" : "sudosoc-mode lab")) } },
         vpn: { name: "VPN", glyph: "key", have: s.vpn.length > 0, on: s.vpn.some(v => v.on), says: (s.vpn.find(v => v.on) || { name: "Off" }).name, more: "vpn", act: () => { const v = s.vpn.find(v => v.on) || s.vpn[0]; set("vpn", "vpn " + quote(v.id) + (v.on ? " off" : " on")) } },
         power: { name: "Power", glyph: "bolt", have: s.power.have, on: s.power.now === "performance", says: ({ saver: "Saver", balanced: "Balanced", performance: "Performance" })[s.power.now] || "", more: "power", act: () => { const l = s.power.all; set("power", "power " + l[(l.indexOf(s.power.now) + 1) % l.length]) } },
         night: { name: "Night light", glyph: "moon", have: s.night.have, on: s.night.on, says: s.night.on ? "Warm in the evening" : "Off", act: () => set("night", "night " + (s.night.on ? "off" : "on")) },
@@ -114,7 +113,7 @@ PlasmoidItem {
         Row {
             id: line
             anchors.centerIn: parent; spacing: 9
-            readonly property int side: Math.min(20, face.height * .56)
+            readonly property int side: Math.max(16, Math.min(20, face.height * .56))
             Glyph {
                 // Plasma's name for how it is comes at once; ours only once a minute.
                 readonly property string how: net.item ? net.item.picture : ""
@@ -213,9 +212,9 @@ PlasmoidItem {
             RowLayout {
                 spacing: 8
                 Round { visible: root.page !== "" || root.editing; glyph: "left"; says: "Back"; onClicked: { root.page = ""; root.editing = false } }
-                Words { Layout.fillWidth: true; font.pixelSize: Skin.strong; font.weight: Font.DemiBold; text: root.editing ? "Your tiles" : ({ wifi: "Wi-Fi", bluetooth: "Bluetooth", output: "Sound comes out of", vpn: "VPN", power: "Power" })[root.page] || "Control centre" }
+                Words { Layout.fillWidth: true; font.pixelSize: Skin.strong; font.weight: Font.DemiBold; text: root.editing ? "Your tiles" : ({ net: "Network", bluetooth: "Bluetooth", output: "Sound comes out of", vpn: "VPN", power: "Power" })[root.page] || "Control centre" }
                 Round { visible: !root.page && !root.editing; glyph: "edit"; says: "Choose the tiles"; onClicked: root.editing = true }
-                Round { visible: !root.editing; glyph: "gear"; says: "Settings"; onClicked: root.go("sudosoc-settings " + root.quote({ wifi: "Connections", bluetooth: "Bluetooth", output: "Sound", vpn: "VPN", power: "Power" }[root.page] || "")) }
+                Round { visible: !root.editing; glyph: "gear"; says: "Settings"; onClicked: root.go("sudosoc-settings " + root.quote({ net: "Connections", bluetooth: "Bluetooth", output: "Sound", vpn: "VPN", power: "Power" }[root.page] || "")) }
                 Round { visible: !root.page && !root.editing; glyph: "power"; says: "Leave, restart, shut down"; onClicked: root.go("busctl --user call org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt promptAll") }
             }
             Small { visible: root.note !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Skin.warning; text: root.note }
@@ -244,9 +243,16 @@ PlasmoidItem {
                 onMoved: v => sh.run("sudosoc-control bright " + Math.max(1, Math.round(v)))
                 onTapped: root.go("sudosoc-settings Display")
             }
+            Loader {
+                id: nets
+                visible: root.page === "net"; active: visible; Layout.fillWidth: true
+                source: "Networks.qml"
+                Connections { target: nets.item; function onSettings() { root.go("sudosoc-settings Connections") } }
+            }
+            Small { visible: root.page === "net" && nets.status === Loader.Error; Layout.fillWidth: true; wrapMode: Text.Wrap; text: "This Plasma keeps its networks elsewhere. Settings has them." }
             // one of several
             ListView {
-                visible: root.page !== ""; Layout.fillWidth: true; Layout.preferredHeight: Math.min(380, Math.max(60, contentHeight)); clip: true
+                visible: root.page !== "" && root.page !== "net"; Layout.fillWidth: true; Layout.preferredHeight: Math.min(380, Math.max(60, contentHeight)); clip: true
                 model: root.page !== "" ? root.list : []; spacing: 4; boundsBehavior: Flickable.StopAtBounds
                 Small { anchors.centerIn: parent; visible: parent.count === 0; text: root.asked ? "Looking..." : root.page === "bluetooth" ? "Nothing is paired yet. Settings pairs it." : "Nothing here." }
                 delegate: MouseArea {
@@ -257,7 +263,7 @@ PlasmoidItem {
                     onClicked: root.pick(modelData)
                     Rectangle { anchors.fill: parent; radius: Skin.rb; color: it.containsMouse ? Skin.near : Skin.surface2; opacity: it.containsMouse ? 1 : .6 }
                     Slash { x: 5; anchors.verticalCenter: parent.verticalCenter; visible: it.modelData.on }
-                    Glyph { x: 14; width: 20; height: 20; anchors.verticalCenter: parent.verticalCenter; name: ({ wifi: "wifi", bluetooth: "bluetooth", output: "volume", vpn: "key", power: "bolt" })[root.page] || "circle"; opacity: it.modelData.signal !== undefined ? .35 + it.modelData.signal / 150 : 1; color: Skin.text }
+                    Glyph { x: 14; width: 20; height: 20; anchors.verticalCenter: parent.verticalCenter; name: ({ bluetooth: "bluetooth", output: "volume", vpn: "key", power: "bolt" })[root.page] || "circle"; opacity: it.modelData.signal !== undefined ? .35 + it.modelData.signal / 150 : 1; color: Skin.text }
                     Words { anchors { left: parent.left; leftMargin: 46; right: tail.left; rightMargin: 8; verticalCenter: parent.verticalCenter } text: it.modelData.name; color: Skin.text }
                     Row {
                         id: tail

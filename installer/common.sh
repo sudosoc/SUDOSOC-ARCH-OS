@@ -195,6 +195,31 @@ enable_service() {
     return 0
 }
 
+# One hand on the network. archinstall can leave systemd-networkd (and iwd) in
+# charge, and NetworkManager beside them takes the same cable, loses it and takes
+# it again all day; the service that waits for networkd fails at every start.
+# Someone who wrote rules of his own for networkd means it, and is left alone.
+one_network_manager() {
+    systemctl is-enabled --quiet NetworkManager.service 2>/dev/null || return 0
+    local u found=0 own
+    for u in systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service dhcpcd.service iwd.service; do
+        systemctl is-enabled --quiet "$u" 2>/dev/null && found=1
+    done
+    (( found )) || return 0
+    own="$(find /etc/systemd/network -type f ! -name '20-ethernet.network' ! -name '20-wlan.network' ! -name '20-wwan.network' ! -name '20-wired.network' ! -name '20-wireless.network' 2>/dev/null | head -n1)"
+    if [[ -n "$own" ]]; then
+        warn "systemd-networkd and NetworkManager are both on, and $own is yours. Turn one of them off, or they take the network from each other."
+        return 0
+    fi
+    log "Two programs manage the network. NetworkManager stays."
+    for u in systemd-networkd-wait-online.service systemd-networkd.socket systemd-networkd-varlink.socket systemd-networkd.service dhcpcd.service iwd.service; do
+        systemctl is-enabled --quiet "$u" 2>/dev/null || systemctl is-active --quiet "$u" 2>/dev/null || continue
+        run sudo systemctl disable --now "$u" || true
+    done
+    run sudo systemctl reset-failed systemd-networkd-wait-online.service 2>/dev/null || true
+    return 0
+}
+
 # Write a root-owned file from stdin.
 write_root_file() {
     local path="$1"
@@ -294,6 +319,8 @@ kernel_cmdline_add() {
         return 0
     fi
 
+    # A unified kernel image carries its options inside, whatever starts it.
+    if grep -qsE '^[a-z_]+_uki=' /etc/mkinitcpio.d/*.preset; then _cmdline_uki_add "$params" "$marker"; fi
     if [[ -f /etc/default/grub ]] && have_cmd grub-mkconfig; then
         _cmdline_grub_add "$params" "$marker"
     elif have_cmd bootctl && sudo bootctl is-installed >/dev/null 2>&1; then
@@ -308,13 +335,14 @@ kernel_cmdline_add() {
 
 _cmdline_grub_add() {
     local params="$1" marker="$2"
-    if grep -q -- "$marker" /etc/default/grub 2>/dev/null; then
+    if grep -qE -- "^GRUB_CMDLINE_LINUX(_DEFAULT)?=.*$marker" /etc/default/grub 2>/dev/null; then
         ok "GRUB already carries: $marker"
         return 0
     fi
     run sudo cp -n /etc/default/grub /etc/default/grub.sudosoc-backup || true
     run_sh "sudo sed -i 's|^\\(GRUB_CMDLINE_LINUX_DEFAULT=\"[^\"]*\\)\"|\\1 $params\"|' /etc/default/grub"
-    if ! grep -q -- "$marker" /etc/default/grub 2>/dev/null; then
+    run_sh "sudo sed -i \"s|^\\(GRUB_CMDLINE_LINUX_DEFAULT='[^']*\\)'|\\1 $params'|\" /etc/default/grub"
+    if ! grep -qE -- "^GRUB_CMDLINE_LINUX(_DEFAULT)?=.*$marker" /etc/default/grub 2>/dev/null; then
         warn "The GRUB edit did not take - leaving /etc/default/grub alone."
         return 1
     fi
@@ -324,6 +352,15 @@ _cmdline_grub_add() {
         return 1
     }
     ok "GRUB updated - takes effect after the next reboot."
+}
+
+_cmdline_uki_add() {
+    local params="$1" marker="$2" f=/etc/kernel/cmdline
+    [[ -s "$f" ]] || run_sh "tr ' ' '\\n' </proc/cmdline | grep -vE '^(BOOT_IMAGE|initrd)=' | tr '\\n' ' ' | sed 's/ *\$/\\n/' | sudo tee '$f' >/dev/null"
+    if grep -q -- "$marker" "$f" 2>/dev/null; then return 0; fi
+    run sudo cp -n "$f" "$f.sudosoc-backup" || true
+    run_sh "sudo sed -i '1s|\$| $params|' '$f'"
+    run sudo mkinitcpio -P || warn "The kernel image was not rebuilt. Run: sudo mkinitcpio -P"
 }
 
 _cmdline_sdboot_add() {

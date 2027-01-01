@@ -47,7 +47,8 @@ class Security(Page):
             self.app.say("The firewall window is not installed: sudo pacman -S firewall-config", "warn")
 
     def set(self, m, *how):
-        self.runner.run(["sudosoc-mode", m, *how], f"Switching to {m}...", f"The system is in {m} mode.", root=True, then=None)
+        easy = m == "locked"                    # to lock is always allowed; to open asks
+        self.runner.run(["locked"] if easy else ["sudosoc-mode", m, *how], f"Switching to {m}...", f"The system is in {m} mode.", root="easy" if easy else True)
 
     def shown(self):
         system.probe(["sudosoc-mode", "--porcelain"], self.fill)

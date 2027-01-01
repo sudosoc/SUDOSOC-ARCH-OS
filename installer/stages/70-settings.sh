@@ -70,12 +70,40 @@ _settings_tools() {
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-theme" /usr/local/bin/sudosoc-theme
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/build-splash" /usr/lib/sudosoc/build-splash
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/build-grub" /usr/lib/sudosoc/build-grub
+    run sudo install -m 755 "$SUDOSOC_ROOT/bin/boot-look" /usr/lib/sudosoc/boot-look
+    write_root_file /etc/systemd/system/sudosoc-boot-look.service <<'EOS'
+[Unit]
+Description=The splash and the boot menu, in the colours of the theme
+[Service]
+Type=exec
+ExecStart=/usr/lib/sudosoc/boot-look settle
+Nice=15
+IOSchedulingClass=idle
+EOS
+    _settings_easy
     run sudo ln -sf /usr/lib/sudosoc/build-splash /usr/local/bin/build-splash
     run sudo ln -sf /usr/lib/sudosoc/build-grub /usr/local/bin/build-grub
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc-doctor" /usr/local/bin/sudosoc-doctor
     run sudo install -m 755 "$SUDOSOC_ROOT/bin/sudosoc" /usr/local/bin/sudosoc
     run sudo install -d -m 755 /usr/share/bash-completion/completions
     run sudo install -m 644 "$SUDOSOC_ROOT/bin/sudosoc.bash-completion" /usr/share/bash-completion/completions/sudosoc
+}
+
+# What goes without the password: one file with a fixed list in it, and a rule
+# that names that file. Checked before it is put in place, because a mistake in
+# sudoers is the end of sudo.
+_settings_easy() {
+    run sudo install -m 755 -o root -g root "$SUDOSOC_ROOT/bin/sudosoc-easy" /usr/lib/sudosoc/easy
+    [[ "${DRY_RUN:-0}" == "1" ]] && return 0
+    local tmp; tmp="$(mktemp)"
+    printf '%s\n' '# SUDOSOC OS: what /usr/lib/sudosoc/easy lists needs no password. Delete this file to be asked again.' \
+        '%wheel ALL=(root) NOPASSWD: /usr/lib/sudosoc/easy' >"$tmp"
+    if sudo visudo -cqf "$tmp"; then
+        sudo install -m 440 -o root -g root "$tmp" /etc/sudoers.d/zz-sudosoc-easy
+    else
+        warn "The rule for what needs no password is not right, so it is left out."
+    fi
+    rm -f -- "$tmp"
 }
 
 # The C++ between our windows and KDE. Its source stays on the machine, and
@@ -217,6 +245,22 @@ EOS
     [[ -e /etc/xdg/dolphinrc ]] || write_root_file /etc/xdg/dolphinrc <<'EOS'
 [General]
 ShowStatusBar=FullWidth
+EOS
+    # Every connection that came or went had a popup of its own. The bar shows how
+    # it stands; what failed still speaks up.
+    write_root_file /etc/xdg/networkmanagement.notifyrc <<'EOS'
+[Event/ConnectionActivated]
+Action=
+[Event/ConnectionDeactivated]
+Action=
+[Event/ConnectionAdded]
+Action=
+[Event/ConnectionRemoved]
+Action=
+[Event/ConnectionUpdated]
+Action=
+[Event/NoLongerConnected]
+Action=
 EOS
     # Plasma's on-screen keyboard, with the looks of ours (gen_shell.py)
     write_root_file /usr/local/share/applications/org.kde.plasma.keyboard.desktop <<'EOS'
@@ -419,6 +463,7 @@ EOS
 # The commands of the layers that are here. "sudosoc update" runs this stage and
 # not theirs, which would put packages on a machine that did without.
 _settings_layers() {
+    one_network_manager
     if [[ -x /usr/local/bin/sudosoc-mode ]]; then
         _harden_mode_tool
         run sudo chmod 755 /usr/local/bin/sudosoc-mode
@@ -663,7 +708,7 @@ _settings_apply() {
     fi
 
     log "Drawing the $theme theme (about a minute)..."
-    if ! sudo /usr/local/bin/sudosoc-theme system "$theme"; then
+    if ! sudo /usr/local/bin/sudosoc-theme system "$theme" --now; then
         warn "Part of the theme could not be generated - the lines marked [x] say which."
     fi
 

@@ -56,7 +56,7 @@ class Boot(Page):
     def use(self):
         k = self.list.picked()
         if k:
-            self.runner.run(["build-splash", k], "Rebuilding the boot image. Do not switch off...", "Set. You will see it at the next start.", root=True, then=None)
+            self.runner.run(["splash", k], "Setting it...", "Set. The boot image is built in the background; you will see it at the next start.", root="easy", then=None)
 
     def shown(self):
         ok = lambda k, good, bad, yes, fix=None: self.rows[k].set("ok" if yes else "warn", good if yes else bad, None if yes else fix, None if yes else self.redo)
@@ -70,4 +70,4 @@ class Boot(Page):
 
     def redo(self):
         import sudosoc_skin as skin
-        self.runner.run(["sudosoc-theme", "system", skin.current() or "sudosoc"], "Drawing the boot and login screens...", "Done. You will see them at the next start.", root=True)
+        self.runner.run(["sudosoc-theme", "system", skin.current() or "sudosoc", "--now"], "Drawing the boot and login screens. Do not switch off...", "Done. You will see them at the next start.", root=True)

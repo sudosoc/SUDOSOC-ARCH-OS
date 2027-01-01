@@ -64,7 +64,9 @@ PlasmoidItem {
     function change(to, time) {
         if (!known || going) return;
         going = to;
-        sh.run("SUDO_ASKPASS=/usr/lib/sudosoc/sudosoc-askpass sudo -A sudosoc-mode " + to + (time ? " --for " + time : ""));
+        // To lock needs no password; to let others in does.
+        sh.run(to === "locked" ? "SUDO_ASKPASS=/usr/lib/sudosoc/sudosoc-askpass sudo -A /usr/lib/sudosoc/easy locked # sudosoc-mode"
+                               : "SUDOSOC_ASKS_FOR='Lab mode: private networks get in' SUDO_ASKPASS=/usr/lib/sudosoc/sudosoc-askpass sudo -A sudosoc-mode " + to + (time ? " --for " + time : ""));
     }
 
     component Words: Text { color: Skin.text; font.family: Skin.head; font.pixelSize: Skin.small; font.weight: Font.Medium; textFormat: Text.PlainText; verticalAlignment: Text.AlignVCenter }

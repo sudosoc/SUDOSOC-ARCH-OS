@@ -54,7 +54,7 @@ def shadow(s, n=20, a=.42, k=0):
     margins(s, "shadow-", n)
 
 
-def surface(c, op, cut=FORM["rw"], pad=8, m=FORM["rw"] + 2, more=None):
+def surface(c, op, cut=FORM["rw"], pad=8, m=FORM["rw"] + 2, more=None, near=None):
     """Popups, the dock, notifications: a pane of glass."""
     s = Sheet()
     fill = mix(c["bg"], c["surface"], .45)
@@ -63,7 +63,7 @@ def surface(c, op, cut=FORM["rw"], pad=8, m=FORM["rw"] + 2, more=None):
     s.items = [i.replace('id="X-', 'id="') for i in s.items]
     s.box("mask", m, "#000000", None, cut, center="mask-center")
     margins(s, "", pad)
-    shadow(s, k=cut, a=.42 if int(c["bg"][1:3], 16) < 128 else .20)
+    shadow(s, k=near or cut, a=.42 if int(c["bg"][1:3], 16) < 128 else .20)
     s.element("hint-tile-center", 6, 6, "")
     if more:
         more(s)
@@ -79,16 +79,29 @@ def dock(c, root, shape, tint, solid, mark):
     theme's, under <root>/plasma/desktoptheme/sudosoc."""
     d = Path(root) / "plasma/desktoptheme/sudosoc"
     for folder, op in FOLDERS:
-        write(d / f"{folder}widgets/panel-background.svg", surface(c, op, pad=4, more=lambda s: dock_panel(s, c, shape, tint, solid)))
+        write(d / f"{folder}widgets/panel-background.svg", surface(c, op, pad=4, near=16, more=lambda s: (bar_panel(s, c, op), dock_panel(s, c, shape, tint, solid))))
     write(d / "widgets/tasks.svg", tasks(c, mark))
+
+
+# A pane cannot be lower than its two corners. The bar has to come down to 24
+# pixels, so its corners are the ones that still fit there.
+BAR = 12
+
+
+def bar_panel(s, c, op):
+    """The bar along the top: the same glass, on corners of its own size."""
+    s.box("north", BAR, mix(c["bg"], c["surface"], .45), c["rim"], BAR, op=op, lop=.75, center="north-center")
+    margins(s, "north-", 2)
+    s.box("mask-north", BAR, "#000000", None, BAR, center="mask-north-center")
 
 
 def dock_panel(s, c, shape="round", tint="theme", solid=74):
     """The dock's own background, added to a sheet: pieces for panels at the
     bottom, beside the plain ones that every other panel uses.
     shape is round, pill, flat, line or bare."""
-    m, op = 24, solid / 100
+    op = solid / 100
     k = {"round": FORM["rw"], "pill": 24, "plate": FORM["rw"]}.get(shape, 0)
+    m = max(k, 8)
     fill = {"theme": mix(c["bg"], c["surface"], .45), "ink": "#050608", "deep": mix(c["deep"], c["bg"], .35), "blood": mix(c["accent"], c["bg"], .55)}[tint]
     edge = c["rim"]
     if shape in ("line", "bare"):
@@ -103,8 +116,8 @@ def dock_panel(s, c, shape="round", tint="theme", solid=74):
         s.box("south", m, fill, edge if k else None, k, op=op, lop=.75, center="south-center")
     margins(s, "south-", 4)
     # On X11 the panel is cut to what is drawn, and that would leave the line alone.
-    if shape == "line":
-        s.box("mask-south", m, "#000000", None, 0, center="mask-south-center")
+    if shape != "bare":
+        s.box("mask-south", m, "#000000", None, k, center="mask-south-center")
 
 
 def foot(s, name, side, m, colour, w):
@@ -318,7 +331,7 @@ def desktoptheme(root, t):
     for folder, op in FOLDERS:
         write(d / f"{folder}dialogs/background.svg", surface(c, op))
         write(d / f"{folder}widgets/background.svg", surface(c, op))
-        write(d / f"{folder}widgets/panel-background.svg", surface(c, op, pad=4, more=lambda s: dock_panel(s, c)))
+        write(d / f"{folder}widgets/panel-background.svg", surface(c, op, pad=4, near=16, more=lambda s: (bar_panel(s, c, op), dock_panel(s, c))))
         write(d / f"{folder}widgets/tooltip.svg", surface(c, max(op, .9), cut=FORM["rb"], pad=6, m=11))
     for n, f in (("tasks", tasks), ("viewitem", viewitem), ("listitem", listitem), ("button", button),
                  ("lineedit", lineedit), ("plasmoidheading", heading), ("tabbar", tabbar),

@@ -150,6 +150,18 @@ def splash(c, style, out, H):
         s, cr = surf(12 * u, 22 * u); cr.set_source_rgba(*col(c["line"])); cr.paint(); png(s, "cursor")
         s, cr = surf(420 * u, 3 * u); cr.set_source_rgba(*col(c["border"])); cr.paint(); png(s, "rail")
         s, cr = surf(420 * u, 3 * u); cr.set_source_rgba(*col(c["line"])); cr.paint(); png(s, "bar")
+    uki(c, out)
+
+
+def uki(c, out):
+    """What the firmware shows from a unified kernel image: the mark, on black,
+    as plain a bitmap as there is."""
+    s, cr = surf(420, 420)
+    cr.set_source_rgba(0, 0, 0, 1); cr.paint()
+    cr.translate(90, 90); draw_mark(cr, c, 240)
+    s.write_to_png(str(out / "_u.png"))
+    from PIL import Image
+    Image.open(out / "_u.png").convert("RGB").save(out / "uki.bmp"); (out / "_u.png").unlink()
 
 
 def grub(c, out, bg, size):

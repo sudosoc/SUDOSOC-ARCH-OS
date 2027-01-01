@@ -13,6 +13,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QProcess, QTimer, pyqtSignal
 
 ASKPASS = Path("/usr/lib/sudosoc/sudosoc-askpass")
+EASY = "/usr/lib/sudosoc/easy"               # what goes without the password
 KCMS = [Path("/usr/lib/qt6/plugins/plasma/kcms")]
 _live = set()
 
@@ -102,6 +103,8 @@ class Runner(QObject):
         return self.proc is not None and self.proc.state() != QProcess.ProcessState.NotRunning
 
     def run(self, args, doing, done="Done.", root=False, then=None, stdin=None):
+        """root: True asks for the password; "easy" is a word of sudosoc-easy and its
+        argument, which goes without."""
         if self.busy():
             self.line.emit("Still working on the last thing.")
             return False
@@ -112,6 +115,9 @@ class Runner(QObject):
             env.insert(k, v)
         if ASKPASS.exists():                # also for a program that calls sudo itself
             env.insert("SUDO_ASKPASS", str(ASKPASS))
+        env.insert("SUDOSOC_ASKS_FOR", doing.split(". ")[0])
+        if root == "easy":
+            args = [EASY] + args
         if root:
             if ASKPASS.exists():
                 args = ["sudo", "-A"] + args

@@ -63,9 +63,7 @@ class Themes(Page):
         if not t:
             return
         name = self.all[t]["name"]
-        # The shared files first, then this session, which reads them.
-        self.runner.run(["sudosoc-theme", "system", t], f"Drawing the {name} theme. This takes about a minute...", root=True,
-                        then=lambda: self.runner.run(["sudosoc-theme", "apply", t], f"Applying {name}...", f"{name} is in use. Programs that were open follow when you open them again."))
+        self.runner.run(["sudosoc-theme", "set", t], f"Changing to {name}...", f"{name} is in use. Programs that were open follow when you open them again.")
 
     def off(self):
         if QMessageBox.question(self, "Plain Plasma", "Put back Plasma's own look and your previous panels?") == QMessageBox.StandardButton.Yes:

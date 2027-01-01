@@ -12,7 +12,7 @@ sudosoc-control - the switches one reaches for every day, in one place.
   sudosoc-control power saver|balanced|performance
   sudosoc-control vpn NAME on|off
   sudosoc-control keyboard on|off      a keyboard on the screen; with it on, a touch on a field brings it up
-  sudosoc-control day|dark             the theme's other half (asks for the password)
+  sudosoc-control day|dark             the theme's other half
 
 The control centre on the bar shows the same, and needs no typing.
 """
@@ -68,7 +68,8 @@ def wifi():
             if x.startswith("*:"):
                 d["signal"] = int(x[2:] or 0)
     wired = next((k[2] for k in kinds if k[0] == "ethernet" and k[1] == "connected"), "")
-    return d, wired
+    cable = [k[1] for k in kinds if k[0] == "ethernet" and k[1] != "unmanaged"]
+    return d, wired, ("out" if all(x == "unavailable" for x in cable) else "in") if cable else ""
 
 
 def networks():
@@ -227,7 +228,7 @@ def state():
     with ThreadPoolExecutor(len(ask)) as p:
         r = {k: p.submit(f) for k, f in ask.items()}
         r = {k: f.result() for k, f in r.items()}
-    r["wifi"], r["wired"] = r["wifi"]
+    r["wifi"], r["wired"], r["cable"] = r["wifi"]
     s = r.pop("screens")
     r["bright"] = {"have": bool(s), "level": round(100 * s[0][2] / s[0][3]) if s else 0}
     r["battery"], r["dark"] = battery(), dark()
@@ -311,13 +312,7 @@ def main(a):
     elif c == "vpn" and len(x) == 2:
         r = run("sudosoc-vpn", "on" if on else "off", x[0], timeout=60)
     elif c in ("day", "dark"):
-        ask = {**os.environ, "SUDO_ASKPASS": "/usr/lib/sudosoc/sudosoc-askpass"}
-        t = json.loads(Path(f"/usr/share/sudosoc/themes/{(Path.home() / '.local/state/sudosoc/theme').read_text().strip()}.json").read_text())
-        if t["dark"] == (c == "dark"):
-            return 0
-        if subprocess.run(["sudo", "-A", "sudosoc-theme", "system", t["pair"]], env=ask).returncode:
-            return 1
-        return subprocess.run(["sudosoc-theme", "apply", t["pair"]]).returncode
+        r = run("sudosoc-theme", "light" if c == "day" else "dark", timeout=120)
     if r is None:
         print(__doc__.strip(), file=sys.stderr)
         return 2
