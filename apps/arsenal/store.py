@@ -211,12 +211,14 @@ class Item:
 
 
 class Store:
-    def __init__(self, catalog):
+    def __init__(self, catalog, read=True):
+        """read: now, which takes a second or so; otherwise it stays empty."""
         self.items, self.by_pkg, self.by_flat = [], {}, {}
         self.cats, self.tools = [], []
         self.catalog = catalog
         self.pkgs, self.installed, self.flat, self.helper = {}, {}, {}, None
-        self.refresh()
+        if read:
+            self.refresh()
 
     # ---- what is installed and on offer
     def refresh(self):

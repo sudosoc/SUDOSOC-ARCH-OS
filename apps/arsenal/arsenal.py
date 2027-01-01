@@ -28,7 +28,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent / "common")]
 try:
-    from PyQt6.QtCore import QProcess, QSize, Qt, QTimer, QUrl, QUrlQuery
+    from PyQt6.QtCore import QProcess, QSize, Qt, QThread, QTimer, QUrl, QUrlQuery
     from PyQt6.QtGui import QDesktopServices, QIcon, QKeySequence, QPixmap, QShortcut
     from PyQt6.QtNetwork import QNetworkAccessManager, QNetworkDiskCache, QNetworkRequest
     from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
@@ -115,14 +115,21 @@ def emptied(layout):
     return layout
 
 
+class Read(QThread):
+    """All there is, read beside the window so that it never stands still."""
+
+    def run(self):
+        self.store = store.Store(CATALOG)
+
+
 class Arsenal(QWidget):
-    def __init__(self):
+    def __init__(self, later=False):
         super().__init__()
         self.setWindowTitle("Arsenal")
         self.setWindowIcon(QIcon.fromTheme("sudosoc-arsenal"))
         self.resize(1240, 820)
         self.setMinimumSize(760, 520)
-        self.store = store.Store(CATALOG)
+        self.store, self.thread_, self.want = store.Store(CATALOG, not later), None, ""
         self.runner = system.Runner()
         self.runner.started.connect(self._started)
         self.runner.line.connect(lambda t: self.log.appendPlainText(t))
@@ -142,7 +149,10 @@ class Arsenal(QWidget):
         QShortcut(QKeySequence.StandardKey.Find, self, lambda: (self.find.setFocus(), self.find.selectAll()))
         QShortcut(QKeySequence("Alt+Left"), self, self.back)
         QShortcut(QKeySequence("Escape"), self, self.back)
-        QTimer.singleShot(200, self.catch_up)
+        if later:
+            self.read(self.catch_up)
+        else:
+            QTimer.singleShot(200, self.catch_up)
 
     # ------------------------------------------------------------ the frame
     def build(self):
@@ -324,7 +334,7 @@ class Arsenal(QWidget):
         t = QLabel(_("hero"))
         t.setFont(head_font(21))
         h.addWidget(t)
-        s = muted(_("hero_sub").format(f"{sum(i.app for i in self.store.items):,}", len(self.store.tools), f"{len(self.store.pkgs):,}"))
+        s = muted(_("reading") if not self.store.pkgs else _("hero_sub").format(f"{sum(i.app for i in self.store.items):,}", len(self.store.tools), f"{len(self.store.pkgs):,}"))
         s.setWordWrap(True)
         h.addWidget(s)
         holder = QHBoxLayout()
@@ -722,8 +732,35 @@ class Arsenal(QWidget):
             pass
         self.build()
 
+    def read(self, then=None):
+        """Read everything again, and go on with what was asked meanwhile."""
+        if self.thread_:
+            return
+        self.pulse.run(True)
+        self.thread_ = Read(self)
+
+        def done():
+            key = self.item.key if self.item else None
+            self.store, self.thread_ = self.thread_.store, None
+            self.pulse.run(False)
+            self.item = next((i for i in [*self.store.items, *self.store.by_pkg.values()] if i.key == key), None)
+            if self.where == "=" and not self.item:
+                self.where = "home"
+            self.fill_side()
+            self.show_where(True)
+            want, self.want = self.want, ""
+            if want:
+                self.asked(want)
+            if then:
+                then()
+        self.thread_.finished.connect(done)
+        self.thread_.start()
+
     def asked(self, want):
         """What a second start, a link or a menu asks for."""
+        if self.thread_ and not self.store.pkgs:
+            self.want = want
+            return
         p = Path(re.sub(r"^file://", "", want))
         if want.startswith("desktop:"):
             i = want[8:]
@@ -828,7 +865,6 @@ class Arsenal(QWidget):
         pacman's own copy is left alone, because refreshing it without
         updating everything is how Arch systems break."""
         self.busy_with = None
-        self.store.refresh()
         if store.flathub() == "yes":
             self.runner.run(["flatpak", "update", "--appstream", "flathub"], _("refreshing"), _("refreshed"), root=False, then=self.reindex)
         else:
@@ -847,10 +883,8 @@ class Arsenal(QWidget):
 
         def done(*_a):
             self.pulse.run(False)
-            self.store.build()
-            self.fill_side()
-            self.show_where(True)
             self.say(_("ready"))
+            self.read()
         p.finished.connect(done)
         p.start(sys.executable, [str(HERE / "store.py"), "--index"])
 
@@ -863,14 +897,9 @@ class Arsenal(QWidget):
         self.pulse.run(False)
         self.say(says, "success" if code == 0 else "warning" if says.startswith("Cancelled") else "error")
         if code == 0:
-            key = self.item.key if self.item else None
-            self.store.refresh()
-            self.item = next((i for i in [*self.store.items, *self.store.by_pkg.values()] if i.key == key), None)
             from cards import _pix
             _pix.clear()
-            if self.where == "=" and not self.item:
-                self.where = "home"
-            self.show_where(True)
+            self.read()
         elif not says.startswith("Cancelled"):
             self.details(True)
         self.quiet(False)
@@ -946,7 +975,7 @@ def main():
     app.setApplicationName("Arsenal")
     app.setDesktopFileName("sudosoc-arsenal")
     skin.dress(app)
-    w = Arsenal()
+    w = Arsenal(later=True)
     skin.listen("arsenal", w, w.asked)
     skin.follow(w, lambda: [want] if want else [])
     w.show()

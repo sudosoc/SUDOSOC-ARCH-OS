@@ -179,7 +179,7 @@ class LockScreen(Page):
         return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "sudosoc/lock" / (hashlib.sha1(t.encode()).hexdigest()[:20] + ".png")
 
     def draw(self):
-        if self.busy or not self.queue or not (QQuickWidget and (SCENE / "Preview.qml").exists()):
+        if self.busy or not self.queue or not self.isVisible() or not (QQuickWidget and (SCENE / "Preview.qml").exists()):
             return
         self.busy = True
         if not self.press:
@@ -197,9 +197,9 @@ class LockScreen(Page):
             return
         o.setProperty("wall", self.behind_())
         o.setProperty("json", json.dumps(dict(self.all[key]["look"], typing={"board": "button"})))   # the shape, without the keyboard over it
-        for t in (60, 160):                      # the glass is some frames behind the picture
-            QTimer.singleShot(t, self.press.grabFramebuffer)
-        QTimer.singleShot(300, lambda: self.drawn(key))
+        # The glass is some frames behind the picture, and the hand must not wait for it.
+        QTimer.singleShot(150, self.press.grabFramebuffer)
+        QTimer.singleShot(420, lambda: self.drawn(key))
 
     def drawn(self, key):
         m = QPixmap.fromImage(self.press.grabFramebuffer())
@@ -213,7 +213,7 @@ class LockScreen(Page):
         self.queue = [k for k in self.queue if k != key]
         self.busy = False
         self.ready.viewport().update()
-        QTimer.singleShot(0, self.draw)
+        QTimer.singleShot(250, self.draw)
 
     # ------------------------------------------------------------- changing
     def shown(self):
