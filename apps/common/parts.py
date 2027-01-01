@@ -366,6 +366,7 @@ class Tiles(QListWidget):
         it = QListWidgetItem(label)
         it.setData(Qt.ItemDataRole.UserRole, key)
         self.addItem(it)
+        self.fit()                          # also for those that come after it was shown
         if on:
             self.setCurrentItem(it)
 
@@ -378,6 +379,9 @@ class Tiles(QListWidget):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
+        self.fit()
+
+    def fit(self):
         s = self.art.sizeHint()
         cols = max(1, (self.viewport().width() - 1) // s.width())
         self.setFixedHeight(s.height() * -(-self.count() // cols) + 6)

@@ -61,7 +61,7 @@ from pages import SECTIONS as PAGES  # noqa: E402
 for f in (ROOT / "apps/settings").rglob("*.py"):
     for n in re.findall(r'\bgo\("([^"]+)"\)', f.read_text()):
         # Sections made of Plasma's panels alone are not here without Plasma.
-        if not n.startswith("kcm_") and not w.resolve(n) and n not in {x.title for x in PAGES}:
+        if not n.startswith("kcm_") and not w.resolve(n.partition("#")[0]) and n not in {x.title for x in PAGES}:
             failed.append(f"{f.name}: leads to {n}, which does not exist")
 for text, first in (("wallp", "Wallpapers"), ("undo", "Snapshots"), ("exe", "Windows programs")):
     w.find.setText(text)

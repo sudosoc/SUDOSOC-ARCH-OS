@@ -47,6 +47,9 @@ def read(line):
         return "root", "off", "Allowed with the password", f"{u[1] if u else ''}: {a[1] if a else ''}"
     if "DENIED" in m:
         a, n, o = re.search(r'profile="([^"]+)"', m), re.search(r' name="([^"]+)"', m), re.search(r'operation="([^"]+)"', m)
+        if o and o[1] == "capable":
+            c = re.search(r'capname="([^"]+)"', m)
+            return "wall", "warn", "A program was stopped", f"{a[1].split('/')[-1] if a else '?'} asked for a right of the administrator" + (f": {c[1].replace('_', ' ')}" if c else "")
         return "wall", "warn", "A program was stopped", f"{a[1].split('/')[-1] if a else '?'} wanted to {({'open': 'open', 'exec': 'start', 'connect': 'connect to', 'mknod': 'make', 'unlink': 'delete'}).get(o[1] if o else '', o[1] if o else 'use')} {n[1] if n else 'something'}"
     if "REJECT" in m:
         s, d = re.search(r"SRC=(\S+)", m), re.search(r"DPT=(\d+)", m)

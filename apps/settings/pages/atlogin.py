@@ -46,7 +46,7 @@ def programs():
     """Everything that starts with the desktop: one of your own wins over the
     system's of the same name, which is also how one of those is switched off."""
     out = []
-    names = {f.name for d in (MINE, ALL) if d.is_dir() for f in d.glob("*.desktop")}
+    names = {f.name for d in (MINE, ALL) if d.is_dir() for f in d.glob("*.desktop")} - {"sudosoc-welcome.desktop"}      # it opens at the first login only
     for n in sorted(names):
         own, sys_ = MINE / n, ALL / n
         e = {**entry(sys_), **entry(own)}

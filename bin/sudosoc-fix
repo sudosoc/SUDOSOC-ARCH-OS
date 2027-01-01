@@ -410,7 +410,7 @@ def everything():
             # A machine without Bluetooth, a camera or a printer has nothing wrong with it.
             if k in ("bluetooth", "camera", "printer", "sleep") and l and l[0]["tone"] != "ok":
                 return []
-            return [s for s in l if s["tone"] != "off"]
+            return [s for s in l if s["tone"] != "off" and s["name"] != "Printers"]
         except Exception as e:                  # one that cannot look does not stop the rest
             return [dict(bad(ALL[k][1], f"It could not look: {e}", tone="warn"), of=k)]
     with ThreadPoolExecutor(6) as t:
