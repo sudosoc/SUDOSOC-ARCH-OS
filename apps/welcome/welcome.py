@@ -63,6 +63,7 @@ class Welcome(QWidget):
         h.addWidget(self.steps, 1)
         self.later, self.back, self.next = QPushButton("Not now"), QPushButton("Back"), QPushButton("Next")
         self.next.setDefault(True)
+        skin.first(self.next)
         self.later.clicked.connect(self.close)
         self.back.clicked.connect(lambda: self.go(self.stack.currentIndex() - 1))
         self.next.clicked.connect(self.forward)

@@ -144,6 +144,7 @@ class Chooser(QWidget):
         h.addStretch(1)
         no, self.yes = QPushButton("Cancel"), QPushButton("Open")
         self.yes.setDefault(True)
+        skin.first(self.yes)
         no.clicked.connect(self.close)
         self.yes.clicked.connect(self.open)
         h.addWidget(no)

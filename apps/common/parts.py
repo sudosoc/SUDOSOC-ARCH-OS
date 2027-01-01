@@ -4,7 +4,7 @@ from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPolygonF
 from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QSlider,
                              QPushButton, QSizePolicy, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
-from sudosoc_skin import PAL, Card, glyph, head_font, muted, pane
+from sudosoc_skin import PAL, Card, first, glyph, head_font, muted, pane
 
 TONE = {"ok": "success", "warn": "warning", "bad": "error", "off": "muted", "": "text"}
 
@@ -23,6 +23,8 @@ def button(text, act, main=False, icon=None):
     if icon:                            # one of our line glyphs
         b.setIcon(glyph(icon, 18, "#FFFFFF" if main else None))
         b.setIconSize(QSize(18, 18))
+    if main:                            # the one thing this card is for
+        first(b)
     b.clicked.connect(lambda: act())
     return b
 

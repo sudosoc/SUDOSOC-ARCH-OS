@@ -101,8 +101,8 @@ Choosing one types it and waits for you to press Enter.
 ❯
 ```
 
-Who you are, the system, where you are, the git branch,
-open, how long the last command took if that was over five seconds, and its code
+Who you are, the system, where you are, the git branch, how long
+the last command took if that was over five seconds, and its code
 if it failed. Over SSH the second plate names the machine, and as root the arrow is
 a `#`. It works in any terminal; only the status bar needs ours.
 

@@ -119,6 +119,7 @@ def main() -> int:
     cancel, ok = QPushButton("Cancel"), QPushButton("Continue")
     cancel.setAutoDefault(False)
     ok.setDefault(True)
+    skin.first(ok)
     # An empty answer makes sudo give up with a message about no password
     # being provided, so it cannot be sent.
     ok.setEnabled(False)

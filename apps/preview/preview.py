@@ -187,6 +187,7 @@ class Preview(QWidget):
         self.look_in = self.tool("shield", "What it really is, in full", self.inspect)
         self.open = QPushButton("Open")
         self.open.setDefault(True)
+        skin.first(self.open)
         self.open.clicked.connect(self.start)
         for w in (self.prev, self.count, self.next, self.look_in, self.open):
             w.setFocusPolicy(Qt.FocusPolicy.NoFocus)

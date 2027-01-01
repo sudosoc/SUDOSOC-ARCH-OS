@@ -205,6 +205,14 @@ def muted(text="", size=None):
     return w
 
 
+def first(b):
+    """The button that a card or a question is for: in the colour of the theme."""
+    b.setMinimumHeight(type(b)("x").sizeHint().height())
+    b.setStyleSheet(f"QPushButton{{background:{PAL['accent']};color:#FFFFFF;border:1px solid {PAL['line']};border-radius:{FORM['rb']}px;padding:0 22px;}}"
+                    f"QPushButton:hover,QPushButton:focus{{background:{PAL['hot']};}}QPushButton:pressed{{background:{PAL['accent']};}}"
+                    f"QPushButton:disabled{{background:{PAL['surface2']};color:{PAL['muted']};border-color:{PAL['border']};}}")
+
+
 class Mark(QLabel):
     def __init__(self, h=34):
         super().__init__()
