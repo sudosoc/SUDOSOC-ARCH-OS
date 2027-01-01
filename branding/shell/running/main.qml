@@ -91,7 +91,7 @@ PlasmoidItem {
                     function at() { return tasks.makeModelIndex(index) }
                     // Where the window flies to when it is put away.
                     function tell() { const p = mapToGlobal(0, 0); tasks.requestPublishDelegateGeometry(at(), Qt.rect(p.x, p.y, width, height), t) }
-                    Component.onCompleted: Qt.callLater(tell)
+                    Component.onCompleted: still.restart()     // not later by itself: it may be gone by then
                     onXChanged: still.restart()
                     Timer { id: still; interval: 400; onTriggered: t.tell() }
                     onClicked: e => {

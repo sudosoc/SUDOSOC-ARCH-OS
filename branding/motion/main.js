@@ -24,7 +24,11 @@ function ours(w) {
 
 class Motion {
     constructor() {
+        // One for each way: a window may come while another goes.
         this.shader = HOW.drawn ? effect.addFragmentShader(Effect.MapTexture, "motion.frag") : 0;
+        this.back = HOW.drawn ? effect.addFragmentShader(Effect.MapTexture, "motion.frag") : 0;
+        if (this.shader) effect.setUniform(this.shader, "leaving", 0.0);
+        if (this.back) effect.setUniform(this.back, "leaving", 1.0);
         effect.configChanged.connect(() => this.load());
         effect.animationEnded.connect(w => this.glass(w, null));
         effects.windowAdded.connect(w => this.come(w));
@@ -37,8 +41,8 @@ class Motion {
     glass(w, on) { w.setData(Effect.WindowForceBlurRole, on); w.setData(Effect.WindowForceBackgroundContrastRole, on) }
     parts(come) {
         if (!HOW.drawn) return come ? HOW.in : HOW.out;
-        if (!this.shader) return [{ type: Effect.Opacity, [come ? "from" : "to"]: 0 }];      // no graphics card: it fades
-        return [{ type: Effect.ShaderUniform, fragmentShader: this.shader, uniform: "progress", from: come ? 0 : 1, to: come ? 1 : 0 }];
+        if (!this.shader || !this.back) return [{ type: Effect.Opacity, [come ? "from" : "to"]: 0 }];      // no graphics card: it fades
+        return [{ type: Effect.Shader, fragmentShader: come ? this.shader : this.back }];
     }
     come(w) {
         if (effects.hasActiveFullScreenEffect || !ours(w) || !w.visible || effect.isGrabbed(w, Effect.WindowAddedGrabRole)) return;

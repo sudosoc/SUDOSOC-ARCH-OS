@@ -24,7 +24,7 @@ float cloud(vec2 p) { return soft(p) * .55 + soft(p * 2.1 + 3.7) * .28 + soft(p 
 """
 MAIN = """
 void main() {
-    vec4 c = look(texcoord0, clamp(progress, 0.0, 1.0)) * modulation;
+    vec4 c = look(texcoord0, clamp(mix(animationProgress, 1.0 - animationProgress, leaving), 0.0, 1.0)) * modulation;
     c = sourceEncodingToNitsInDestinationColorspace(c);
     OUT = nitsToDestinationEncoding(c);
 }
@@ -34,7 +34,7 @@ void main() {
 def shader(name, core):
     head = ("#version 140\n\n#include \"colormanagement.glsl\"\n\n#define TEX texture\n#define OUT fragColor\nin vec2 texcoord0;\nout vec4 fragColor;\n" if core else
             "#include \"colormanagement.glsl\"\n\n#define TEX texture2D\n#define OUT gl_FragColor\nvarying vec2 texcoord0;\n")
-    return head + "uniform sampler2D sampler;\nuniform vec4 modulation;\nuniform float progress;\n" + TOOLS + (HERE / f"shaders/{name}.glsl").read_text() + MAIN
+    return head + "uniform sampler2D sampler;\nuniform vec4 modulation;\nuniform float animationProgress;\nuniform float leaving;\n" + TOOLS + (HERE / f"shaders/{name}.glsl").read_text() + MAIN
 
 
 CONFIG = """<?xml version="1.0" encoding="UTF-8"?>
