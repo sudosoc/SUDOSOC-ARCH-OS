@@ -304,7 +304,10 @@ class Grip(QWidget):
             return usual
 
     def to(self, h):
-        self.what().setFixedHeight(max(80, min(int(self.room() * .75), int(h))))
+        # No taller than what leaves the page its least room.
+        w, l = self.window(), self.what()
+        free = l.height() + w.height() - w.minimumSizeHint().height()
+        l.setFixedHeight(max(80, min(int(self.room() * .75), free, int(h))))
 
     def mousePressEvent(self, e):
         self.from_ = (e.globalPosition().y(), self.what().height())
@@ -587,8 +590,13 @@ class Sight(QWidget):
     def __init__(self, draw, high=170):
         super().__init__()
         self.draw, self.state = draw, {}
-        self.setFixedHeight(high)
+        self.high = high
+        self.setMaximumHeight(high)             # smaller where there is no room for it
+        self.setMinimumHeight(high // 2)
         self.setAccessibleName("Preview")
+
+    def sizeHint(self):
+        return QSize(600, self.high)
 
     def put(self, state):
         self.state = dict(state)
@@ -597,7 +605,9 @@ class Sight(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
-        w, h = self.width(), self.height()
+        k = self.height() / self.high
+        p.scale(k, k)
+        w, h = int(self.width() / k), self.high
         shape = pane(w, h, "card")
         p.save()
         p.setClipPath(shape)
