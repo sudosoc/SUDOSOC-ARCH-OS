@@ -7,7 +7,7 @@ set -uo pipefail
 out="$1"; mkdir -p "$out"; here="$(cd "$(dirname "$0")" && pwd)"
 if [[ -z "${INNER:-}" ]]; then exec env INNER=1 dbus-run-session -- bash "$here/session.sh" "$out"; fi
 export XDG_RUNTIME_DIR="/tmp/run-$UID" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_MENU_PREFIX=plasma- \
-    WAYLAND_DISPLAY=wayland-test LIBGL_ALWAYS_SOFTWARE=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 QT_FORCE_STDERR_LOGGING=1
+    WAYLAND_DISPLAY=wayland-test LIBGL_ALWAYS_SOFTWARE=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_EFFECTS_FORCE_ANIMATIONS=1 QT_FORCE_STDERR_LOGGING=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; mkdir -p ~/.local/state/sudosoc; touch ~/.local/state/sudosoc/welcomed
 bad=0; say() { if (( $1 )); then echo "  [x]  $2"; bad=1; else echo "  [ok] $2"; fi; }
 
@@ -52,9 +52,10 @@ sudosoc-dock hide auto; say $? "It takes a new way of hiding"; sleep 5; shot 2-h
 /tmp/pointer 200 1000 200 1052; sleep 1.5; shot 5-corner; ! differs 4-left 5-corner; say $? "The corner does not call it"
 sudosoc-dock hide behind; /tmp/pointer 953 400; sleep 1
 /tmp/pointer 46 26 click; sleep 4; shot 6-menu; /tmp/pointer 110 214 click; sleep 2; shot 7-menu-tools; /tmp/pointer 1700 700 click; sleep 1
-# The programs button: the first red thing along the middle of the dock.
+# The programs button: the fourth of seven, so just left of the middle with the
+# plus at the end.
 sudosoc-dock hide always; sleep 2; shot 7a-dock
-at="$(python3 -c 'import sys; from PIL import Image; i = Image.open(sys.argv[1]).convert("RGB"); print(next(x for x in range(500, 1400) if (lambda c: c[0] > 130 and c[1] < 60)(i.getpixel((x, 1014)))))' "$out/7a-dock.png")"
+at=919; sudosoc-dock | sed -n "1,12p"
 /tmp/pointer "$((at + 14))" 1014 wait 1800; shot 7a2-hint; say 0 "The programs button is at $at"
 /tmp/pointer "$((at + 14))" 1014 click; sleep 3; shot 7b-drawer; differs 7a-dock 7b-drawer; say $? "The dock stretches into the drawer"
 /tmp/pointer 60 500 click; sleep 1.5; shot 7c-shut; ! differs 7a-dock 7c-shut; say $? "It goes back when one clicks beside it"

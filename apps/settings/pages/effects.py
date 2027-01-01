@@ -7,6 +7,7 @@ from PyQt6.QtGui import QColor, QPainterPath, QPen, QPolygonF
 from PyQt6.QtWidgets import QCheckBox, QGridLayout
 
 import conf
+import system
 from parts import Choices, Draft, Slide, Tiles, button, wallpaper
 from sudosoc_skin import PAL, pane
 
@@ -142,6 +143,9 @@ class Effects(Draft):
         self.t0, self.turn = time.monotonic(), 0
         self.clock = QTimer(self, interval=33)
         self.clock.timeout.connect(self.tick)
+        self.still = self.card("Nothing moves on this machine", "The processor draws everything here, because the graphics card has no driver with 3D or the virtual machine has 3D switched off. KWin does not animate then. What you choose is kept for when it can.")
+        self.still.row(button("Find out why", lambda: self.app.go("Fix a problem#screen"), icon="wrench"))
+        self.still.hide()
         c = self.card("How windows come and go", "Choose one and watch it above. Apply puts it on your desktop.")
         self.tiles = c.add(Tiles(QSize(150, 92), self.paint))
         for k, n in STYLES:
@@ -185,6 +189,10 @@ class Effects(Draft):
             f = 1.0
         return {"style": now, "speed": min(range(len(SPEEDS)), key=lambda i: abs(SPEEDS[i] - f)), "popups": conf.get("kwinrc", "Effect-sudosoc_popups", "Kind", default="0") if on("sudosoc_popups", False) else "0" if on("fadingpopups", True) else "none",
                 "minimise": "magiclamp" if on("magiclamp", False) else "squash" if on("squash", True) else "none", "blur": int(conf.get("kwinrc", "Effect-blur", "BlurStrength", default="9")) if on("blur", True) else 0, **{k: on(k, f) for k, _, f in EXTRAS}}
+
+    def shown(self):
+        super().shown()
+        system.probe(["busctl", "--user", "call", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "isEffectSupported", "s", "sudosoc_glass"], lambda _c, o: self.still.setVisible(o.strip() == "b false"))
 
     def controls(self, d):
         self.tiles.setCurrentItem(next((self.tiles.item(i) for i in range(self.tiles.count()) if STYLES[i][0] == d["style"]), None))
