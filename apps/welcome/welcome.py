@@ -56,7 +56,7 @@ class Welcome(QWidget):
         root.addWidget(self.stack, 1)
         foot = QWidget()
         foot.setObjectName("foot")
-        foot.setStyleSheet(f"QWidget#foot{{background:{skin.PAL['bg']};border-top:1px solid {skin.PAL['border']};}}")
+        foot.setStyleSheet(f"QWidget#foot{{background:transparent;border-top:1px solid {skin.PAL['border']};}}")
         h = QHBoxLayout(foot)
         h.setContentsMargins(24, 12, 24, 12)
         self.steps = QLabel()

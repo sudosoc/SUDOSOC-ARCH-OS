@@ -86,14 +86,15 @@ def describe(name):
 # A panel that took the window down with it last time is not trusted inside
 # it again: its name is still in the marker file when we start.
 def _burnt():
+    """Twice, because a window that was closed while it opened leaves the same mark."""
     f = skin.STATE / "panels-outside"
-    bad = set(f.read_text().split()) if f.exists() else set()
+    bad = f.read_text().split() if f.exists() else []
     if MARK.exists():
-        bad.add(MARK.read_text().strip())
+        bad.append(MARK.read_text().strip())
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text("\n".join(sorted(bad)))
         MARK.unlink()
-    return bad
+    return {k for k in bad if bad.count(k) > 1}
 
 
 BURNT = _burnt()
@@ -111,6 +112,10 @@ FORM = """(() => {
 })()"""
 NUMBER = "if (leftPadding < 4) { const w = implicitWidth; leftPadding = 9; implicitWidth = w + 9 }"
 
+# The name of the panel stands over it already, so its own first page does not
+# say it again, unless there are buttons beside it. 4 is "no header".
+TITLE = "if (typeof globalToolBarStyle === 'number' && (!actions || actions.length === 0)) globalToolBarStyle = 4"
+
 
 def tidy(w):
     if not QQuickWidget:
@@ -121,7 +126,9 @@ def tidy(w):
             i = todo.pop()
             todo += i.childItems()
             kind = i.metaObject().className()
-            code = FORM if kind.startswith("FormGroup") else NUMBER if kind.startswith("SpinBox") else None
+            first = "KCM_QMLTYPE" in kind and not getattr(q, "named", False)
+            q.named = first or getattr(q, "named", False)
+            code = TITLE if first else FORM if kind.startswith("FormGroup") else NUMBER if kind.startswith("SpinBox") else None
             if code and qmlContext(i):
                 e = QQmlExpression(qmlContext(i), i, code)
                 e.evaluate()

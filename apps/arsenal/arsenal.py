@@ -189,7 +189,7 @@ class Arsenal(QWidget):
         side.setFixedWidth(248)
         side.setObjectName("side")
         edge = "left" if arabic() else "right"
-        side.setStyleSheet(f"QFrame#side{{background:{PAL['bg']};border:none;border-{edge}:1px solid {PAL['border']};}}")
+        side.setStyleSheet(f"QFrame#side{{background:transparent;border:none;border-{edge}:1px solid {PAL['border']};}}")
         v = QVBoxLayout(side)
         v.setContentsMargins(12, 16, 12, 12)
         v.setSpacing(14)
@@ -255,7 +255,7 @@ class Arsenal(QWidget):
     def _bar(self):
         bar = QWidget()
         bar.setObjectName("bar")
-        bar.setStyleSheet(f"QWidget#bar{{background:{PAL['bg']};border-bottom:1px solid {PAL['border']};}}")
+        bar.setStyleSheet(f"QWidget#bar{{background:transparent;border-bottom:1px solid {PAL['border']};}}")
         h = QHBoxLayout(bar)
         h.setContentsMargins(20, 14, 20, 14)
         h.setSpacing(10)
@@ -290,7 +290,7 @@ class Arsenal(QWidget):
         v.addWidget(self.pulse)
         bar = QWidget()
         bar.setObjectName("foot")
-        bar.setStyleSheet(f"QWidget#foot{{background:{PAL['bg']};}}")
+        bar.setStyleSheet(f"QWidget#foot{{background:transparent;}}")
         h = QHBoxLayout(bar)
         h.setContentsMargins(20, 6, 12, 6)
         self.now = muted(_("ready"))

@@ -25,7 +25,7 @@ def svg(c):
         s.box(f"{name}-focused", 10, hov, ln if not quiet else bd, rb)
         s.box(f"{name}-pressed", 10, mix(ac, bg, .25), ln, rb)
         s.box(f"{name}-toggled", 10, ac if not quiet else dp, ln, rb)
-    s.box("button-default", 10, mix(ac, s2, .35), ln, rb)
+    s.element("button-default", 8, 8, "")        # a mark in the corner; the red ground says it already
     # fields
     s.box("lineedit-normal", 10, view, mix(bd, sf, .2), rb)
     s.box("lineedit-focused", 10, view, ln, rb)

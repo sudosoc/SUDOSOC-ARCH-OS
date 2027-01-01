@@ -632,7 +632,7 @@ class Monitor(QWidget):
         side = QFrame()
         side.setObjectName("side")
         side.setFixedWidth(214)
-        side.setStyleSheet(f"QFrame#side{{background:{PAL['bg']};border:none;border-right:1px solid {PAL['border']};}}")
+        side.setStyleSheet(f"QFrame#side{{background:transparent;border:none;border-right:1px solid {PAL['border']};}}")
         v = QVBoxLayout(side)
         v.setContentsMargins(12, 16, 12, 14)
         v.setSpacing(12)

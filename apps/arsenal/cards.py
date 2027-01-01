@@ -90,11 +90,8 @@ class Paint(QStyledItemDelegate):
         f = QColor(PAL["surface2"])
         f.setAlphaF(.95 if hot else .5)
         p.setBrush(f)
-        p.setPen(QPen(QColor(PAL["line"] if cur else PAL["muted"] if hot else PAL["border"]), 1))
+        p.setPen(QPen(QColor(PAL["line"] if cur else PAL["rim"] if hot else PAL["border"]), 1))
         p.drawPath(pane(box.width(), box.height(), "card"))
-        p.setPen(QPen(QColor(PAL["line"]), 1.6))
-        p.drawLine(QPointF(.5, 12), QPointF(12, .5))
-        p.drawLine(QPointF(box.width() - 12, box.height() - .5), QPointF(box.width() - .5, box.height() - 12))
         p.translate(-box.topLeft())
         W, x0 = box.width(), box.left()
         flip = (lambda x, w: x0 + W - (x - x0) - w) if ar else (lambda x, w: x)
@@ -137,7 +134,9 @@ class Paint(QStyledItemDelegate):
             if x + w > left + room:
                 break
             r = QRectF(flip(x, w), box.top() + 55, w, 19)
-            p.fillRect(r, QColor(SRC[s]))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(SRC[s]))
+            p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
             p.setPen(QColor("#FFFFFF"))
             p.drawText(r, Qt.AlignmentFlag.AlignCenter, t)
             x += w + 6

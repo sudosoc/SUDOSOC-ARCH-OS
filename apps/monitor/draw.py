@@ -52,9 +52,6 @@ class Panel(QWidget):
         p.setBrush(ink("surface2", .55))
         p.setPen(QPen(ink("line" if hot else "border", .8), 1))
         p.drawPath(pane(w, h, "card"))
-        p.setPen(QPen(ink("line"), 1.6))
-        p.drawLine(QPointF(.5, 13), QPointF(13, .5))
-        p.drawLine(QPointF(w - 13, h - .5), QPointF(w - .5, h - 13))
         x, top = 18, 0
         if self.title:
             if self.icon:
