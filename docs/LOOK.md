@@ -29,7 +29,7 @@ icons, the mark and the glass change with the rest.
 
 The password is typed behind frosted glass, and there are eight ways to do it:
 frosted, eclipse (each letter is a spark on a ring), the gate, orb, panel, people,
-island and console. **Settings > Look > Lock screen** has twelve designs made of
+island and console. **Settings > Appearance > Lock screen** has twelve designs made of
 them. Any of them is a start:
 drag the pieces about - clock, date, weather, what is playing, battery, a line of
 your own and more - give each a style, a size and a colour, put your own picture
@@ -64,7 +64,7 @@ hour or until you say. It keeps quiet by itself while you share the screen.
 
 The lamp says how open the machine is: green and Locked, or amber and Lab with
 the time it has left. Click it for the switch, the scope, your address, updates
-and the machine's load; middle-click switches at once. **Settings > Desktop >
+and the machine's load; middle-click switches at once. **Settings > Appearance >
 Bar**, or:
 
 ```
@@ -77,7 +77,7 @@ sudosoc bar reset
 
 ## The dock
 
-**Settings > Desktop > Dock** has all of it: what is on it, the name, picture and
+**Settings > Appearance > Dock** has all of it: what is on it, the name, picture and
 command of each, its shape, colour, place and size, how running programs are
 marked, and what stands beside them. The button with nine squares, or `Meta+A`,
 stretches the dock into every program, sorted into folders by what they are for.
@@ -95,7 +95,7 @@ sudosoc dock reset
 
 ## Account pictures
 
-**Settings > Personal > Picture** has eleven packs, and places a photo of your
+**Settings > Accounts and language > Picture** has eleven packs, and places a photo of your
 own in the circle. The pictures are drawn by `branding/avatars`; `packs.py` has
 one line for each. A folder of PNG files put in `/usr/local/share/plasma/avatars`
 becomes a pack of its own.

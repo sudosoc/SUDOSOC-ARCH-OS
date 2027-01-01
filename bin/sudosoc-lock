@@ -24,7 +24,7 @@ sudosoc-lock - how the lock screen looks, and what it shows.
   sudosoc-lock people               who else is signed in (JSON)
   sudosoc-lock switch new|<session>
 
-Settings > Look > Lock screen does all of it with the mouse.
+Settings > Appearance > Lock screen does all of it with the mouse.
 """
 import json
 import os

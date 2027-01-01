@@ -32,7 +32,7 @@ The boot menu also has a spare kernel, for when the usual one does not start.
 
 ## If windows do not animate
 
-Settings > Look > Motion offering only *None* means nothing accelerates the
+Settings > Appearance > Motion offering only *None* means nothing accelerates the
 drawing: usual in a virtual machine without 3D. Settings > System > Health says
 so under *Graphics*, and can turn the animations on anyway.
 

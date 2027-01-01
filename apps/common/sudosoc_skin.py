@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QTimer
-from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPalette, QPen, QPolygonF
+from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPalette, QPen
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QAbstractButton, QAbstractSlider, QComboBox, QFrame, QHBoxLayout, QLabel, QSizePolicy, QStyleFactory, QToolTip, QVBoxLayout, QWidget
 
@@ -21,7 +21,7 @@ for _d in (Path("/usr/lib/sudosoc/identity"), Path(__file__).resolve().parents[1
     if _d.is_dir():
         sys.path.insert(0, str(_d))
         break
-from core import DEFAULT, load  # noqa: E402
+from core import DEFAULT, FORM, load  # noqa: E402
 
 HEAD, BODY, MONO = "Chakra Petch", "IBM Plex Sans Arabic", "JetBrains Mono"
 
@@ -45,7 +45,7 @@ def current():
 
 def palette():
     t = themes().get(current()) or themes().get("sudosoc")
-    return dict(t["colors"]) if t else dict(DEFAULT, line="#CA2C38", deep="#16305A", hot="#D21F2A", onhover="#FFFFFF", sel="#16305A", seltext="#FFFFFF")
+    return dict(t["colors"]) if t else dict(DEFAULT, line="#CA2C38", deep="#16305A", hot="#D21F2A", onhover="#FFFFFF", sel="#5A1216", seltext="#FFFFFF", rim="#4A4E56", near="#353A42")
 
 
 PAL = palette()
@@ -132,16 +132,29 @@ def glyph(name, size=18, color=None, weight=1.9, hot=None):
     return out
 
 
-def plate_path(w, h, k, o=.5):
-    return QPolygonF([QPointF(*p) for p in ((k, o), (w - o, o), (w - o, h - k), (w - k, h - o), (o, h - o), (o, k), (k, o))])
+def pane(w, h, size="button", o=.5):
+    """The outline of a surface: round, with one of the three corners there are.
+    A number is for what is too small to have one of them."""
+    from PyQt6.QtGui import QPainterPath
+    k = FORM[{"window": "rw", "card": "rc", "button": "rb"}[size]] if isinstance(size, str) else size
+    k = min(k, w / 2, h / 2)
+    p = QPainterPath()
+    p.addRoundedRect(QRectF(o, o, w - 2 * o, h - 2 * o), k, k)
+    return p
+
+
+def slash(p, x, y, h=18, color=None):
+    """The stroke of the mark, at the left of the one that is chosen."""
+    p.setPen(QPen(QColor(color or PAL["line"]), 3.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+    p.drawLine(QPointF(x + h * .15, y + 2), QPointF(x - h * .15, y + h - 2))
 
 
 class Plate(QFrame):
-    """A card with two cut corners."""
+    """A card."""
 
-    def __init__(self, cut=12, fill="surface2", line="border", parent=None):
+    def __init__(self, size="card", fill="surface2", line="border", parent=None):
         super().__init__(parent)
-        self.cut, self.fill, self.line, self.mix = cut, fill, line, .55
+        self.size_, self.fill, self.line, self.mix = size, fill, line, .55
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -152,17 +165,13 @@ class Plate(QFrame):
         e = QColor(PAL[self.line])
         e.setAlphaF(.7)
         p.setPen(QPen(e, 1))
-        w, h, k = self.width(), self.height(), self.cut
-        p.drawPolygon(plate_path(w, h, k))
-        p.setPen(QPen(QColor(PAL["line"]), 1.6))
-        p.drawLine(QPointF(.5, k), QPointF(k, .5))
-        p.drawLine(QPointF(w - k, h - .5), QPointF(w - .5, h - k))
+        p.drawPath(pane(self.width(), self.height(), self.size_))
         p.end()
 
 
 class Card(Plate):
     def __init__(self, title="", subtitle=""):
-        super().__init__(14)
+        super().__init__()
         self.v = QVBoxLayout(self)
         self.v.setContentsMargins(22, 18, 22, 18)
         self.v.setSpacing(10)
@@ -230,13 +239,9 @@ class Header(QWidget):
 
     def paintEvent(self, _):
         p = QPainter(self)
-        p.fillRect(self.rect(), QColor(PAL["bg"]))
-        p.fillRect(0, self.height() - 1, self.width(), 1, QColor(PAL["border"]))
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        h, w = self.height(), 90
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(PAL["line"]))
-        p.drawPolygon(QPolygonF([QPointF(22, h - 3), QPointF(22 + w, h - 3), QPointF(22 + w - 3, h), QPointF(19, h)]))
+        e = QColor(PAL["border"])
+        e.setAlphaF(.6)
+        p.fillRect(0, self.height() - 1, self.width(), 1, e)
         p.end()
 
 

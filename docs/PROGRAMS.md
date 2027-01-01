@@ -37,7 +37,7 @@ kept in your own folder and always wins.
 
 **They follow the theme**, those that draw themselves too: Firefox, Thunderbird,
 LibreOffice, GIMP, OBS, KeePassXC and everything made with GTK.
-*Settings > Look > Other programs* gives any of them its own look back.
+*Settings > Appearance > Other programs* gives any of them its own look back.
 LibreOffice is the exception: its colours are in its own options.
 
 ## What is in a file
@@ -53,7 +53,7 @@ fingerprint, and a red line says when a file is not what its name claims.
 The menu and `Alt+Space` look in the same places: programs, your files and what
 is written in them, sums, pages of Settings, things to do ("lock", "dark"), and
 security tools by what you want to do. *scan ports* finds Nmap, installed or not.
-**Settings > Desktop > Search** says what is looked through. Hidden folders and
+**Settings > Search and folders > Search** says what is looked through. Hidden folders and
 vaults never are.
 
 ## Words from the screen
@@ -130,7 +130,7 @@ file from `/usr/local/share/applications`.
 `Meta+/` shows every shortcut on one board, read from KDE each time. Click one and
 press other keys. `sudosoc keys list` prints them.
 
-**Settings > Desktop > Gestures** has the corners and edges of the screen and the
+**Settings > Windows > Gestures** has the corners and edges of the screen and the
 touchpad in a drawing. Each does something from a list, or a command of yours.
 The corners are off until you use them.
 
@@ -147,7 +147,7 @@ all* asks once.
 
 The **+** at its end adds a program, a folder or file, or an action: a button
 that runs a command, with a list of ready-made ones. Dropping any of them on
-the + does the same. **Settings > Desktop > Dock** has all of it in one page:
+the + does the same. **Settings > Appearance > Dock** has all of it in one page:
 order, removal, size, and how it hides:
 
 - **Steps behind windows** - out of the way when a window needs the room

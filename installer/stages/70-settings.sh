@@ -82,7 +82,7 @@ _settings_tools() {
 # pacman builds it again when Qt or KDE change under it.
 _settings_bridges() {
     local k to=/usr/lib/sudosoc/bridge
-    for k in kcm:settings term:terminal glass:glass peek:preview; do
+    for k in kcm:settings term:terminal glass:glass peek:preview frame:frame; do
         run sudo install -d -m 755 "$to/${k%:*}"
         run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/apps/${k#*:}/bridge/* '$to/${k%:*}/'"
     done
@@ -100,9 +100,10 @@ Target = konsole
 Target = layer-shell-qt
 Target = kio
 Target = dolphin
+Target = kdecoration
 
 [Action]
-Description = Fitting Settings, the terminal and the preview to the new Qt and KDE...
+Description = Fitting Settings, the terminal, the preview and the window frames to the new Qt and KDE...
 When = PostTransaction
 Exec = /bin/sh -c '/usr/lib/sudosoc/build-bridges || true'
 EOS
@@ -542,6 +543,11 @@ Icon=sudosoc-drawer
 NoDisplay=true
 StartupNotify=false
 EOS
+    # Before the theme is applied: it takes our frame only where that was built.
+    if [[ "${DRY_RUN:-0}" != "1" ]] && pkg_installed kwin; then
+        pac_install gcc kdecoration
+        sudo /usr/lib/sudosoc/build-bridges frame || warn "The frame of the windows could not be built, so a simpler one is used."
+    fi
     [[ "${DRY_RUN:-0}" == "1" ]] || sudo /usr/lib/sudosoc/build-bridges glass || warn "The glass behind the drawer could not be built, so it comes without blur."
     # Space in the file manager: what is in the file, without opening it.
     pac_install poppler bubblewrap libarchive qt6-multimedia qt6-multimedia-ffmpeg || warn "Some kinds of files will have no preview."

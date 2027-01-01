@@ -7,7 +7,7 @@ from parts import Page, Row, Tile, button, grid, rule
 
 
 class Windows(Page):
-    title, icon, about = "Windows", "wine-windows-app", "Windows programs run beside Linux ones, through Wine"
+    title, icon, about = "Windows programs", "wine-windows-app", "Windows programs run beside Linux ones, through Wine"
     words = "wine exe msi winetricks bottles games"
 
     def build(self):

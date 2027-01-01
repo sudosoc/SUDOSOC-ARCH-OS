@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import QInputDialog, QMenu, QWidget
 
 import system
 from parts import Page, button
-from sudosoc_skin import PAL, glyph, head_font, plate_path
+from sudosoc_skin import PAL, glyph, head_font, pane
 
 NONE = "Nothing"
 SPOTS = {"top-left": (0, 0), "top": (.5, 0), "top-right": (1, 0), "right": (1, .5), "bottom-right": (1, 1), "bottom": (.5, 1), "bottom-left": (0, 1), "left": (0, .5)}
@@ -65,7 +65,7 @@ class Drawing(QWidget):
         p.translate(r.topLeft())
         p.setPen(QPen(QColor(PAL["line"] if on or k == self.hot else PAL["border"]), 1))
         p.setBrush(QColor(PAL["sel"] if k == self.hot else PAL["surface2"]))
-        p.drawPolygon(plate_path(r.width(), r.height(), 7))
+        p.drawPath(pane(r.width(), r.height(), "button"))
         p.restore()
         p.setFont(head_font(9.5))
         p.setPen(QColor(PAL["seltext"] if k == self.hot else PAL["text"] if on else PAL["muted"]))
@@ -94,7 +94,7 @@ class Screen(Drawing):
         p.translate(f.topLeft())
         p.setPen(QPen(QColor(PAL["border"]), 2))
         p.setBrush(QColor(PAL["bg"]))
-        p.drawPolygon(plate_path(f.width(), f.height(), 16))
+        p.drawPath(pane(f.width(), f.height(), "card"))
         p.restore()
         # the foot
         p.setPen(QPen(QColor(PAL["border"]), 2))
@@ -140,7 +140,7 @@ class Fingers(Drawing):
             p.translate(r.topLeft())
             p.setPen(QPen(QColor(PAL["line"] if k == self.hot else PAL["border"]), 1))
             p.setBrush(QColor(PAL["bg"]))
-            p.drawPolygon(plate_path(r.width(), r.height(), 12))
+            p.drawPath(pane(r.width(), r.height(), "card"))
             n, m, y = int(k[0]), r.width() / 2, 58.0
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(PAL["text"] if on else PAL["muted"]))

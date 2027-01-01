@@ -61,7 +61,7 @@ Item {
         property bool on: false
         property real y0: 0
         visible: on; anchors.fill: parent
-        Item { y: slip.y0; width: parent.width; height: t.height * .34; clip: true; Rectangle { anchors.fill: parent; color: Skin.bg; opacity: .8 } Face { x: 5; y: -slip.y0; ink: Skin.line } }
+        Item { y: slip.y0; width: parent.width; height: t.height * .34; clip: true; Rectangle { anchors.fill: parent; radius: Skin.rb; color: Skin.bg; opacity: .8 } Face { x: 5; y: -slip.y0; ink: Skin.line } }
         Item { y: (slip.y0 + t.height * .5) % t.height; width: parent.width; height: t.height * .2; clip: true; Face { x: -5; y: -parent.y; ink: Skin.link; opacity: .8 } }
     }
     Rectangle {                         // the light that uncovers it
@@ -76,8 +76,8 @@ Item {
         id: breath
         property real v: 1
         running: t.live && t.effect === "pulse"; loops: Animation.Infinite
-        NumberAnimation { target: breath; property: "v"; to: .45; duration: 1300; easing.type: Easing.InOutSine }
-        NumberAnimation { target: breath; property: "v"; to: 1; duration: 1300; easing.type: Easing.InOutSine }
+        NumberAnimation { target: breath; property: "v"; to: .45; duration: Skin.slow; easing.type: Easing.InOutSine }
+        NumberAnimation { target: breath; property: "v"; to: 1; duration: Skin.slow; easing.type: Easing.InOutSine }
     }
     NumberAnimation { id: go; target: t; property: "p"; from: 0; to: 1; duration: t.effect === "decode" ? 1100 : t.effect === "type" ? 900 : 700; easing.type: t.effect === "scan" ? Easing.InOutQuad : Easing.Linear }
     Timer {

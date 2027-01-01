@@ -246,7 +246,7 @@ Item {
         property string says
         width: 24; height: 24; hoverEnabled: true
         Accessible.role: Accessible.Button; Accessible.name: says || name
-        Rectangle { anchors.fill: parent; color: mi.containsMouse ? Skin.accent : Skin.bg; opacity: .92; border.color: Skin.border }
+        Rectangle { anchors.fill: parent; radius: Skin.rb; color: mi.containsMouse ? Skin.accent : Skin.bg; opacity: .92; border.color: Skin.border }
         Glyph { anchors.centerIn: parent; width: 15; height: 15; name: mi.name; weight: 2; color: mi.containsMouse ? "#FFFFFF" : mi.on ? Skin.text : Skin.muted; opacity: mi.on ? 1 : .45 }
         Hint { text: mi.says; visible: mi.says !== "" && mi.containsMouse }
     }
@@ -255,20 +255,20 @@ Item {
         id: bar
         width: 14; padding: 0; minimumSize: .12
         policy: size < 1 ? C.ScrollBar.AlwaysOn : C.ScrollBar.AlwaysOff
-        background: Rectangle { color: Skin.surface2; opacity: .5; width: 14 }
+        background: null
         contentItem: Item {
             implicitWidth: 14
-            Rectangle { anchors { fill: parent; leftMargin: bar.hovered || bar.pressed ? 2 : 4; rightMargin: anchors.leftMargin } color: bar.pressed ? Skin.line : bar.hovered ? Skin.text : Skin.muted }
+            Rectangle { anchors { fill: parent; leftMargin: bar.hovered || bar.pressed ? 3 : 4; rightMargin: anchors.leftMargin } radius: 4; color: bar.pressed ? Skin.line : bar.hovered ? Skin.text : Skin.muted }
         }
     }
     component Tick: MouseArea {
         id: tk
         property bool on
         width: 22; height: 22; hoverEnabled: true
-        Plate { anchors.fill: parent; cut: 5; slash: false; fill: tk.on ? Skin.accent : Skin.bg; line: tk.containsMouse || tk.on ? Skin.line : Skin.muted }
+        Plate { anchors.fill: parent; size: "button"; fill: tk.on ? Skin.accent : Skin.bg; line: tk.containsMouse || tk.on ? Skin.line : Skin.muted }
         Glyph { anchors.centerIn: parent; width: 14; height: 14; name: "tick"; weight: 3; color: "#FFFFFF"; visible: tk.on }
     }
-    component Say: Text { color: Skin.muted; font.family: Skin.body; font.pixelSize: 13; textFormat: Text.PlainText; verticalAlignment: Text.AlignVCenter }
+    component Say: Text { color: Skin.muted; font.family: Skin.body; font.pixelSize: Skin.small; textFormat: Text.PlainText; verticalAlignment: Text.AlignVCenter }
     component Chip: MouseArea {
         id: ch
         property string text
@@ -277,12 +277,12 @@ Item {
         implicitWidth: line.width + 22; implicitHeight: 30; hoverEnabled: true
         opacity: enabled ? 1 : .4
         Accessible.role: Accessible.Button; Accessible.name: text
-        Rectangle { anchors.fill: parent; color: ch.on ? Skin.deep : ch.containsMouse ? Skin.surface2 : "transparent"; border.color: ch.on || ch.containsMouse ? Skin.line : Skin.border }
+        Rectangle { anchors.fill: parent; radius: Skin.rb; color: ch.on ? Skin.sel : ch.containsMouse ? Skin.surface2 : "transparent"; border.color: ch.on || ch.containsMouse ? Skin.rim : Skin.border }
         Row {
             id: line
             anchors.centerIn: parent; spacing: 7
             Glyph { visible: ch.glyph !== ""; name: ch.glyph; width: 15; height: 15; weight: 2; color: ch.on ? Skin.seltext : Skin.text; anchors.verticalCenter: parent.verticalCenter }
-            Text { visible: ch.text !== ""; text: ch.text; color: ch.on ? Skin.seltext : Skin.text; font.family: Skin.body; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+            Text { visible: ch.text !== ""; text: ch.text; color: ch.on ? Skin.seltext : Skin.text; font.family: Skin.body; font.pixelSize: Skin.small; anchors.verticalCenter: parent.verticalCenter }
         }
         property string says
         Hint { text: ch.says; visible: ch.says !== "" && ch.containsMouse }
@@ -294,20 +294,18 @@ Item {
         spacing: 6
         Repeater { model: pk.of; Chip { required property var modelData; text: modelData[1]; on: menu.cfg[pk.key] === modelData[0]; onClicked: menu.cfg[pk.key] = modelData[0] } }
     }
-    component Slide: C.Slider {
+    component Slide: Track {
         id: sl
         property string key
         stepSize: 8; snapMode: C.Slider.SnapAlways; implicitWidth: 120; implicitHeight: 24
         value: menu.cfg[key]
         onPressedChanged: if (!pressed) menu.cfg[key] = value      // the window follows when it is let go
-        background: Rectangle { x: sl.leftPadding; y: sl.height / 2 - 1; width: sl.availableWidth; height: 3; color: Skin.border; Rectangle { width: sl.visualPosition * parent.width; height: 3; color: Skin.line } }
-        handle: Rectangle { x: sl.leftPadding + sl.visualPosition * (sl.availableWidth - width); y: sl.height / 2 - 9; width: 9; height: 18; color: Skin.text }
     }
     component Field: C.TextField {
         id: fd
         implicitHeight: 32; leftPadding: 10; rightPadding: 10
-        color: Skin.text; placeholderTextColor: Skin.muted; font.family: Skin.body; font.pixelSize: 14; selectionColor: Skin.deep; selectedTextColor: Skin.seltext
-        background: Plate { cut: 6; slash: false; fill: Skin.bg; line: fd.activeFocus ? Skin.line : Skin.border }
+        color: Skin.text; placeholderTextColor: Skin.muted; font.family: Skin.body; font.pixelSize: Skin.word; selectionColor: Skin.sel; selectedTextColor: Skin.seltext
+        background: Plate { size: "button"; fill: Skin.bg; line: fd.activeFocus ? Skin.line : Skin.border }
     }
 
     RowLayout {
@@ -330,7 +328,7 @@ Item {
                     Layout.fillWidth: true; Layout.fillHeight: true; clip: true
                     boundsBehavior: Flickable.StopAtBounds; interactive: contentHeight > height
                     model: menu.rail
-                    C.ScrollBar.vertical: C.ScrollBar { id: thin; width: 5; policy: size < 1 ? C.ScrollBar.AlwaysOn : C.ScrollBar.AlwaysOff; contentItem: Rectangle { implicitWidth: 5; color: thin.pressed || thin.hovered ? Skin.text : Skin.border } background: null }
+                    C.ScrollBar.vertical: C.ScrollBar { id: thin; width: 5; policy: size < 1 ? C.ScrollBar.AlwaysOn : C.ScrollBar.AlwaysOff; contentItem: Rectangle { implicitWidth: 5; radius: 2.5; color: thin.pressed || thin.hovered ? Skin.text : Skin.border } background: null }
                     delegate: MouseArea {
                         id: row
                         required property var modelData
@@ -342,20 +340,20 @@ Item {
                         hoverEnabled: true; opacity: gone ? .45 : 1
                         Accessible.role: Accessible.Button; Accessible.name: n.name
                         onClicked: menu.tap(modelData, on)
-                        Rectangle { anchors.fill: parent; color: row.on ? Skin.deep : Skin.surface2; opacity: row.on ? 1 : row.containsMouse ? .9 : 0 }
-                        Rectangle { width: 3; height: parent.height; color: Skin.line; visible: row.on }
+                        Rectangle { anchors.fill: parent; radius: Skin.rb; color: row.on ? Skin.sel : Skin.surface2; opacity: row.on ? 1 : row.containsMouse ? .9 : 0 }
+                        Slash { x: 5; anchors.verticalCenter: parent.verticalCenter; height: 16; visible: row.on }
                         Rectangle { visible: row.modelData.deep > 0; x: row.left_ - 7; width: 1; height: parent.height; color: Skin.border }
                         Glyph { x: row.left_ + 2; width: row.modelData.deep ? 17 : 21; height: width; anchors.verticalCenter: parent.verticalCenter; name: row.n.glyph; color: row.on ? Skin.seltext : row.modelData.deep ? Skin.muted : Skin.text }
                         Text {
                             anchors { left: parent.left; leftMargin: row.left_ + (row.modelData.deep ? 28 : 34); right: end.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
                             text: row.n.name; textFormat: Text.PlainText; elide: Text.ElideRight; color: row.on ? Skin.seltext : Skin.text
-                            font.family: Skin.head; font.pixelSize: row.modelData.deep ? 14 : 16; font.weight: row.on ? Font.DemiBold : Font.Medium
+                            font.family: Skin.head; font.pixelSize: row.modelData.deep ? Skin.small : Skin.word; font.weight: row.on ? Font.DemiBold : Font.Medium
                         }
                         Row {
                             id: end
                             anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
                             spacing: 6
-                            Text { visible: menu.cfg.counts && !menu.editing; text: menu.number(row.n.id); color: Skin.muted; font.family: Skin.head; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                            Text { visible: menu.cfg.counts && !menu.editing; text: menu.number(row.n.id); color: Skin.muted; font.family: Skin.head; font.pixelSize: Skin.small; anchors.verticalCenter: parent.verticalCenter }
                             Glyph { visible: row.modelData.has; width: 12; height: 12; weight: 2.4; name: row.modelData.open ? "down" : "right"; color: Skin.muted; anchors.verticalCenter: parent.verticalCenter }
                             Tick { visible: menu.editing && row.n.id !== "all"; on: !row.gone; onClicked: menu.toggle("rail", row.n.id) }
                         }
@@ -367,32 +365,32 @@ Item {
                     Layout.fillWidth: true; Layout.topMargin: 6; implicitHeight: 46; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     Accessible.role: Accessible.Button; Accessible.name: "Change your picture"
                     onClicked: menu.sh.run("sudosoc-settings Picture")
-                    Rectangle { anchors.fill: parent; color: Skin.surface2; opacity: who.containsMouse ? .9 : 0 }
+                    Rectangle { anchors.fill: parent; radius: Skin.rb; color: Skin.surface2; opacity: who.containsMouse ? .9 : 0 }
                     // Read again each time the menu opens: a new picture has the old one's name.
                     Kirigami.ShadowedImage {
                         id: photo
                         x: 12; width: 34; height: 34; radius: 17; anchors.verticalCenter: parent.verticalCenter
                         source: menu.host.expanded ? me.faceIconUrl : ""; asynchronous: true; sourceSize: Qt.size(68, 68); fillMode: Image.PreserveAspectCrop
-                        color: Skin.deep; border { width: 1; color: who.containsMouse ? Skin.line : Skin.border }
+                        color: Skin.sel; border { width: 1; color: who.containsMouse ? Skin.rim : Skin.border }
                     }
-                    Text { anchors.centerIn: photo; visible: photo.status !== Image.Ready; text: (me.fullName || me.loginName).charAt(0).toUpperCase(); color: Skin.text; font.family: Skin.head; font.pixelSize: 16; font.weight: Font.DemiBold }
-                    Text { anchors { left: photo.right; leftMargin: 10; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } text: me.fullName || me.loginName; elide: Text.ElideRight; color: Skin.text; font.family: Skin.head; font.pixelSize: 15; font.weight: Font.Medium }
+                    Text { anchors.centerIn: photo; visible: photo.status !== Image.Ready; text: (me.fullName || me.loginName).charAt(0).toUpperCase(); color: Skin.text; font.family: Skin.head; font.pixelSize: Skin.strong; font.weight: Font.DemiBold }
+                    Text { anchors { left: photo.right; leftMargin: 10; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } text: me.fullName || me.loginName; elide: Text.ElideRight; color: Skin.text; font.family: Skin.head; font.pixelSize: Skin.word; font.weight: Font.Medium }
                 }
                 MouseArea {
                     id: pencil
                     Layout.fillWidth: true; Layout.topMargin: 2; implicitHeight: 34; hoverEnabled: true
                     Accessible.role: Accessible.Button; Accessible.name: words.text
                     onClicked: menu.editing = !menu.editing
-                    Rectangle { anchors.fill: parent; color: menu.editing ? Skin.accent : Skin.surface2; opacity: menu.editing ? 1 : pencil.containsMouse ? .9 : 0 }
+                    Rectangle { anchors.fill: parent; radius: Skin.rb; color: menu.editing ? Skin.accent : Skin.surface2; opacity: menu.editing ? 1 : pencil.containsMouse ? .9 : 0 }
                     Glyph { x: 18; width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter; name: menu.editing ? "tick" : "edit"; color: menu.editing ? "#FFFFFF" : Skin.muted }
-                    Text { id: words; anchors { left: parent.left; leftMargin: 56; verticalCenter: parent.verticalCenter } text: menu.editing ? "Done" : "Change this menu"; color: menu.editing ? "#FFFFFF" : Skin.muted; font.family: Skin.head; font.pixelSize: 14; font.weight: Font.Medium }
+                    Text { id: words; anchors { left: parent.left; leftMargin: 56; verticalCenter: parent.verticalCenter } text: menu.editing ? "Done" : "Change this menu"; color: menu.editing ? "#FFFFFF" : Skin.muted; font.family: Skin.head; font.pixelSize: Skin.word; font.weight: Font.Medium }
                 }
                 Row {
-                    Layout.leftMargin: 8; Layout.topMargin: 6; Layout.bottomMargin: 8; spacing: -2
-                    SlantButton { width: 54; height: 34; glyph: "lock"; label: "Lock"; onClicked: { menu.host.expanded = false; menu.session.lock() } }
-                    SlantButton { width: 54; height: 34; glyph: "sleep"; label: "Sleep"; visible: menu.session.canSuspend; onClicked: { menu.host.expanded = false; menu.session.suspend() } }
-                    SlantButton { width: 54; height: 34; glyph: "restart"; label: "Restart"; onClicked: { menu.host.expanded = false; menu.session.requestReboot() } }
-                    SlantButton { width: 54; height: 34; glyph: "power"; label: "Shut down"; onClicked: { menu.host.expanded = false; menu.session.requestShutdown() } }
+                    Layout.leftMargin: 8; Layout.topMargin: 6; Layout.bottomMargin: 8; spacing: 6
+                    Push { quiet: true; width: 46; height: 36; glyph: "lock"; label: "Lock"; onClicked: { menu.host.expanded = false; menu.session.lock() } }
+                    Push { quiet: true; width: 46; height: 36; glyph: "sleep"; label: "Sleep"; visible: menu.session.canSuspend; onClicked: { menu.host.expanded = false; menu.session.suspend() } }
+                    Push { quiet: true; width: 46; height: 36; glyph: "restart"; label: "Restart"; onClicked: { menu.host.expanded = false; menu.session.requestReboot() } }
+                    Push { quiet: true; width: 46; height: 36; glyph: "power"; label: "Shut down"; onClicked: { menu.host.expanded = false; menu.session.requestShutdown() } }
                 }
             }
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Skin.border; opacity: .6 }
@@ -406,8 +404,8 @@ Item {
                 Layout.fillWidth: true; Layout.topMargin: 6; Layout.rightMargin: 6; Layout.preferredHeight: 46
                 leftPadding: 46; rightPadding: 14
                 placeholderText: menu.adding ? "Find what goes into " + menu.node.name : "Search programs, tools, files and settings"; placeholderTextColor: Skin.muted
-                color: Skin.text; font.family: Skin.body; font.pixelSize: 16; selectionColor: Skin.deep
-                background: Plate { cut: 10; fill: Skin.bg; line: search.activeFocus ? Skin.line : Skin.border; Glyph { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 19; height: 19; name: "search"; color: Skin.muted } }
+                color: Skin.text; font.family: Skin.body; font.pixelSize: Skin.strong; selectionColor: Skin.sel
+                background: Plate { size: "button"; fill: Skin.bg; line: search.activeFocus ? Skin.line : Skin.border; Glyph { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 19; height: 19; name: "search"; color: Skin.muted } }
                 onTextChanged: { menu.runners.query = menu.adding ? "" : text; results.currentIndex = 0; if (menu.adding) grid.currentIndex = 0 }
                 Keys.onPressed: e => {
                     const s = menu.searching, v = s ? results : grid;
@@ -433,7 +431,7 @@ Item {
                         spacing: 8
                         Glyph { visible: parent.index > 0; name: "right"; width: 11; height: 11; weight: 2.4; color: Skin.line; anchors.verticalCenter: parent.verticalCenter }
                         Text {
-                            text: parent.modelData.name; textFormat: Text.PlainText; font.family: Skin.head; font.pixelSize: 15; font.weight: Font.Medium
+                            text: parent.modelData.name; textFormat: Text.PlainText; font.family: Skin.head; font.pixelSize: Skin.word; font.weight: Font.Medium
                             color: parent.modelData.id === menu.node.id ? Skin.text : crumb.containsMouse ? Skin.line : Skin.muted
                             MouseArea { id: crumb; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: menu.go(parent.parent.modelData.id) }
                         }
@@ -445,11 +443,11 @@ Item {
             // ----------------------------------------------------- the editor
             Loader {
                 id: editor
-                Layout.fillWidth: true; Layout.rightMargin: 6; Layout.preferredHeight: 128
+                Layout.fillWidth: true; Layout.rightMargin: 6; Layout.preferredHeight: 132
                 active: menu.editing; visible: active && !menu.adding
                 sourceComponent: Item {
                 property alias label: label
-                Plate { anchors.fill: parent; cut: 10; fill: Skin.surface; line: Skin.border }
+                Plate { anchors.fill: parent; size: "card"; fill: Skin.surface; line: Skin.border }
                 ColumnLayout {
                     anchors { fill: parent; leftMargin: 16; rightMargin: 14; topMargin: 10; bottomMargin: 12 }
                     spacing: 10
@@ -475,7 +473,7 @@ Item {
                             implicitWidth: 34; implicitHeight: 34; hoverEnabled: true
                             onClicked: menu.drawing = !menu.drawing
                             Accessible.role: Accessible.Button; Accessible.name: "Its picture"
-                            Rectangle { anchors.fill: parent; color: menu.drawing ? Skin.deep : Skin.bg; border.color: parent.containsMouse || menu.drawing ? Skin.line : Skin.border }
+                            Rectangle { anchors.fill: parent; radius: Skin.rb; color: menu.drawing ? Skin.sel : Skin.bg; border.color: parent.containsMouse || menu.drawing ? Skin.line : Skin.border }
                             Glyph { anchors.centerIn: parent; width: 20; height: 20; name: menu.node.glyph }
                         }
                         Field {
@@ -573,7 +571,7 @@ Item {
                             if (e.button === Qt.RightButton) { if (!a.go && !a.folder) ctx.at(a, cell, e.x, e.y) }
                             else if (!menu.editing || a.go || a.folder || menu.adding) open();
                         }
-                        Plate { anchors { fill: parent; margins: 3 } cut: 10; visible: cell.here || menu.cards || !!cell.a.folder || cell.in_; slash: cell.here || cell.in_; fill: cell.here || cell.in_ ? Skin.deep : Skin.surface2; line: cell.in_ ? Skin.line : "transparent"; opacity: cell.here || cell.in_ ? 1 : .55 }
+                        Plate { anchors { fill: parent; margins: 3 } size: "card"; lit: false; visible: cell.here || menu.cards || !!cell.a.folder || cell.in_; fill: cell.here || cell.in_ ? Skin.sel : Skin.surface2; line: cell.in_ ? Skin.line : "transparent"; opacity: cell.here || cell.in_ ? 1 : .55 }
                         // the picture: a program's own, or the glyph of what it is for
                         Item {
                             id: pic
@@ -586,17 +584,17 @@ Item {
                         Text {
                             visible: !menu.cards
                             anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: grid.side + 21; margins: 9 }
-                            text: cell.a.name; color: cell.gone || cell.lacks ? Skin.muted : Skin.text; font.family: Skin.body; font.pixelSize: 13; textFormat: Text.PlainText
+                            text: cell.a.name; color: cell.gone || cell.lacks ? Skin.muted : Skin.text; font.family: Skin.body; font.pixelSize: Skin.small; textFormat: Text.PlainText
                             horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; lineHeight: .95
                         }
                         Column {
                             visible: menu.cards
                             anchors { left: pic.right; leftMargin: 12; right: parent.right; rightMargin: cell.lacks || menu.editing || cell.a.folder ? 40 : 12; verticalCenter: parent.verticalCenter }
-                            Text { width: parent.width; text: cell.a.name; textFormat: Text.PlainText; elide: Text.ElideRight; color: cell.gone || cell.lacks ? Skin.muted : Skin.text; font.family: Skin.head; font.pixelSize: 15; font.weight: Font.Medium }
-                            Text { width: parent.width; visible: text !== ""; text: cell.a.about || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: Skin.muted; font.family: Skin.body; font.pixelSize: 12 }
+                            Text { width: parent.width; text: cell.a.name; textFormat: Text.PlainText; elide: Text.ElideRight; color: cell.gone || cell.lacks ? Skin.muted : Skin.text; font.family: Skin.head; font.pixelSize: Skin.word; font.weight: Font.Medium }
+                            Text { width: parent.width; visible: text !== ""; text: cell.a.about || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: Skin.muted; font.family: Skin.body; font.pixelSize: Skin.small }
                         }
                         Glyph { visible: cell.lacks && !menu.editing; x: parent.width - 32; y: menu.cards ? (parent.height - 16) / 2 : 12; width: 16; height: 16; name: "download"; color: cell.here ? Skin.line : Skin.muted }
-                        Text { visible: !!cell.a.folder; anchors { right: parent.right; top: parent.top; margins: 12 } text: cell.a.n || ""; color: Skin.muted; font.family: Skin.head; font.pixelSize: 13 }
+                        Text { visible: !!cell.a.folder; anchors { right: parent.right; top: parent.top; margins: 12 } text: cell.a.n || ""; color: Skin.muted; font.family: Skin.head; font.pixelSize: Skin.small }
                         Glyph { visible: cell.in_; anchors { right: parent.right; top: parent.top; margins: 12 } width: 16; height: 16; weight: 2.6; name: "tick"; color: Skin.line }
                         // one in each corner, clear of the picture
                         Item {
@@ -624,7 +622,7 @@ Item {
                         width: GridView.view.cellWidth; height: 58; hoverEnabled: true
                         onClicked: { menu.draw(menu.node.id, modelData); menu.drawing = false }
                         Accessible.role: Accessible.Button; Accessible.name: modelData
-                        Rectangle { anchors { fill: parent; margins: 4 } color: gl.on ? Skin.deep : Skin.surface2; opacity: gl.on || gl.containsMouse ? 1 : .45; border.color: gl.on || gl.containsMouse ? Skin.line : "transparent" }
+                        Rectangle { anchors { fill: parent; margins: 4 } radius: Skin.rb; color: gl.on ? Skin.sel : Skin.surface2; opacity: gl.on || gl.containsMouse ? 1 : .45; border.color: gl.on || gl.containsMouse ? Skin.line : "transparent" }
                         Glyph { anchors.centerIn: parent; width: 26; height: 26; name: gl.modelData }
                     }
                 }
@@ -647,12 +645,12 @@ Item {
                             onEntered: results.currentIndex = index
                             function open() { menu.launch(results.model, index) }
                             onClicked: open()
-                            Rectangle { anchors.fill: parent; color: Skin.deep; visible: hit.ListView.isCurrentItem; Rectangle { width: 3; height: parent.height; color: Skin.line } }
+                            Rectangle { anchors.fill: parent; radius: Skin.rb; color: Skin.sel; visible: hit.ListView.isCurrentItem; Slash { x: 5; anchors.verticalCenter: parent.verticalCenter } }
                             Kirigami.Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; source: hit.model.decoration }
                             Column {
                                 anchors { left: parent.left; leftMargin: 60; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                                Text { width: parent.width; text: hit.model.display; textFormat: Text.PlainText; elide: Text.ElideRight; color: Skin.text; font.family: Skin.body; font.pixelSize: 15 }
-                                Text { width: parent.width; visible: text.length > 0; text: hit.model.description || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: Skin.muted; font.family: Skin.body; font.pixelSize: 12 }
+                                Text { width: parent.width; text: hit.model.display; textFormat: Text.PlainText; elide: Text.ElideRight; color: Skin.text; font.family: Skin.body; font.pixelSize: Skin.word }
+                                Text { width: parent.width; visible: text.length > 0; text: hit.model.description || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: Skin.muted; font.family: Skin.body; font.pixelSize: Skin.small }
                             }
                         }
                     }
@@ -667,7 +665,7 @@ Item {
                         : menu.node.kind === "tools" ? "None of these is installed yet.\nChoose All tools to see what there is."
                         : menu.node.own ? "Nothing in here yet.\nChange this menu, then Put programs in it."
                         : "No applications."
-                    color: Skin.muted; font.family: Skin.body; font.pixelSize: 15
+                    color: Skin.muted; font.family: Skin.body; font.pixelSize: Skin.word
                 }
             }
         }
@@ -678,12 +676,12 @@ Item {
         anchors.fill: parent; visible: menu.giving !== null; color: Qt.alpha(Skin.bg, .8)
         MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: menu.giving = null; onWheel: e => e.accepted = true }
         Plate {
-            anchors.centerIn: parent; width: 380; height: Math.min(parent.height - 40, 470); cut: 14; fill: Skin.surface; line: Skin.border
+            anchors.centerIn: parent; width: 380; height: Math.min(parent.height - 40, 470); size: "card"; fill: Skin.surface; line: Skin.border
             MouseArea { anchors.fill: parent }
             ColumnLayout {
                 anchors { fill: parent; margins: 18 }
                 spacing: 10
-                Text { Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText; text: menu.giving ? menu.giving.name + " goes into" : ""; color: Skin.text; font.family: Skin.head; font.pixelSize: 17; font.weight: Font.DemiBold }
+                Text { Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText; text: menu.giving ? menu.giving.name + " goes into" : ""; color: Skin.text; font.family: Skin.head; font.pixelSize: Skin.strong; font.weight: Font.DemiBold }
                 ListView {
                     Layout.fillWidth: true; Layout.fillHeight: true; clip: true
                     model: menu.giving ? Tree.rows(menu.tree, Object.keys(menu.tree.nodes), [], true).filter(r => !["all", "settings", "linux", "windows", "android"].includes(r.id)) : []
@@ -695,9 +693,9 @@ Item {
                         readonly property bool in_: menu.giving && menu.has(n, menu.giving.id)
                         width: ListView.view.width - 16; height: 36; hoverEnabled: true
                         onClicked: menu.put(n.id, menu.giving.id)
-                        Rectangle { anchors.fill: parent; color: to.in_ ? Skin.deep : Skin.surface2; opacity: to.in_ || to.containsMouse ? 1 : 0 }
+                        Rectangle { anchors.fill: parent; radius: Skin.rb; color: to.in_ ? Skin.sel : Skin.surface2; opacity: to.in_ || to.containsMouse ? 1 : 0 }
                         Glyph { x: 10 + to.modelData.deep * 18; width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter; name: to.n.glyph }
-                        Text { x: 38 + to.modelData.deep * 18; anchors.verticalCenter: parent.verticalCenter; text: to.n.name; textFormat: Text.PlainText; color: Skin.text; font.family: Skin.body; font.pixelSize: 14 }
+                        Text { x: 38 + to.modelData.deep * 18; anchors.verticalCenter: parent.verticalCenter; text: to.n.name; textFormat: Text.PlainText; color: Skin.text; font.family: Skin.body; font.pixelSize: Skin.word }
                         Glyph { visible: to.in_; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } width: 16; height: 16; weight: 2.6; name: "tick"; color: Skin.line }
                     }
                 }

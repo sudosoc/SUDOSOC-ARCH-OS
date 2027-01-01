@@ -7,7 +7,7 @@ from parts import Choices, Keys, Page, Slide, button, choose_glyph
 from sudosoc_skin import muted
 
 HOW = (("behind", "steps behind windows that need the room"), ("auto", "hidden until I touch the bottom edge, in the middle"), ("always", "always there; windows stop above it"))
-LOOK = (("shape", "Shape", (("plate", "Plate with cut corners"), ("round", "Round corners"), ("flat", "Flat, no edge"), ("line", "Only a red line"), ("bare", "Nothing, icons alone"))),
+LOOK = (("shape", "Shape", (("round", "Round corners"), ("pill", "Round ends"), ("flat", "Flat, no edge"), ("line", "Only a red line"), ("bare", "Nothing, icons alone"))),
         ("tint", "Colour", (("theme", "Of the theme"), ("ink", "Black"), ("deep", "Dark blue"), ("blood", "Dark red"))),
         ("mark", "What is running", (("line", "A line under it"), ("frame", "A frame around it"), ("block", "A red block behind it"), ("none", "Nothing"))),
         ("side", "Place", (("middle", "In the middle"), ("left", "At the left"), ("right", "At the right"))),

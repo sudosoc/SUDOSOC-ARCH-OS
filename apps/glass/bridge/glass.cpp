@@ -12,16 +12,16 @@ class Glass : public QObject
     Q_OBJECT
 public:
     using QObject::QObject;
-    // The whole window, or a plate in it with two corners cut.
-    Q_INVOKABLE void behind(QWindow *w, bool on, qreal x = 0, qreal y = 0, qreal width = 0, qreal height = 0, qreal cut = 0)
+    // The whole window, or a pane in it with round corners.
+    Q_INVOKABLE void behind(QWindow *w, bool on, qreal x = 0, qreal y = 0, qreal width = 0, qreal height = 0, qreal round = 0)
     {
         if (!w)
             return;
         QRegion r;
         if (on && width > 0) {
-            QPolygon p;
-            p << QPoint(x + cut, y) << QPoint(x + width, y) << QPoint(x + width, y + height - cut) << QPoint(x + width - cut, y + height) << QPoint(x, y + height) << QPoint(x, y + cut);
-            r = QRegion(p);
+            QPainterPath p;
+            p.addRoundedRect(QRectF(x, y, width, height), round, round);
+            r = QRegion(p.toFillPolygon().toPolygon());
         }
         KWindowEffects::enableBlurBehind(w, on, r);
     }

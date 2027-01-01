@@ -6,7 +6,7 @@ from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import QSizePolicy, QWidget
 
-from sudosoc_skin import BODY, HEAD, PAL, glyph, plate_path
+from sudosoc_skin import BODY, HEAD, PAL, glyph, pane
 
 
 def ink(k, a=1.0):
@@ -51,7 +51,7 @@ class Panel(QWidget):
         w, h, hot = self.width(), self.height(), self.go and self.underMouse()
         p.setBrush(ink("surface2", .55))
         p.setPen(QPen(ink("line" if hot else "border", .8), 1))
-        p.drawPolygon(plate_path(w, h, 13))
+        p.drawPath(pane(w, h, "card"))
         p.setPen(QPen(ink("line"), 1.6))
         p.drawLine(QPointF(.5, 13), QPointF(13, .5))
         p.drawLine(QPointF(w - 13, h - .5), QPointF(w - .5, h - 13))

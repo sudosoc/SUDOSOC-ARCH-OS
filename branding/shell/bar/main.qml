@@ -8,7 +8,7 @@ import "skin.js" as Skin
 
 // The lamp on the bar: green and locked, or amber and open. It opens to the
 // switch itself and to what goes with it. Which pieces stand beside the lamp is
-// this widget's own configuration, set in Settings > Desktop > Bar.
+// this widget's own configuration, set in Settings > Appearance > Bar.
 PlasmoidItem {
     id: root
     Plasmoid.icon: "preferences-security"
@@ -67,8 +67,8 @@ PlasmoidItem {
         sh.run("SUDO_ASKPASS=/usr/lib/sudosoc/sudosoc-askpass sudo -A sudosoc-mode " + to + (time ? " --for " + time : ""));
     }
 
-    component Words: Text { color: Skin.text; font.family: Skin.head; font.pixelSize: 13; font.weight: Font.Medium; textFormat: Text.PlainText; verticalAlignment: Text.AlignVCenter }
-    component Small: Words { color: Skin.muted; font.family: Skin.body; font.pixelSize: 12; font.weight: Font.Normal }
+    component Words: Text { color: Skin.text; font.family: Skin.head; font.pixelSize: Skin.small; font.weight: Font.Medium; textFormat: Text.PlainText; verticalAlignment: Text.AlignVCenter }
+    component Small: Words { color: Skin.muted; font.family: Skin.body; font.pixelSize: Skin.small; font.weight: Font.Normal }
 
     compactRepresentation: MouseArea {
         id: lamp
@@ -80,8 +80,7 @@ PlasmoidItem {
         Accessible.role: Accessible.Button; Accessible.name: root.toolTipMainText
         onPressed: wasOpen = root.expanded
         onClicked: e => { if (e.button === Qt.MiddleButton) root.change(root.lab ? "locked" : "lab", ""); else root.expanded = !wasOpen }
-        Rectangle { anchors.fill: parent; color: Skin.deep; opacity: root.expanded ? 1 : lamp.containsMouse ? .7 : 0 }
-        Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 2; color: root.tone; visible: root.expanded || root.lab }
+        Touch { open: root.expanded; near: lamp.containsMouse }
         Row {
             id: line
             anchors.centerIn: parent; spacing: 12
@@ -100,23 +99,23 @@ PlasmoidItem {
                             running: root.going !== ""; loops: Animation.Infinite
                             onRunningChanged: if (!running) bulb.opacity = 1
                             NumberAnimation { to: .2; duration: 350 }
-                            NumberAnimation { to: 1; duration: 350 }
+                            NumberAnimation { to: 1; duration: Skin.slow }
                         }
                     }
                 }
-                Words { visible: root.cfg.word; height: parent.height; text: root.going ? "..." : !root.known ? "NOT SET UP" : root.lab ? "LAB" + (root.stays > 0 ? "  " + root.span(root.stays) : "") : "LOCKED"; color: root.lab ? Skin.warning : Skin.text }
+                Words { visible: root.cfg.word; height: parent.height; text: root.going ? "..." : !root.known ? "Not set up" : root.lab ? "Lab" + (root.stays > 0 ? "  " + root.span(root.stays) : "") : "Locked"; color: root.lab ? Skin.warning : Skin.text }
             }
             Row {
                 visible: root.cfg.scope && root.s.scope !== ""; spacing: 5; height: parent.height
                 Glyph { name: "shield"; width: 14; height: 14; color: Skin.line; anchors.verticalCenter: parent.verticalCenter }
-                Words { height: parent.height; text: root.s.scope.split(",")[0]; font.pixelSize: 12 }
+                Words { height: parent.height; text: root.s.scope.split(",")[0]; font.pixelSize: Skin.small }
             }
-            Words { visible: text !== "" && (root.cfg.address || root.cfg.vpn && root.s.vpn === true); height: parent.height; text: (root.s.vpn ? "VPN  " : "") + root.s.address; font.pixelSize: 12; color: root.s.vpn ? Skin.success : Skin.muted }
-            Words { visible: root.cfg.load; height: parent.height; text: root.cpu + "%   " + (root.s.used / 1024).toFixed(1) + " GB"; font.pixelSize: 12; color: root.cpu > 85 ? Skin.warning : Skin.muted }
+            Words { visible: text !== "" && (root.cfg.address || root.cfg.vpn && root.s.vpn === true); height: parent.height; text: (root.s.vpn ? "VPN  " : "") + root.s.address; font.pixelSize: Skin.small; color: root.s.vpn ? Skin.success : Skin.muted }
+            Words { visible: root.cfg.load; height: parent.height; text: root.cpu + "%   " + (root.s.used / 1024).toFixed(1) + " GB"; font.pixelSize: Skin.small; color: root.cpu > 85 ? Skin.warning : Skin.muted }
             Row {
                 visible: root.cfg.updates && (root.s.updates > 0 || root.s.release !== ""); spacing: 4; height: parent.height
                 Glyph { name: "download"; width: 14; height: 14; color: root.s.release ? Skin.line : Skin.muted; anchors.verticalCenter: parent.verticalCenter }
-                Words { height: parent.height; text: root.s.updates > 0 ? root.s.updates : ""; font.pixelSize: 12; color: Skin.muted }
+                Words { height: parent.height; text: root.s.updates > 0 ? root.s.updates : ""; font.pixelSize: Skin.small; color: Skin.muted }
             }
         }
     }
@@ -137,11 +136,11 @@ PlasmoidItem {
             cursorShape: on ? Qt.ArrowCursor : Qt.PointingHandCursor
             Accessible.role: Accessible.RadioButton; Accessible.name: to; Accessible.checked: on
             onClicked: if (!on) root.change(to, "")
-            Plate { anchors.fill: parent; cut: 12; slash: h.on; cutLine: "#FFFFFF"; fill: h.on ? h.tone : h.containsMouse ? Skin.deep : Skin.surface2; line: h.on ? h.tone : Skin.border; opacity: root.going === h.to ? .55 : 1 }
+            Plate { anchors.fill: parent; size: "card"; fill: h.on ? h.tone : h.containsMouse ? Skin.near : Skin.surface2; line: h.on ? h.tone : Skin.border; opacity: root.going === h.to ? .55 : 1 }
             Row {
                 anchors.centerIn: parent; spacing: 10
                 Glyph { name: h.glyph; width: 22; height: 22; weight: 2; color: h.on ? Skin.bg : Skin.muted; anchors.verticalCenter: parent.verticalCenter }
-                Text { text: h.to.toUpperCase(); color: h.on ? Skin.bg : Skin.text; font.family: Skin.head; font.pixelSize: 17; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                Text { text: h.to === "lab" ? "Lab" : "Locked"; color: h.on ? Skin.bg : Skin.text; font.family: Skin.head; font.pixelSize: Skin.strong; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
             }
         }
         component Chip: MouseArea {
@@ -150,18 +149,18 @@ PlasmoidItem {
             property bool strong: false
             implicitWidth: w.implicitWidth + 24; implicitHeight: 30; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             Accessible.role: Accessible.Button; Accessible.name: text
-            Plate { anchors.fill: parent; cut: 6; slash: false; fill: ch.containsMouse ? Skin.deep : ch.strong ? Skin.accent : Skin.surface2; line: ch.containsMouse ? Skin.line : Skin.border; opacity: ch.enabled ? 1 : .4 }
-            Words { id: w; anchors.centerIn: parent; text: ch.text; color: ch.containsMouse ? Skin.seltext : ch.strong ? "#FFFFFF" : Skin.text }
+            Plate { anchors.fill: parent; size: "button"; fill: ch.containsMouse ? Skin.near : ch.strong ? Skin.accent : Skin.surface2; line: ch.containsMouse ? Skin.rim : Skin.border; opacity: ch.enabled ? 1 : .4 }
+            Words { id: w; anchors.centerIn: parent; text: ch.text; color: ch.containsMouse ? Skin.text : ch.strong ? "#FFFFFF" : Skin.text }
         }
         component Meter: ColumnLayout {
             property string name
             property string says
             property real part
             Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 5
-            RowLayout { Small { text: parent.parent.name; Layout.fillWidth: true } Words { text: parent.parent.says; font.pixelSize: 12 } }
+            RowLayout { Small { text: parent.parent.name; Layout.fillWidth: true } Words { text: parent.parent.says; font.pixelSize: Skin.small } }
             Rectangle {
-                Layout.fillWidth: true; implicitHeight: 4; color: Skin.surface2
-                Rectangle { width: parent.width * Math.min(1, Math.max(0, parent.parent.part)); height: 4; color: parent.parent.part > .9 ? Skin.line : Skin.link; Behavior on width { NumberAnimation { duration: 300 } } }
+                Layout.fillWidth: true; implicitHeight: 6; radius: 3; color: Skin.near
+                Rectangle { width: parent.width * Math.min(1, Math.max(0, parent.parent.part)); height: 6; radius: 3; color: parent.parent.part > .9 ? Skin.line : Skin.accent; Behavior on width { NumberAnimation { duration: Skin.calm } } }
             }
         }
         component Rule: Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Skin.border; opacity: .7 }
@@ -170,7 +169,7 @@ PlasmoidItem {
 
         ColumnLayout {
             id: all
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Skin.pad - 8 }
             spacing: 14
             RowLayout {
                 spacing: 8
@@ -196,8 +195,8 @@ PlasmoidItem {
                     id: scope
                     Layout.fillWidth: true; implicitHeight: 32; leftPadding: 10; rightPadding: 10
                     placeholderText: "Scope: 10.10.14.0/24 example.com"; placeholderTextColor: Skin.muted
-                    color: Skin.text; font.family: Skin.body; font.pixelSize: 13; selectionColor: Skin.deep
-                    background: Plate { cut: 6; slash: false; fill: Skin.bg; line: scope.activeFocus ? Skin.line : Skin.border }
+                    color: Skin.text; font.family: Skin.body; font.pixelSize: Skin.small; selectionColor: Skin.sel
+                    background: Plate { size: "button"; fill: Skin.bg; line: scope.activeFocus ? Skin.line : Skin.border }
                     function fresh() { if (!activeFocus) text = String(root.s.scope).replace(/,/g, "") }
                     function save() { sh.run(text.trim() ? "sudosoc-scope set " + text.trim().split(/[\s,]+/).map(root.quote).join(" ") : "sudosoc-scope off"); focus = false }
                     Component.onCompleted: fresh()
@@ -228,16 +227,15 @@ PlasmoidItem {
                 Meter { name: "Disk"; says: root.s.free + " GB free"; part: root.s.disk / 100 }
             }
             RowLayout {
-                Layout.topMargin: 2; spacing: -2
+                Layout.topMargin: 2; spacing: 6
                 Repeater {
                     model: [["terminal", "Terminal", "sudosoc-terminal"], ["camera", "Take a screenshot", "spectacle -r"], ["restart", "Take a snapshot of the system", "sudosoc-settings Snapshots"],
                             ["chip", "System monitor", "sudosoc-monitor"], ["lock", "Lock the screen", "loginctl lock-session"], ["gear", "What the bar shows", "sudosoc-settings Bar"]]
-                    SlantButton {
+                    Push {
                         required property var modelData
                         Layout.fillWidth: true; Layout.preferredWidth: 1; implicitHeight: 38
                         glyph: modelData[0]; label: modelData[1]
                         onClicked: sh.open(modelData[2])
-                        C.ToolTip.text: label; C.ToolTip.visible: hot; C.ToolTip.delay: 500
                     }
                 }
             }

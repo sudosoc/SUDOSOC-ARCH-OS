@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QFileDialog, QG
 import config
 import terminal as identity
 from chrome import mono, poly
-from sudosoc_skin import PAL, head_font, muted, plate_path
+from sudosoc_skin import PAL, head_font, muted, pane
 
 
 class Choice(QWidget):
@@ -76,14 +76,14 @@ class Choice(QWidget):
             p.translate(b.topLeft())
             p.save()
             clip = QPainterPath()
-            clip.addPolygon(plate_path(b.width(), b.height(), 8))
+            clip.addPath(pane(b.width(), b.height(), "button"))
             p.setClipPath(clip)
             self.draw(p, b.width(), b.height(), k)
             p.restore()
             on = k == self.now
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.setPen(QPen(QColor(PAL["line" if on else "muted" if i == self.hot else "border"]), 2 if on else 1.2))
-            p.drawPolygon(plate_path(b.width(), b.height(), 8, 1 if on else .5))
+            p.drawPath(pane(b.width(), b.height(), "button", 1 if on else .5))
             if self.labels:
                 f = self.font()
                 f.setPixelSize(11)
@@ -220,9 +220,9 @@ class Panel(QWidget):
             p.fillRect(QRectF(0, 0, W, H), QColor(c["bg"]))
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(identity.under_white(c["accent"])))
-            p.drawPolygon(poly((0, 9), (W * .34, 9), (W * .34 - 4, 19), (0, 19)))
+            p.drawRoundedRect(QRectF(6, 8, W * .32, 10), 5, 5)
             p.setBrush(QColor(c["deep"]))
-            p.drawPolygon(poly((W * .34 + 1, 9), (W * .74, 9), (W * .74 - 4, 19), (W * .34 - 3, 19)))
+            p.drawRoundedRect(QRectF(W * .32 + 10, 8, W * .36, 10), 5, 5)
             for i, a in enumerate(identity.ansi(t)[1:7]):
                 p.fillRect(QRectF(8 + i * (W - 16) / 6, H - 13, (W - 16) / 6 - 2, 5), QColor(a))
         self.choose(v, "scheme", items, 6 if self.wide else 4, 40, paint)

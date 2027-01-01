@@ -107,12 +107,11 @@ PlasmoidItem {
         Plate {
             anchors.centerIn: parent
             visible: root.cfg.face !== "bare"
-            width: Math.round(face.side * (root.cfg.face === "full" ? .96 : .74)); height: width; cut: width * .2
-            fill: root.cfg.face === "full" ? (face.hot ? Skin.line : Skin.accent) : face.hot ? Skin.deep : Skin.surface2; line: face.hot ? Skin.line : Skin.border; cutLine: root.cfg.face === "full" ? "#FFFFFF" : Skin.line
-        }
+            width: Math.round(face.side * (root.cfg.face === "full" ? .96 : .74)); height: width; size: "card"
+            fill: root.cfg.face === "full" ? (face.hot ? Skin.line : Skin.accent) : face.hot ? Skin.near : Skin.surface2; line: face.hot ? Skin.line : Skin.border}
         readonly property bool own: root.cfg.glyph.startsWith("/") || root.cfg.glyph.startsWith("file:")
         readonly property int pic: Math.round(side * (root.cfg.face === "bare" ? .66 : root.cfg.face === "full" ? .56 : .46))
-        Glyph { anchors.centerIn: parent; visible: !face.own; width: face.pic; height: width; name: root.cfg.glyph || "dots"; color: root.cfg.face === "full" ? "#FFFFFF" : face.hot ? Skin.seltext : Skin.text; hot: root.cfg.face === "full" ? "#FFFFFF" : Skin.line; scale: face.pressed ? .9 : 1 }
+        Glyph { anchors.centerIn: parent; visible: !face.own; width: face.pic; height: width; name: root.cfg.glyph || "dots"; color: root.cfg.face === "full" ? "#FFFFFF" : face.hot ? Skin.text : Skin.text; hot: root.cfg.face === "full" ? "#FFFFFF" : Skin.line; scale: face.pressed ? .9 : 1 }
         Image { anchors.centerIn: parent; visible: face.own; width: Math.round(face.side * .74); height: width; source: face.own ? (root.cfg.glyph.startsWith("/") ? "file://" : "") + root.cfg.glyph : ""; sourceSize: Qt.size(128, 128); fillMode: Image.PreserveAspectFit; smooth: true }
     }
 }

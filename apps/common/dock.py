@@ -12,7 +12,7 @@ sudosoc-dock - what is on the dock, and how the dock behaves.
                                       out of sight until the pointer touches
                                       the bottom edge in the middle
   sudosoc-dock size N                 height in pixels, 40 to 120
-  sudosoc-dock look KEY=VALUE...      shape=plate|round|flat|line|bare
+  sudosoc-dock look KEY=VALUE...      shape=round|pill|flat|line|bare
                                       tint=theme|ink|deep|blood   solid=0..100
                                       mark=line|frame|block|none  (what runs)
                                       side=left|middle|right      float=yes|no
@@ -105,10 +105,10 @@ def size(n):
 # ------------------------------------------------------------ how it looks
 
 STYLE = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "sudosoc/dock.json"
-PLAIN = {"shape": "plate", "tint": "theme", "solid": 94, "mark": "line"}
+PLAIN = {"shape": "round", "tint": "theme", "solid": 74, "mark": "line"}
 STAND = {"side": "middle", "float": True, "wide": False, "gap": 1}
-CAN = {"shape": ("plate", "round", "flat", "line", "bare"), "tint": ("theme", "ink", "deep", "blood"), "mark": ("line", "frame", "block", "none"), "side": ("left", "middle", "right")}
-DRAWER = {"glyph": "dots", "face": "plate", "behind": "dim", "body": "solid", "fill": False, "open": "folders", "motion": "stretch", "icon": 56, "wide": 1120, "tall": 680, "often": True, "tools": True}
+CAN = {"shape": ("round", "pill", "flat", "line", "bare"), "tint": ("theme", "ink", "deep", "blood"), "mark": ("line", "frame", "block", "none"), "side": ("left", "middle", "right")}
+DRAWER = {"glyph": "dots", "face": "plate", "behind": "dim", "body": "glass", "fill": False, "open": "folders", "motion": "stretch", "icon": 56, "wide": 1120, "tall": 680, "often": True, "tools": True}
 DRAWER_CAN = {"face": ("plate", "bare", "full"), "behind": ("dim", "blur", "deep", "clear"), "body": ("solid", "glass", "frost"), "open": ("folders", "all"), "motion": ("stretch", "rise", "none"), "icon": range(40, 97), "wide": range(640, 2401), "tall": range(420, 1501)}
 
 
@@ -117,7 +117,8 @@ def style():
         d = json.loads(STYLE.read_text())
     except (OSError, ValueError):
         d = {}
-    return {k: d.get(k, v) for k, v in PLAIN.items()}
+    d = {k: d.get(k, v) for k, v in PLAIN.items()}
+    return d if d["shape"] in CAN["shape"] else {**d, "shape": "round"}     # a plate, up to 0.13
 
 
 def restyle(tell=True, **new):
@@ -211,8 +212,7 @@ def draw_button(d=None):
     if not icon.startswith("/"):
         full, bare = d["face"] == "full", d["face"] == "bare"
         a, h = ("#FFFFFF", "#FFFFFF") if full else (c["text"], c["line"])
-        plate = "" if bare else (f'<path d="M15,5 H59 V49 L49,59 H5 V15 Z" fill="{c["accent"] if full else c["surface2"]}" stroke="{c["line"] if full else c["border"]}" stroke-width="1.2"/>'
-                                 f'<path d="M5,15 L15,5 M49,59 L59,49" stroke="{"#FFFFFF" if full else c["line"]}" stroke-width="2.4"/>')
+        plate = "" if bare else (f'<rect x="5" y="5" width="54" height="54" rx="15" fill="{c["accent"] if full else c["surface2"]}" stroke="{c["line"] if full else c["border"]}" stroke-width="1.2"/>')
         k = 2.2 if bare else 1.55
         svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">{plate}'
                f'<g transform="translate({32 - 12 * k:g} {32 - 12 * k:g}) scale({k})">{skin.glyph_svg(icon, a, h)}</g></svg>\n')

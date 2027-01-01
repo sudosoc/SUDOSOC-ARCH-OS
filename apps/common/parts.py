@@ -1,10 +1,10 @@
 """The pieces the pages are built from."""
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPolygonF
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPolygonF
 from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QSlider,
                              QPushButton, QSizePolicy, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
-from sudosoc_skin import PAL, Card, glyph, head_font, muted, plate_path
+from sudosoc_skin import PAL, Card, glyph, head_font, muted, pane
 
 TONE = {"ok": "success", "warn": "warning", "bad": "error", "off": "muted", "": "text"}
 
@@ -82,7 +82,7 @@ class Tap(QFrame):
         f.setAlphaF(.55 if hot else .5)
         p.setBrush(f)
         p.setPen(QPen(QColor(PAL["line" if hot else "border"]), 1.2))
-        p.drawPolygon(plate_path(self.width(), self.height(), 10))
+        p.drawPath(pane(self.width(), self.height(), "button"))
         p.end()
 
 
@@ -192,7 +192,7 @@ class Dot(QWidget):
         f.setAlphaF(.22)
         p.setBrush(f)
         p.setPen(QPen(c, 1.2))
-        p.drawPolygon(plate_path(26, 26, 6))
+        p.drawPath(pane(26, 26, 6))
         p.setPen(QPen(c, 2.4))
         P = QPointF
         if self.tone == "ok":
@@ -235,7 +235,7 @@ def table(rows):
 
 
 class TileArt(QStyledItemDelegate):
-    """Pictures in a grid: a cut plate, a name, and the red edge on the
+    """Pictures in a grid: round, a name, and the red edge on the
     one that is in use."""
 
     def __init__(self, size, draw):
@@ -250,9 +250,7 @@ class TileArt(QStyledItemDelegate):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.size.width(), self.size.height()
         p.translate(o.rect.x() + 6, o.rect.y() + 6)
-        poly = plate_path(w, h, 12)
-        clip = QPainterPath()
-        clip.addPolygon(poly)
+        clip = pane(w, h, "card")
         p.save()
         p.setClipPath(clip)
         self.draw(p, w, h, ix.data(Qt.ItemDataRole.UserRole))
@@ -261,7 +259,7 @@ class TileArt(QStyledItemDelegate):
         hot = bool(o.state & QStyle.StateFlag.State_MouseOver)
         p.setPen(QPen(QColor(PAL["line"] if on else PAL["muted"] if hot else PAL["border"]), 2.4 if on else 1.2))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPolygon(poly)
+        p.drawPath(clip)
         p.setPen(QColor(PAL["text"] if on or hot else PAL["muted"]))
         p.setFont(head_font(10.5))
         p.drawText(QRectF(2, h + 6, w, 24), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, ix.data())

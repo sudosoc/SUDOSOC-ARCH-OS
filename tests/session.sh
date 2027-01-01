@@ -31,7 +31,7 @@ differs() { python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat
 sudosoc-dock >"$out/dock.txt"; say $? "The dock answers"
 sudosoc-bar | grep -q "lamp *yes"; say $? "The lamp is on the bar"
 sudosoc-bar set clock=right && sudosoc-bar | grep -q "clock *right" && sudosoc-bar reset && sudosoc-bar | grep -q "clock *middle"; say $? "The bar can be changed"
-/tmp/pointer 1720 16 click; sleep 4; shot 1b-bar; /tmp/pointer 953 400 click; sleep 1
+/tmp/pointer 1690 26 click; sleep 4; shot 1b-bar; /tmp/pointer 953 400 click; sleep 1
 sudosoc-dock hide auto; say $? "It takes a new way of hiding"; sleep 5; shot 2-hidden; differs 1-desktop 2-hidden; say $? "The dock hides"
 # Down to the edge and no further than a virtual machine would let it: three
 # pixels short of the last row.
@@ -41,7 +41,7 @@ sudosoc-dock hide auto; say $? "It takes a new way of hiding"; sleep 5; shot 2-h
 /tmp/pointer 953 1040 953 700 953 400; sleep 5; shot 4-left; differs 3-called 4-left; say $? "It goes again when the pointer leaves"
 /tmp/pointer 200 1000 200 1052; sleep 1.5; shot 5-corner; ! differs 4-left 5-corner; say $? "The corner does not call it"
 sudosoc-dock hide behind; /tmp/pointer 953 400; sleep 1
-/tmp/pointer 28 16 click; sleep 4; shot 6-menu; /tmp/pointer 110 214 click; sleep 2; shot 7-menu-tools; /tmp/pointer 1700 700 click; sleep 1
+/tmp/pointer 46 26 click; sleep 4; shot 6-menu; /tmp/pointer 110 214 click; sleep 2; shot 7-menu-tools; /tmp/pointer 1700 700 click; sleep 1
 # The programs button: the first red thing along the middle of the dock.
 sudosoc-dock hide always; sleep 2; shot 7a-dock
 at="$(python3 -c 'import sys; from PIL import Image; i = Image.open(sys.argv[1]).convert("RGB"); print(next(x for x in range(500, 1400) if (lambda c: c[0] > 130 and c[1] < 60)(i.getpixel((x, 1014)))))' "$out/7a-dock.png")"
@@ -67,16 +67,17 @@ sudosoc-dock upgrade --once; sleep 2; pkill plasmashell; sleep 2; plasmashell >>
 /tmp/pointer 953 400; shot 23-before; notify-send -a "A test" -i sudosoc-glyph-shield "Something finished" "With a line of text"; sleep 2; shot 23a-popup; 
 corner() { python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat; x = int(sys.argv[3]); a, b = (Image.open(f).convert("L").crop((x, 46, x + 380, 130)) for f in sys.argv[1:3]); sys.exit(ImageStat.Stat(ImageChops.difference(a, b)).mean[0] < 2)' "$out/23-before.png" "$out/23a-popup.png" "$1"; }
 corner 1500; say $? "What is said is shown at the top right"; ! corner 0; say $? "and only there"; sleep 6
-cx="$(python3 -c 'import sys; print(1906 - 24)')"; /tmp/pointer "$cx" 16 click; sleep 3; shot 23-notes; seen 1-desktop 23-notes 1; say $? "The notification centre opens"; /tmp/pointer 60 500 click; sleep 1
-/tmp/pointer "$((cx - 58))" 16 click; sleep 4; shot 24-control; /tmp/pointer 60 500 click; sleep 1
+cx="$(python3 -c 'import sys; print(1920 - 35)')"; /tmp/pointer "$cx" 26 click; sleep 3; shot 23-notes; seen 1-desktop 23-notes 1; say $? "The notification centre opens"; /tmp/pointer 60 500 click; sleep 1
+/tmp/pointer "$((cx - 46))" 26 click; sleep 4; shot 24-control; /tmp/pointer 60 500 click; sleep 1
 /tmp/pointer 500 300 down 900 600 wait 300; shot 25-band; /tmp/pointer 900 600 up; seen 1-desktop 25-band .5; say $? "Dragging on the desktop draws our box"
-/tmp/pointer 28 16 wait 1800; shot 26-hint-bar
-/tmp/pointer 28 16 click; sleep 3; /tmp/pointer 28 300 wait 200 keys 31 keys 46 keys 30 keys 49 keys 57 keys 25 keys 24 keys 19 keys 20; sleep 5; shot 27-search; /tmp/pointer 1800 900 click; sleep 1
+/tmp/pointer 46 26 wait 1800; shot 26-hint-bar
+/tmp/pointer 46 26 click; sleep 3; /tmp/pointer 28 300 wait 200 keys 31 keys 46 keys 30 keys 49 keys 57 keys 25 keys 24 keys 19 keys 20; sleep 5; shot 27-search; /tmp/pointer 1800 900 click; sleep 1
 sudosoc-theme light; sleep 12; shot 28-day; sudosoc-settings Themes; sleep 8; shot 29-day-settings; pkill -f "sudosoc_setting[s].py"; dolphin ~ >/dev/null 2>&1 & sleep 7; shot 30-day-files; pkill dolphin; sudosoc-theme dark; sleep 12
-python3 -c 'import sys; from PIL import Image, ImageStat; m = [ImageStat.Stat(Image.open(f).convert("L").crop((300, 0, 700, 28))).mean[0] for f in sys.argv[1:]]; print("  ", m); sys.exit(not m[0] < 60 < 150 < m[1])' "$out/1-desktop.png" "$out/28-day.png"; say $? "By day the bar is light"
+python3 -c 'import sys; from PIL import Image, ImageStat; m = [ImageStat.Stat(Image.open(f).convert("L").crop((300, 16, 700, 38))).mean[0] for f in sys.argv[1:]]; print("  ", m); sys.exit(not m[0] < 60 < 150 < m[1])' "$out/1-desktop.png" "$out/28-day.png"; say $? "By day the bar is light"
 mkdir -p ~/peek; cp /tmp/day/photo.jpg /tmp/day/note.pdf ~/peek 2>/dev/null; dolphin --select ~/peek/photo.jpg >/dev/null 2>&1 & sleep 8; /tmp/pointer 953 1020 keys 57; sleep 5; shot 31-preview; pgrep -f "[p]review.py" >/dev/null || pgrep -f "sudosoc-previe[w]" >/dev/null; say $? "Space in the file manager shows the file"; pkill -f "previe[w]"; pkill dolphin
 sleep 1; pkill -f "monitor/[m]onitor.py"; grep -A6 Traceback ~/.local/state/sudosoc/monitor.log && say 1 "The monitor reports no errors"
-sudosoc-settings "Window behaviour"; sleep 8; shot 8-settings; pkill -f sudosoc_settings.py
+sudosoc-settings Appearance; sleep 7; shot 8a-appearance; sudosoc-settings "Window behaviour"; sleep 8; shot 8-settings; pkill -f sudosoc_settings.py
+grep -q "library=sudosoc-frame" ~/.config/kwinrc && grep -q sudosoc-frame "/proc/$(pgrep -xo kwin_wayland)/maps"; say $? "Windows have our frame"
 sudosoc-arsenal wireshark; sleep 9; shot 9-arsenal; pkill -f arsenal.py
 sudosoc-terminal -w /usr/share; sleep 6; shot 10-terminal
 there="$(for p in $(pgrep -u "$UID" -x bash); do readlink "/proc/$p/cwd"; done)"      # some may have ended by now

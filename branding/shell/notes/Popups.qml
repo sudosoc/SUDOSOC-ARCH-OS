@@ -23,8 +23,8 @@ Window {
     LayerShell.Window.scope: "notification"
     LayerShell.Window.layer: LayerShell.Window.LayerOverlay
     LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorRight
-    LayerShell.Window.margins.top: 12
-    LayerShell.Window.margins.right: 12
+    LayerShell.Window.margins.top: Skin.edge
+    LayerShell.Window.margins.right: Skin.edge
     LayerShell.Window.exclusionZone: 0
     LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityOnDemand
 
@@ -44,7 +44,7 @@ Window {
     Column {
         id: stack
         width: parent.width; spacing: 8
-        move: Transition { NumberAnimation { property: "y"; duration: 160; easing.type: Easing.OutCubic } }
+        move: Transition { NumberAnimation { property: "y"; duration: Skin.quick; easing.type: Easing.OutCubic } }
         Repeater {
             id: rows
             model: news
@@ -64,8 +64,8 @@ Window {
                 Component.onCompleted: { news.stopTimeout(at()); news.playSoundHint(at()); come.start() }
                 ParallelAnimation {
                     id: come
-                    NumberAnimation { target: card; property: "x"; from: 60; to: 0; duration: 210; easing.type: Easing.OutCubic }
-                    NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 160 }
+                    NumberAnimation { target: card; property: "x"; from: 60; to: 0; duration: Skin.calm; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: Skin.quick }
                 }
                 NumberAnimation {
                     id: wait
@@ -79,7 +79,7 @@ Window {
 
                 Plate {
                     id: card
-                    width: parent.width; height: parent.height; cut: 12; fill: Qt.alpha(Skin.surface, .97); line: one.urgent ? Skin.error : Skin.border
+                    width: parent.width; height: parent.height; size: "window"; fill: Qt.alpha(Skin.surface, .97); line: one.urgent ? Skin.error : Skin.border
                     HoverHandler { id: hold }
                     MouseArea {
                         id: hit
@@ -93,7 +93,7 @@ Window {
                         }
                     }
                     // how long it stays, and how far a job is
-                    Rectangle { x: 1; anchors.bottom: parent.bottom; anchors.bottomMargin: 1; height: 2; width: (parent.width - 14) * (one.works ? Math.max(0, one.model.percentage || 0) / 100 : one.time ? one.rest : 0); color: one.works ? Skin.line : Skin.border }
+                    Rectangle { x: Skin.rw; anchors.bottom: parent.bottom; anchors.bottomMargin: 4; height: 3; radius: 1.5; width: (parent.width - 2 * Skin.rw) * (one.works ? Math.max(0, one.model.percentage || 0) / 100 : one.time ? one.rest : 0); color: one.works ? Skin.accent : Skin.border }
                     ColumnLayout {
                         id: body
                         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 16; rightMargin: 12; topMargin: 12 }
@@ -101,8 +101,8 @@ Window {
                         RowLayout {
                             spacing: 8
                             Kirigami.Icon { source: one.model.applicationIconName || (typeof one.model.iconName === "string" && one.model.iconName) || "sudosoc-glyph-bell"; implicitWidth: 18; implicitHeight: 18 }
-                            Text { Layout.fillWidth: true; text: (one.model.applicationName || "SUDOSOC") + (one.model.originName ? "  /  " + one.model.originName : ""); textFormat: Text.PlainText; elide: Text.ElideRight; color: Skin.muted; font.family: Skin.body; font.pixelSize: 12 }
-                            Text { visible: one.works; text: (one.model.percentage || 0) + " %"; color: Skin.text; font.family: Skin.head; font.pixelSize: 13 }
+                            Text { Layout.fillWidth: true; text: (one.model.applicationName || "SUDOSOC") + (one.model.originName ? "  /  " + one.model.originName : ""); textFormat: Text.PlainText; elide: Text.ElideRight; color: Skin.muted; font.family: Skin.body; font.pixelSize: Skin.small }
+                            Text { visible: one.works; text: (one.model.percentage || 0) + " %"; color: Skin.text; font.family: Skin.head; font.pixelSize: Skin.small }
                             Key { visible: one.works && one.model.suspendable; glyph: one.model.jobState === Nm.Notifications.JobStateSuspended ? "play" : "pause"; says: one.model.jobState === Nm.Notifications.JobStateSuspended ? "Go on" : "Pause"; onClicked: one.model.jobState === Nm.Notifications.JobStateSuspended ? news.resumeJob(one.at()) : news.suspendJob(one.at()) }
                             Key { visible: one.works; glyph: "up"; says: "Out of the way, into the centre"; onClicked: one.model.dismissed = true }
                             Key { glyph: one.works && one.model.killable ? "stop" : "cancel"; says: one.works && one.model.killable ? "Stop it" : "Clear"; onClicked: one.works && one.model.killable ? news.killJob(one.at()) : news.close(one.at()) }
@@ -112,10 +112,10 @@ Window {
                             Kirigami.Icon { readonly property var pic: one.model.image; visible: valid && !!pic; source: pic; implicitWidth: 48; implicitHeight: 48; Layout.alignment: Qt.AlignTop }
                             ColumnLayout {
                                 spacing: 2
-                                Text { Layout.fillWidth: true; visible: text !== ""; text: one.model.summary || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; color: Skin.text; font.family: Skin.head; font.pixelSize: 15; font.weight: Font.Medium }
+                                Text { Layout.fillWidth: true; visible: text !== ""; text: one.model.summary || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; color: Skin.text; font.family: Skin.head; font.pixelSize: Skin.word; font.weight: Font.Medium }
                                 Text {
                                     Layout.fillWidth: true; visible: text !== ""; wrapMode: Text.Wrap; maximumLineCount: 5; elide: Text.ElideRight; textFormat: Text.PlainText
-                                    color: Skin.text; opacity: .85; font.family: Skin.body; font.pixelSize: 13
+                                    color: Skin.text; opacity: .85; font.family: Skin.body; font.pixelSize: Skin.small
                                     text: one.plain(one.model.body || one.model.jobError && String(one.model.jobDetails && one.model.jobDetails.text || "") || (one.works && one.model.jobDetails ? one.model.jobDetails.text : ""))
                                 }
                             }
@@ -124,8 +124,8 @@ Window {
                             visible: one.model.hasReplyAction === true; Layout.topMargin: 4; spacing: 6
                             C.TextField {
                                 id: answer
-                                Layout.fillWidth: true; implicitWidth: 120; implicitHeight: 32; color: Skin.text; placeholderText: one.model.replyPlaceholderText || "Answer"; placeholderTextColor: Skin.muted; font.family: Skin.body; font.pixelSize: 13
-                                background: Plate { cut: 6; fill: Skin.bg; line: answer.activeFocus ? Skin.line : Skin.border }
+                                Layout.fillWidth: true; implicitWidth: 120; implicitHeight: 32; color: Skin.text; placeholderText: one.model.replyPlaceholderText || "Answer"; placeholderTextColor: Skin.muted; font.family: Skin.body; font.pixelSize: Skin.small
+                                background: Plate { size: "button"; fill: Skin.bg; line: answer.activeFocus ? Skin.line : Skin.border }
                                 onAccepted: if (text) news.reply(one.at(), text, Nm.Notifications.Close)
                             }
                             Act { text: one.model.replySubmitButtonText || "Send"; onClicked: answer.accepted() }
@@ -148,8 +148,8 @@ Window {
         property string says
         implicitWidth: 24; implicitHeight: 24; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
         Accessible.role: Accessible.Button; Accessible.name: says
-        Rectangle { anchors.fill: parent; color: Skin.deep; opacity: ky.containsMouse ? 1 : 0 }
-        Glyph { anchors.centerIn: parent; width: 13; height: 13; name: ky.glyph; color: ky.containsMouse ? Skin.seltext : Skin.muted }
+        Rectangle { anchors.fill: parent; radius: Skin.rb; color: Skin.near; opacity: ky.containsMouse ? 1 : 0 }
+        Glyph { anchors.centerIn: parent; width: 13; height: 13; name: ky.glyph; color: ky.containsMouse ? Skin.text : Skin.muted }
         Hint { text: ky.says; visible: ky.containsMouse }
     }
     component Act: MouseArea {
@@ -157,7 +157,7 @@ Window {
         property string text
         implicitWidth: lb.implicitWidth + 26; implicitHeight: 30; width: implicitWidth; height: implicitHeight; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
         Accessible.role: Accessible.Button; Accessible.name: text
-        Plate { anchors.fill: parent; cut: 6; fill: ac.containsMouse ? Skin.deep : Skin.surface2; line: ac.containsMouse ? Skin.line : Skin.border }
-        Text { id: lb; anchors.centerIn: parent; text: ac.text; textFormat: Text.PlainText; color: ac.containsMouse ? Skin.seltext : Skin.text; font.family: Skin.head; font.pixelSize: 13 }
+        Plate { anchors.fill: parent; size: "button"; fill: ac.containsMouse ? Skin.near : Skin.surface2; line: ac.containsMouse ? Skin.rim : Skin.border }
+        Text { id: lb; anchors.centerIn: parent; text: ac.text; textFormat: Text.PlainText; color: Skin.text; font.family: Skin.head; font.pixelSize: Skin.small }
     }
 }

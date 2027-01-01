@@ -4,13 +4,13 @@ SUDOSOC Settings - the one place the system is configured from.
 
   sudosoc-settings [tab, section, or panel name]
 
-Our own pages and Plasma's panels in one window: sections down the side,
-tabs across the top and, where there are many, a second row under them.
-Our pages drive the commands a terminal has, so the two
+Our own pages and Plasma's panels in one window: sections down the side, a
+page of cards for each, and behind a card the page itself. Our pages drive the commands a terminal has, so the two
 cannot disagree. A second start hands its request to the window that is
 already open.
 
   panels.py   Plasma's panels, loaded into this window
+  index.py    the page of cards a section opens on
   pages/      the list of sections, and one file per page of ours
   ../common   what Arsenal uses too: system.py asks the machine and tells it,
               never waiting; parts.py is cards, tiles and rows
@@ -26,9 +26,10 @@ sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent / "common")]
 from PyQt6.QtCore import QProcess, QSize, Qt, QTimer  # noqa: E402
 from PyQt6.QtGui import QIcon, QKeySequence, QShortcut  # noqa: E402
 from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,  # noqa: E402
-                             QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget, QTabBar, QVBoxLayout, QWidget)
+                             QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 import sudosoc_skin as skin  # noqa: E402
+from index import Index  # noqa: E402
 
 APP = "Settings"
 KEY = Qt.ItemDataRole.UserRole
@@ -48,7 +49,7 @@ class Settings(QWidget):
         self.resize(1240, 820)
         self.setMinimumSize(900, 580)
         self.runner = system.Runner()
-        self.pages, self.last, self.here = {}, {}, (None, None)       # built pages; last tab of each section; now
+        self.pages, self.here = {}, (None, None)       # built pages; section and page now
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -62,6 +63,7 @@ class Settings(QWidget):
         self.runner.line.connect(self.log.appendPlainText)
         self.runner.finished.connect(self._finished)
         QShortcut(QKeySequence.StandardKey.Find, self, self.find.setFocus)
+        QShortcut(QKeySequence.StandardKey.Back, self, self.up)
         QShortcut(QKeySequence("Ctrl+Tab"), self, lambda: self.step(1))
         QShortcut(QKeySequence("Ctrl+Shift+Tab"), self, lambda: self.step(-1))
         self.go("Overview")
@@ -73,7 +75,7 @@ class Settings(QWidget):
         side = QFrame()
         side.setFixedWidth(248)
         side.setObjectName("side")
-        side.setStyleSheet(f"QFrame#side{{background:{PAL['bg']};border:none;border-right:1px solid {PAL['border']};}}")
+        side.setStyleSheet(f"QFrame#side{{background:transparent;border:none;border-right:1px solid {PAL['border']};}}")
         v = QVBoxLayout(side)
         v.setContentsMargins(12, 16, 12, 12)
         v.setSpacing(12)
@@ -95,7 +97,8 @@ class Settings(QWidget):
         self.nav = QListWidget()
         self.nav.setFrameShape(QFrame.Shape.NoFrame)
         self.nav.setStyleSheet("QListWidget{background:transparent;}")
-        self.nav.setIconSize(QSize(28, 28))
+        self.nav.setIconSize(QSize(24, 24))
+        self.nav.setSpacing(1)
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.nav.itemClicked.connect(self._pick)
         self.nav.itemActivated.connect(self._pick)
@@ -107,8 +110,8 @@ class Settings(QWidget):
     def _item(self, name, icon, key):
         it = QListWidgetItem(QIcon.fromTheme(icon), name)
         it.setData(KEY, key)
-        it.setSizeHint(QSize(0, 46))
-        it.setFont(skin.head_font(11))
+        it.setSizeHint(QSize(0, 40))
+        it.setFont(skin.head_font(10.5, skin.QFont.Weight.Medium))
         self.nav.addItem(it)
         return it
 
@@ -162,125 +165,67 @@ class Settings(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
         head = QWidget()
-        head.setObjectName("head")
-        head.setStyleSheet(f"QWidget#head{{background:{skin.PAL['bg']};border-bottom:1px solid {skin.PAL['border']};}}")
-        hv = QVBoxLayout(head)
-        hv.setContentsMargins(24, 16, 24, 0)
-        hv.setSpacing(10)
-        h = QHBoxLayout()
+        h = QHBoxLayout(head)
+        h.setContentsMargins(24, 18, 24, 6)
         h.setSpacing(14)
+        self.back = QPushButton()
+        self.back.setIcon(skin.glyph("left", 18))
+        self.back.setFixedSize(40, 40)
+        self.back.setAutoDefault(False)
+        self.back.setAccessibleName("Back")
+        self.back.clicked.connect(self.up)
+        h.addWidget(self.back)
         self.h_icon = QLabel()
-        self.h_icon.setFixedSize(44, 44)
+        self.h_icon.setFixedSize(40, 40)
         h.addWidget(self.h_icon)
         tv = QVBoxLayout()
         tv.setSpacing(0)
         self.h_title = QLabel()
-        self.h_title.setFont(skin.head_font(18))
+        self.h_title.setFont(skin.head_font(17))
         self.h_about = skin.muted("")
         tv.addWidget(self.h_title)
         tv.addWidget(self.h_about)
         h.addLayout(tv, 1)
-        hv.addLayout(h)
-        self.tabs = QTabBar()
-        self.tabs.setDrawBase(False)
-        self.tabs.setExpanding(False)
-        self.tabs.setUsesScrollButtons(True)
-        self.tabs.setElideMode(Qt.TextElideMode.ElideNone)
-        self.tabs.setFont(skin.head_font(10.5))
-        self.tabs.currentChanged.connect(self._tab)
-        hv.addWidget(self.tabs)
         v.addWidget(head)
-        # The second row, for sections whose tabs come in groups.
-        P = skin.PAL
-        self.subs = QTabBar()
-        self.subs.setDrawBase(False)
-        self.subs.setExpanding(False)
-        self.subs.setUsesScrollButtons(True)
-        self.subs.setElideMode(Qt.TextElideMode.ElideNone)
-        self.subs.setFont(skin.head_font(10))
-        self.subs.setStyleSheet(
-            f"QTabBar{{background:transparent;}} QTabBar::tab{{padding:6px 14px;margin:0 6px 0 0;color:{P['muted']};background:transparent;border:1px solid {P['border']};}}"
-            f"QTabBar::tab:hover{{color:{P['text']};border-color:{P['muted']};}} QTabBar::tab:selected{{color:{P['seltext']};background:{P['sel']};border-color:{P['sel']};border-left:3px solid {P['line']};}}")
-        self.subs.currentChanged.connect(self._sub)
-        self.sub_row = QWidget()
-        self.sub_row.setObjectName("subrow")
-        self.sub_row.setStyleSheet(f"QWidget#subrow{{border-bottom:1px solid {P['border']};}}")
-        sv = QHBoxLayout(self.sub_row)
-        sv.setContentsMargins(24, 10, 24, 10)
-        sv.addWidget(self.subs, 1)
-        v.addWidget(self.sub_row)
         self.stack = QStackedWidget()
+        self.wait = skin.muted("")
+        self.wait.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.stack.addWidget(self.wait)
         v.addWidget(self.stack, 1)
         return w
 
     def section(self, name):
         return next(s for s in self.sections if s.title == name)
 
-    @staticmethod
-    def group(s, t):
-        """Which group of its section a tab is in: (its number, its tabs)."""
-        return next(((i, ts) for i, (_, ts) in enumerate(s.groups) if t in ts), (0, s.tabs))
-
-    def _tab(self, i):
-        s = self.section(self.here[0])
-        if s.groups:
-            if 0 <= i < len(s.groups):
-                name, ts = s.groups[i]
-                t = next((t for t in ts if t.title == self.last.get((s.title, name))), ts[0])
-                self._try(s, t)
-        elif 0 <= i < len(s.tabs):
-            self._try(s, s.tabs[i])
-
-    def _sub(self, i):
-        s = self.section(self.here[0])
-        ts = self.group(s, self.current())[1]
-        if 0 <= i < len(ts):
-            self._try(s, ts[i])
-
     def current(self):
+        """The page one is on, or None on the cards of a section."""
         s = self.section(self.here[0])
-        return next(t for t in s.tabs if t.title == self.here[1])
+        return next((t for t in s.tabs if t.title == self.here[1]), None)
 
-    def _try(self, s, t):
-        if t.title != self.here[1] and not self.go(t.title, s.title):
-            self._rows(s, self.current(), False)        # stayed: put the bars back
-
-    def _rows(self, s, t, fresh):
-        """Both rows of tabs, showing where we are."""
-        i, ts = self.group(s, t)
-        top = [n for n, _ in s.groups] or [x.title for x in s.tabs]
-        for bar, names, at in ((self.tabs, top, i if s.groups else ts.index(t)), (self.subs, [x.title for x in ts] if s.groups else [], ts.index(t) if s.groups else -1)):
-            bar.blockSignals(True)
-            if fresh or [bar.tabText(k) for k in range(bar.count())] != names:
-                while bar.count():
-                    bar.removeTab(0)
-                for n in names:
-                    bar.addTab(n)
-            bar.setCurrentIndex(at)
-            bar.blockSignals(False)
-        self.tabs.setVisible(len(top) > 1)
-        self.sub_row.setVisible(self.subs.count() > 1)
+    def up(self):
+        """From a page to the cards it was behind."""
+        if self.here[1] is not None:
+            self._open(self.section(self.here[0]), None)
 
     def step(self, d):
         s = self.section(self.here[0])
-        at = s.tabs.index(self.current())
-        self._try(s, s.tabs[(at + d) % len(s.tabs)])
+        t = self.current()
+        at = s.tabs.index(t) if t else -1 if d > 0 else 0
+        self._open(s, s.tabs[(at + d) % len(s.tabs)])
 
     def resolve(self, name, section=None):
-        """(section, tab) for a tab, a section or a panel name."""
+        """(section, page) for a page, a section or a panel name. The page is None
+        for a section, which then shows its cards, unless it has only one."""
         n = name.lower().removeprefix("systemsettings:").strip("/").removesuffix(".desktop").removesuffix("_x11")
         spots = [(s, t) for s in self.sections for t in s.tabs if section in (None, s.title)]
         for test in (lambda s, t: (t.kcm if isinstance(t, self.K) else getattr(t, "stands_for", "")).lower() == n, lambda s, t: t.title.lower() == n):
             for s, t in spots:
                 if test(s, t):
                     return s, t
+        from pages import WERE
         for s in self.sections:
-            for name, ts in s.groups:
-                if name.lower() == n:
-                    return s, ts[0]
-            if s.title.lower() == n and s.tabs:
-                last = self.last.get(s.title)
-                return s, next((t for t in s.tabs if t.title == last), s.tabs[0])
+            if s.title.lower() in (n, WERE.get(n, "").lower()):
+                return s, s.tabs[0] if len(s.tabs) == 1 else None
         return next(((s, t) for s, t in spots if t.title.lower().startswith(n)), None)
 
     def page(self, title):
@@ -288,17 +233,17 @@ class Settings(QWidget):
         return self._built(s, t)[0]
 
     def _built(self, s, t):
-        key = (s.title, t.title)
+        key = (s.title, t and t.title)
         if key not in self.pages:
-            if isinstance(t, self.K):
+            if t and isinstance(t, self.K):
                 page = self.panels.Panel(self, t.kcm)
                 self.stack.addWidget(page)
                 self.pages[key] = (page, page)
             else:
-                page = t(self)
+                page = t(self) if t else Index(self, s)
                 holder = QWidget()
                 hv = QVBoxLayout(holder)
-                hv.setContentsMargins(24, 20, 24, 24)
+                hv.setContentsMargins(24, 14, 24, 24)
                 hv.addWidget(page, 1)
                 sc = QScrollArea()
                 sc.setWidgetResizable(True)
@@ -327,7 +272,7 @@ class Settings(QWidget):
         name, _, part = name.partition("#")
         if not self._go(name, section):
             return False
-        page = self.pages[self.here][0]
+        page = self.pages.get(self.here, (None,))[0]
         if part and hasattr(page, "at"):
             page.at(part)
         return True
@@ -336,32 +281,46 @@ class Settings(QWidget):
         spot = self.resolve(name, section) or self.resolve(name)
         if not spot:
             return False
-        s, t = spot
-        if (s.title, t.title) == self.here:
+        return self._open(*spot)
+
+    def _open(self, s, t):
+        here = (s.title, t and t.title)
+        if here == self.here:
             return True
         if not self.leave():
             return False
-        fresh = s.title != self.here[0]
-        self.here = (s.title, t.title)
-        self.last[s.title] = t.title
-        if s.groups:
-            self.last[(s.title, s.groups[self.group(s, t)[0]][0])] = t.title
-        if fresh:
-            self.h_icon.setPixmap(QIcon.fromTheme(s.icon).pixmap(QSize(44, 44)))
-            self.h_title.setText(s.title)
-        self._rows(s, t, fresh)
-        self.h_about.setText(s.about if isinstance(t, self.K) else t.about)
+        self.here = here
+        alone = len(s.tabs) == 1
+        self.back.setVisible(t is not None and not alone)
+        self.h_icon.setVisible(t is None or alone)
+        self.h_icon.setPixmap(QIcon.fromTheme(s.icon).pixmap(QSize(40, 40)))
+        self.h_title.setText(s.title if t is None or alone else t.title)
+        self.h_about.setText(s.about if t is None else self.panels.describe(t.kcm)[1] or s.about if isinstance(t, self.K) else t.about)
+        if t is not None and isinstance(t, self.K) and here not in self.pages:
+            # One of Plasma's takes a moment to load: what was clicked is seen first.
+            self.wait.setText(f"Opening {t.title}...")
+            self.stack.setCurrentWidget(self.wait)
+            self._mark(s)
+            self.stack.repaint()
+            QTimer.singleShot(30, lambda: self.here == here and self._show(s, t))
+            return True
+        self._mark(s)
+        self._show(s, t)
+        return True
+
+    def _show(self, s, t):
         page, w = self._built(s, t)
         self.stack.setCurrentWidget(w)
         page.shown()
+
+    def _mark(self, s):
         if not self.find.text():
             self.nav.blockSignals(True)
             for i in range(self.nav.count()):
                 if self.nav.item(i).data(KEY) == (s.title, None):
                     self.nav.setCurrentRow(i)
-                    QTimer.singleShot(120, lambda: self.nav.currentItem() and self.nav.scrollToItem(self.nav.currentItem(), self.nav.ScrollHint.PositionAtCenter))
+                    self.nav.scrollToItem(self.nav.item(i))
             self.nav.blockSignals(False)
-        return True
 
     def dirty(self):
         return bool(getattr(self.pages.get(self.here, (None,))[0], "dirty", False))
@@ -383,7 +342,7 @@ class Settings(QWidget):
         v.addWidget(self.pulse)
         bar = QWidget()
         bar.setObjectName("bar")
-        bar.setStyleSheet(f"QWidget#bar{{background:{PAL['bg']};}}")
+        bar.setStyleSheet("QWidget#bar{background:transparent;}")
         h = QHBoxLayout(bar)
         h.setContentsMargins(20, 6, 12, 6)
         self.now = QLabel("Ready")
@@ -461,7 +420,7 @@ def main():
     skin.dress(app)
     w = Settings()
     skin.listen("settings", w, w.go)
-    skin.follow(w, lambda: [w.here[1]])
+    skin.follow(w, lambda: [w.here[1] or w.here[0]])
     if want and not w.go(want):
         w.find.setText(want)
     w.show()

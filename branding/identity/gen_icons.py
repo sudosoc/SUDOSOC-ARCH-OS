@@ -97,7 +97,7 @@ def folder(k, subject=None, tint=None, plain=None):
 
 def sheet(k, glyph, ink, label=""):
     s = (k.under(rx=20) + k.p("M11,3 H42 L54,15 V59 H11 Z", "W", k.edge, 1.2) + k.p("M42,3 L54,15 H42 Z", ink)
-         + k.g(glyph, 19, 12.5 if label else 18, 27, ink) + k.p("M11,42 H54 V54 L49,59 H11 Z", ink))
+         + k.g(glyph, 19, 12.5 if label else 18, 27, ink) + k.p("M11,42 H54 V54 A5,5 0 0 1 49,59 H16 A5,5 0 0 1 11,54 Z", ink))
     if label:
         s += (f'<text x="32.5" y="54.6" text-anchor="middle" font-family="Chakra Petch,sans-serif" font-weight="700" '
               f'font-size="{12.5 if len(label) < 4 else 10.5}" letter-spacing=".6" fill="#FFFFFF">{label}</text>')
@@ -171,8 +171,8 @@ def main():
     for n in ("sudosoc-app", "start-here", "start-here-kde", "start-here-kde-plasma", "sudosoc", "distributor-logo", "distributor-logo-archlinux", "archlinux-logo", "kde"):
         write(d / f"apps/{n}.svg", f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 -60 1440 1440">{plate}</svg>\n')
     # the button of the drawer: apps/common/dock.py draws the others like it
-    write(d / "apps/sudosoc-drawer.svg", f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M15,5 H59 V49 L49,59 H5 V15 Z" fill="{c["surface2"]}" stroke="{c["border"]}" stroke-width="1.2"/>'
-          f'<path d="M5,15 L15,5 M49,59 L59,49" stroke="{c["line"]}" stroke-width="2.4"/><g transform="translate(13.4 13.4) scale(1.55)"><path fill="{c["text"]}" d="{OWN["dots"].split("|")[2]}"/><path fill="{c["line"]}" d="{OWN["dots"].split("|")[3]}"/></g></svg>\n')
+    write(d / "apps/sudosoc-drawer.svg", f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect x="5" y="5" width="54" height="54" rx="15" fill="{c["surface2"]}" stroke="{c["border"]}" stroke-width="1.2"/>'
+          f'<g transform="translate(13.4 13.4) scale(1.55)"><path fill="{c["text"]}" d="{OWN["dots"].split("|")[2]}"/><path fill="{c["line"]}" d="{OWN["dots"].split("|")[3]}"/></g></svg>\n')
     for fn, names in FOLDERS.items():
         for n in names.split():
             write(d / f"places/{n}.svg", folder(k, fn))

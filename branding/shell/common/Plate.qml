@@ -1,38 +1,23 @@
 import QtQuick
-import QtQuick.Shapes
 import "skin.js" as Skin
 
-// The plate: two opposite corners cut, and the cuts carry the red line.
-Shape {
+// The one surface: round at every corner, with a line of light on its edge.
+// size says which of the three corners it has: a window or popup, a card, or a
+// button and whatever else is that small.
+Rectangle {
     id: plate
-    property real cut: 14
+    property string size: "button"
     property color fill: Skin.surface
-    property color line: Skin.border
-    property color cutLine: Skin.line
-    property real lineWidth: 1
-    property bool slash: true
-    preferredRendererType: Shape.CurveRenderer
-
-    ShapePath {
-        fillColor: plate.fill
-        strokeColor: plate.line
-        strokeWidth: plate.lineWidth
-        joinStyle: ShapePath.MiterJoin
-        startX: plate.cut; startY: 0
-        PathLine { x: plate.width; y: 0 }
-        PathLine { x: plate.width; y: plate.height - plate.cut }
-        PathLine { x: plate.width - plate.cut; y: plate.height }
-        PathLine { x: 0; y: plate.height }
-        PathLine { x: 0; y: plate.cut }
-        PathLine { x: plate.cut; y: 0 }
-    }
-    ShapePath {
-        fillColor: "transparent"
-        strokeColor: plate.slash ? plate.cutLine : "transparent"
-        strokeWidth: plate.lineWidth + 0.6
-        startX: 0; startY: plate.cut
-        PathLine { x: plate.cut; y: 0 }
-        PathMove { x: plate.width - plate.cut; y: plate.height }
-        PathLine { x: plate.width; y: plate.height - plate.cut }
+    property color line: Skin.rim
+    property bool lit: true                  // the light along the top edge
+    radius: Math.min(height / 2, size === "window" ? Skin.rw : size === "card" ? Skin.rc : Skin.rb)
+    color: fill
+    border.color: line
+    Behavior on color { ColorAnimation { duration: Skin.quick } }
+    Behavior on border.color { ColorAnimation { duration: Skin.quick } }
+    Rectangle {
+        visible: plate.lit && plate.height > 20 && plate.border.color.a > 0
+        x: plate.radius; y: 1; width: Math.max(0, plate.width - 2 * plate.radius); height: 1
+        gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "transparent" } GradientStop { position: .5; color: "#2EFFFFFF" } GradientStop { position: 1; color: "transparent" } }
     }
 }

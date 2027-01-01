@@ -1,0 +1,4 @@
+{
+    "KPlugin": { "Name": "SUDOSOC", "Description": "Round glass around every window", "EnabledByDefault": false },
+    "org.kde.kdecoration3": { "blur": true, "themes": false }
+}

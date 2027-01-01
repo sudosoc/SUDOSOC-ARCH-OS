@@ -34,21 +34,21 @@ class Sheet:
             f'<rect width="{w}" height="{h}" fill="#000" fill-opacity="0"/>{body}</g>')
         self.y += h + 6
 
-    def box(self, name, m, fill, line=None, cut=0, corners="tl br", lw=1,
+    def box(self, name, m, fill, line=None, cut=0, corners="", lw=1,
             op=1.0, lop=1.0, center=None, mid=24, edge=None):
         """
         name    id prefix, e.g. "button-normal"
         m       margin: a number or (left, top, right, bottom)
-        cut     corner size; must fit inside the margins
+        cut     how round the corners are; must fit inside the margins
         center  id of the middle piece; Kvantum wants the bare name and
                 Plasma wants "<name>-center"
-        edge    {"left": (colour, width), ...} drawn over the border
+        edge    {"left": (colour, width), ...} in place of the border on that
+                side, between the corners when those are round
         """
         l, t, r, b = (m,) * 4 if isinstance(m, (int, float)) else m
-        cs = corners.split()
         edge = edge or {}
         x0, y0 = 4, self.y
-        W, H = l + mid + r, t + mid + b
+        H = t + mid + b
         out = []
 
         def piece(id_, x, y, w, h, body):
@@ -72,24 +72,26 @@ class Sheet:
 
         def corner(which, w, h):
             """Drawn as a top-left corner, then mirrored into place."""
-            k = min(cut, w, h) if which in cs else 0
+            k = min(cut, w, h)
             fx, fy = which[1] == "r", which[0] == "b"
-            P = lambda pts: [((w - x) if fx else x, (h - y) if fy else y) for x, y in pts]
-            s = _poly(P([(k, 0), (w, 0), (w, h), (0, h), (0, k)]), fill, op)
-            va = "bottom" if fy else "top"
-            ha = "right" if fx else "left"
+            va, ha = "bottom" if fy else "top", "right" if fx else "left"
             vc, vw = edge.get(va, (line, lw))
             hc, hw = edge.get(ha, (line, lw))
-            if vc and w > k:
-                s += _poly(P([(k, 0), (w, 0), (w, vw), (k, vw)]), vc, 1 if va in edge else lop)
-            if hc and h > k:
-                y = k if k else (vw if vc else 0)
-                s += _poly(P([(0, y), (hw, y), (hw, h), (0, h)]), hc, 1 if ha in edge else lop)
+            out, o = "", lambda x: f' fill-opacity="{x:g}"' if x != 1 else ""
+            if fill:
+                out += (f'<path d="M0,{h} V{k} A{k},{k} 0 0 1 {k},0 H{w} V{h} Z" fill="{fill}"{o(op)}/>' if k
+                        else f'<rect width="{w}" height="{h}" fill="{fill}"{o(op)}/>')
             if k and line:
-                d = lw * 1.414
-                s += _poly(P([(0, k), (k, 0), (k + d, 0), (0, k + d)]),
-                           edge.get("cut", (line, lw))[0], 1 if "cut" in edge else lop)
-            return s
+                i = k - lw                       # one ring, so that it never overlaps itself
+                out += (f'<path d="M0,{h} V{k} A{k},{k} 0 0 1 {k},0 H{w} V{lw} H{k} A{i},{i} 0 0 0 {lw},{k} V{h} Z" fill="{line}"{o(lop)}/>')
+            elif not k:
+                if vc:
+                    out += f'<rect width="{w}" height="{vw}" fill="{vc}"{o(1 if va in edge else lop)}/>'
+                if hc:
+                    out += f'<rect y="{vw if vc else 0}" width="{hw}" height="{h - (vw if vc else 0)}" fill="{hc}"{o(1 if ha in edge else lop)}/>'
+            if out and (fx or fy):
+                out = f'<g transform="matrix({-1 if fx else 1} 0 0 {-1 if fy else 1} {w if fx else 0} {h if fy else 0})">{out}</g>'
+            return out
 
         piece(f"{name}-topleft", 0, 0, l, t, corner("tl", l, t))
         piece(f"{name}-topright", l + mid, 0, r, t, corner("tr", r, t))

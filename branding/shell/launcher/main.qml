@@ -83,16 +83,11 @@ PlasmoidItem {
         Accessible.role: Accessible.Button
         onPressed: wasOpen = root.expanded
         onClicked: root.expanded = !wasOpen
-        Rectangle {
-            anchors.fill: parent
-            color: root.expanded || mark.containsMouse ? Skin.deep : "transparent"
-            opacity: root.expanded ? 1 : .7
-            Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 2; color: Skin.line; visible: root.expanded }
-        }
+        Touch { open: root.expanded; near: mark.containsMouse }
         Image {
-            anchors.centerIn: parent; anchors.verticalCenterOffset: -1
+            anchors.centerIn: parent; 
             source: "../images/mark.svg"
-            readonly property int side: Math.round(parent.height * .80)
+            readonly property int side: Math.round(parent.height * .74)
             sourceSize: Qt.size(side, side); width: side; height: side
         }
     }

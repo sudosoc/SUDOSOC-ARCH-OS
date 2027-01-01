@@ -61,9 +61,9 @@ PlasmoidItem {
 
         Plate {
             anchors.centerIn: parent
-            width: 24; height: Math.min(parent.height - 14, 40); cut: 6
+            width: 24; height: Math.min(parent.height - 14, 40); size: "button"
             readonly property bool hot: face.containsMouse || drop.containsDrag || menu.status === Extras.Menu.Open
-            fill: hot ? Skin.deep : Skin.surface2; line: hot ? Skin.line : Skin.border
+            fill: hot ? Skin.near : Skin.surface2; line: hot ? Skin.line : Skin.border
             opacity: hot ? 1 : .6
             Glyph { anchors.centerIn: parent; width: 14; height: 14; weight: 2.6; name: "plus"; color: Skin.text }
         }

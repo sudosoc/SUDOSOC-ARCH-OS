@@ -13,7 +13,7 @@ class Overview(Page):
 
     def build(self):
         go = self.app.go
-        hero = Plate(18, "bg")
+        hero = Plate("card", "bg")
         h = QHBoxLayout(hero)
         h.setContentsMargins(28, 22, 28, 22)
         h.setSpacing(24)
@@ -39,7 +39,7 @@ class Overview(Page):
             Tile("preferences-desktop-theme", "Change the theme", "One click changes everything", lambda: go("Themes")),
             Tile("preferences-desktop-wallpaper", "Change the wallpaper", "The SUDOSOC collection", lambda: go("Wallpapers")),
             Tile("sudosoc-arsenal", "Open Arsenal", "Install security tools", self.arsenal),
-            Tile("system-file-manager", "Run a Windows program", "Choose an .exe or .msi", lambda: (go("Windows"), self.app.page("Windows").choose())),
+            Tile("system-file-manager", "Run a Windows program", "Choose an .exe or .msi", lambda: (go("Windows programs"), self.app.page("Windows").choose())),
             Tile("tools-report-bug", "Check the system", "Find problems and fix them", lambda: go("Health")),
             Tile("sudosoc-snapshot", "Take a snapshot", "A way back before you change things", lambda: go("Snapshots")),
         ], 3))

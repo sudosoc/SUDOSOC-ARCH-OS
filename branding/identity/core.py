@@ -3,12 +3,15 @@ The SUDOSOC identity, in one place.
 
 Three things make a surface look like this system and nothing else:
 
-  plate   dark, flat, with its top-left and bottom-right corners cut
-  slash   the red stroke of the mark; it means "this one is active"
+  glass   dark and frosted, round at every corner, a line of light on its edge
+  slash   the red stroke of the mark. Red means on, or chosen, everywhere
   depth   dark blue sits under black, never beside red as a rival accent
 
-Every generator in this directory imports its colours, its corner and its
-mark from here, so the login screen cannot drift away from the menus.
+FORM is the one measure: corners, gaps, sizes of words, how long a movement
+takes. Nothing that draws has a number of its own for these. Every generator
+in this directory, the QML of the desktop (skin.js) and our own windows
+(sudosoc_skin) take colours and measures from here, so the login screen cannot
+drift away from the menus.
 """
 import json
 from pathlib import Path
@@ -19,6 +22,14 @@ DEFAULT = {
     "accent": "#A3141F", "accent2": "#16305A",
     "success": "#5E9A6B", "warning": "#C08A2E", "error": "#D2333F",
     "link": "#7FA3D8",
+}
+
+FORM = {
+    "rw": 20, "rc": 14, "rb": 9,                 # corners: window or popup, card, button
+    "gap": 8, "pad": 16, "edge": 10,             # between things, inside a card, from the screen's edge
+    "tiny": 11, "small": 13, "word": 14, "strong": 17, "title": 22, "large": 28,   # words, in pixels
+    "quick": 120, "calm": 220, "slow": 380,      # movements, in milliseconds
+    "glass": .74, "pane": .88,                   # how solid: a popup, a whole window
 }
 
 
@@ -41,10 +52,13 @@ def load(path=None):
     c.setdefault("hot", mix(c["accent"], "#FF2A36", 0.5) if red else mix(c["accent"], "#FFFFFF", 0.15))
     c.setdefault("deep", c["accent2"])
     c.setdefault("onhover", "#FFFFFF" if t["dark"] else c["text"])
-    # What is chosen in a list. By night that is the deep blue under white words;
-    # by day a pale one under dark words, because half of KDE draws the words of a
-    # chosen row in their usual colour and dark on deep blue cannot be read.
-    c.setdefault("sel", c["deep"] if t["dark"] else mix(c["deep"], c["bg"], .78))
+    # What is chosen in a list: the accent, dark under white words by night, pale
+    # under dark words by day, because half of KDE draws the words of a chosen row
+    # in their usual colour and dark on deep red cannot be read.
+    c.setdefault("sel", mix(c["accent"], c["surface2"], .52 if t["dark"] else .80))
+    # The edge of a pane, and what lies under the pointer.
+    c.setdefault("rim", mix(c["border"], c["text"], .16 if t["dark"] else .0))
+    c.setdefault("near", mix(c["surface2"], c["text"], .09))
     c.setdefault("seltext", "#FFFFFF" if t["dark"] else c["text"])
     t["colors"] = c
     return t

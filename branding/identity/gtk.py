@@ -2,24 +2,25 @@
 gtk.css. Breeze, the theme they are set to, names every colour it uses, so
 giving those names our values is enough; libadwaita has names of its own.
 """
-from core import mix
+from core import FORM, mix
 
 SHAPE = """\
-* { border-radius: 0; }
+button, entry, spinbutton, combobox button, tab, row.activatable, .card, menuitem, modelbutton { border-radius: %(rb)dpx; }
+menu, .menu, .context-menu, popover contents, popover.background contents, tooltip { border-radius: %(rc)dpx; }
 radio, switch, switch slider, scale slider, scrollbar slider, spinner, .circular, avatar { border-radius: 9999px; }
 window.csd, window.csd decoration, headerbar, .titlebar { border-radius: 0; }
-"""
+""" % FORM
 
 
 def names(t):
-    c, white = t["colors"], "#FFFFFF" if t["dark"] else t["colors"]["text"]
+    c, white = t["colors"], t["colors"]["seltext"]
     dim = mix(c["surface"], c["muted"], .6)
-    on = {"fg_color": c["text"], "text_color": c["text"], "bg_color": c["surface"], "base_color": c["bg"], "selected_bg_color": c["deep"], "selected_fg_color": white,
+    on = {"fg_color": c["text"], "text_color": c["text"], "bg_color": c["surface"], "base_color": c["bg"], "selected_bg_color": c["sel"], "selected_fg_color": white,
           "view_hover_decoration_color": c["line"], "hovering_selected_bg_color": c["border"], "view_active_decoration_color": c["line"]}
     out = {f"theme_{k}": v for k, v in on.items()}
     for k, v in on.items():
         out[f"theme_unfocused_{k}"] = v
-    out["theme_unfocused_selected_bg_color_alt"] = c["deep"]
+    out["theme_unfocused_selected_bg_color_alt"] = c["sel"]
     out |= {"theme_unfocused_view_text_color": dim, "theme_unfocused_view_bg_color": c["bg"]}
     for who in ("insensitive", "insensitive_unfocused"):
         out |= {f"{who}_bg_color": c["surface"], f"{who}_fg_color": dim, f"{who}_base_color": c["bg"], f"{who}_base_fg_color": dim, f"{who}_selected_bg_color": c["surface2"], f"{who}_selected_fg_color": dim}

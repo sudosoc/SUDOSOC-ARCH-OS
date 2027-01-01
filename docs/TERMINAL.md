@@ -57,7 +57,7 @@ password typed as part of a command is not: the files are readable only by you.
 
 ## Making it yours
 
-`Ctrl+,` opens the column; Settings > Look > Terminal has the same one. Changes
+`Ctrl+,` opens the column; Settings > Appearance > Terminal has the same one. Changes
 show at once, in every open terminal.
 
 - **Colours**: as the system, any SUDOSOC theme, or five that are for the terminal

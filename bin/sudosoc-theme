@@ -125,6 +125,18 @@ HistoryMode=2
 
 # ---------------------------------------------------------- this session
 
+def frame(t):
+    """The frame of the windows, and the colours it takes. Ours is built on the
+    machine; without it the pictures of an Aurorae theme stand in."""
+    from core import FORM
+    c = t["colors"]
+    write(CONFIG / "sudosoc/frame", "[General]\n" + "".join(f"{k}={v}\n" for k, v in {
+        "bar": c["surface"], **{k: c[k] for k in ("text", "muted", "rim", "near", "accent", "line")}, "round": FORM["rw"], "solid": FORM["pane"], "quick": FORM["quick"]}.items()))
+    if Path("/usr/lib/qt6/plugins/org.kde.kdecoration3/sudosoc-frame.so").exists():
+        return ("library", "sudosoc-frame"), ("theme", "SUDOSOC")
+    return ("library", "org.kde.kwin.aurorae"), ("theme", "__aurorae__svg__SUDOSOC")
+
+
 FONT = "{},{},-1,5,{},0,0,0,0,0,0,0,0,0,0,1"
 
 
@@ -160,7 +172,8 @@ def apply(t):
             ("kdeglobals", "General", "font", FONT.format(ui, 10, 400)), ("kdeglobals", "General", "menuFont", FONT.format(ui, 10, 400)),
             ("kdeglobals", "General", "toolBarFont", FONT.format(ui, 10, 400)), ("kdeglobals", "General", "smallestReadableFont", FONT.format(ui, 8, 400)),
             ("kdeglobals", "General", "fixed", FONT.format("JetBrains Mono", 10, 400)), ("kdeglobals", "WM", "activeFont", FONT.format(head, 11, 600)),
-            ("kwinrc", "org.kde.kdecoration2", "library", "org.kde.kwin.aurorae"), ("kwinrc", "org.kde.kdecoration2", "theme", "__aurorae__svg__SUDOSOC"),
+            *(("kwinrc", "org.kde.kdecoration2", k, v) for k, v in frame(t)),
+            ("kwinrc", "Effect-blur", "BlurStrength", "9"), ("kwinrc", "Effect-blur", "NoiseStrength", "3"), ("kwinrc", "Plugins", "blurEnabled", "true"),
             ("kwinrc", "org.kde.kdecoration2", "ButtonsOnLeft", "M"), ("kwinrc", "org.kde.kdecoration2", "ButtonsOnRight", "IAX"),
             ("ksplashrc", "KSplash", "Engine", "KSplashQML"), ("ksplashrc", "KSplash", "Theme", "com.sudosoc.arch"),
             ("kcminputrc", "Mouse", "cursorTheme", "SUDOSOC-Blade"), ("plasmarc", "Theme", "name", "sudosoc"),

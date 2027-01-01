@@ -12,8 +12,8 @@ plain "active" is a button that is there and draws nothing.
 import json
 import sys
 from pathlib import Path
-from core import load, mix, rgb, rgbs, write
-from nine import Sheet, _poly
+from core import FORM, load, mix, rgb, rgbs, write
+from nine import Sheet
 
 HINT = '<rect id="{0}" x="{1}" y="{2}" width="{3}" height="{4}" fill="#f0f" fill-opacity="0.01"/>'
 
@@ -60,13 +60,12 @@ def shadow(s, n=18, a=.55):
     margins(s, "shadow-", n)
 
 
-def surface(c, op, cut=14, pad=8, m=16, more=None):
-    """Popups, the dock, notifications: the plate itself."""
+def surface(c, op, cut=FORM["rw"], pad=8, m=FORM["rw"] + 2, more=None):
+    """Popups, the dock, notifications: a pane of glass."""
     s = Sheet()
     fill = mix(c["bg"], c["surface"], .45)
     s.items.append("")
-    s.box("X", m, fill, mix(c["border"], c["surface"], .15), cut, op=op,
-          center="X-center", edge={"cut": (c["line"], 1)})
+    s.box("X", m, fill, c["rim"], cut, op=op, lop=.75, center="X-center")
     s.items = [i.replace('id="X-', 'id="') for i in s.items]
     s.box("mask", m, "#000000", None, cut, center="mask-center")
     margins(s, "", pad)
@@ -77,46 +76,48 @@ def surface(c, op, cut=14, pad=8, m=16, more=None):
     return s.svg()
 
 
+# How solid a pane is: where something blurs behind it, where nothing does.
+FOLDERS = (("", .92), ("translucent/", FORM["glass"]), ("solid/", 1), ("opaque/", 1))
+
+
 def dock(c, root, shape, tint, solid, mark):
     """The dock in a user's own colours and shape: files that stand before the
     theme's, under <root>/plasma/desktoptheme/sudosoc."""
     d = Path(root) / "plasma/desktoptheme/sudosoc"
-    for folder, op in (("", .94), ("translucent/", .84), ("solid/", 1), ("opaque/", 1)):
-        write(d / f"{folder}widgets/panel-background.svg", surface(c, op, 12, 4, 13, lambda s: dock_panel(s, c, shape, tint, solid)))
+    for folder, op in FOLDERS:
+        write(d / f"{folder}widgets/panel-background.svg", surface(c, op, pad=4, more=lambda s: dock_panel(s, c, shape, tint, solid)))
     write(d / "widgets/tasks.svg", tasks(c, mark))
 
 
-def dock_panel(s, c, shape="plate", tint="theme", solid=94):
+def dock_panel(s, c, shape="round", tint="theme", solid=74):
     """The dock's own background, added to a sheet: pieces for panels at the
     bottom, beside the plain ones that every other panel uses.
-    shape is plate, round, flat, line or bare."""
-    m, op = 14, solid / 100
+    shape is round, pill, flat, line or bare."""
+    m, op = 24, solid / 100
+    k = {"round": FORM["rw"], "pill": 24, "plate": FORM["rw"]}.get(shape, 0)
     fill = {"theme": mix(c["bg"], c["surface"], .45), "ink": "#050608", "deep": mix(c["deep"], c["bg"], .35), "blood": mix(c["accent"], c["bg"], .55)}[tint]
-    edge = mix(c["border"], c["surface"], .15)
-    if shape in ("plate", "flat"):
-        s.box("south", m, fill, edge if shape == "plate" else None, 13 if shape == "plate" else 0, op=op, center="south-center", edge={"cut": (c["line"], 1)} if shape == "plate" else None)
-    else:
-        x0, y0, mid, k = 4, s.y, 24, shape == "round"
-        def piece(n, x, y, w, h, body):
+    edge = c["rim"]
+    if shape in ("line", "bare"):
+        # Nothing but, for one of them, a red line along the foot.
+        x0, y0, mid = 4, s.y, 24
+        for n, x, y, w, h in (("topleft", 0, 0, m, m), ("top", m, 0, mid, m), ("topright", m + mid, 0, m, m), ("left", 0, m, m, mid), ("center", m, m, mid, mid), ("right", m + mid, m, m, mid),
+                              ("bottomleft", 0, m + mid, m, m), ("bottom", m, m + mid, mid, m), ("bottomright", m + mid, m + mid, m, m)):
+            body = f'<rect y="{h - 2}" width="{w}" height="2" fill="{c["line"]}"/>' if shape == "line" and n == "bottom" else ""
             s.items.append(f'<g id="south-{n}" transform="translate({x0+x} {y0+y})"><rect width="{w}" height="{h}" fill="#000" fill-opacity="0"/>{body}</g>')
-        f = f'fill="{fill}" fill-opacity="{op:g}"'
-        e = f'fill="none" stroke="{edge}"'
-        a, z = m + mid, m
-        for n, x, y, d, q in (("topleft", 0, 0, f"M0,{z} A{z},{z} 0 0 1 {z},0 V{z} Z", f"M.5,{z} A{z-.5},{z-.5} 0 0 1 {z},.5"), ("topright", a, 0, f"M0,0 A{z},{z} 0 0 1 {z},{z} H0 Z", f"M0,.5 A{z-.5},{z-.5} 0 0 1 {z-.5},{z}"),
-                              ("bottomleft", 0, a, f"M0,0 H{z} V{z} A{z},{z} 0 0 1 0,0 Z", f"M.5,0 A{z-.5},{z-.5} 0 0 0 {z},{z-.5}"), ("bottomright", a, a, f"M0,0 H{z} A{z},{z} 0 0 1 0,{z} Z", f"M{z-.5},0 A{z-.5},{z-.5} 0 0 1 0,{z-.5}")):
-            piece(n, x, y, z, z, f'<path d="{d}" {f}/><path d="{q}" {e}/>' if k else "")
-        r = lambda w, h, x=0, y=0, g=f: f'<rect x="{x}" y="{y}" width="{w}" height="{h}" {g}/>'
-        ink = f'fill="{edge}"'
-        piece("top", z, 0, mid, z, r(mid, z) + r(mid, 1, g=ink) if k else "")
-        piece("bottom", z, a, mid, z, r(mid, z) + r(mid, 1, 0, z - 1, ink) if k else r(mid, 2, 0, z - 2, f'fill="{c["line"]}"') if shape == "line" else "")
-        piece("left", 0, z, z, mid, r(z, mid) + r(1, mid, g=ink) if k else "")
-        piece("right", a, z, z, mid, r(z, mid) + r(1, mid, z - 1, 0, ink) if k else "")
-        piece("center", z, z, mid, mid, r(mid, mid) if k else "")
         s.y += 2 * m + mid + 6
+    else:
+        s.box("south", m, fill, edge if k else None, k, op=op, lop=.75, center="south-center")
     margins(s, "south-", 4)
     # On X11 the panel is cut to what is drawn, and that would leave the line alone.
     if shape == "line":
         s.box("mask-south", m, "#000000", None, 0, center="mask-south-center")
+
+
+def foot(s, name, side, m, colour, w):
+    """A round stroke in the middle of one side of the box drawn last."""
+    k = next(i for i in range(len(s.items) - 1, -1, -1) if s.items[i].startswith(f'<g id="{name}-{side}"'))
+    x, y, a, b = {"bottom": (0, m - w - 1, 24, w), "top": (0, 1, 24, w), "left": (1, 0, w, 24), "right": (m - w - 1, 0, w, 24)}[side]
+    s.items[k] = s.items[k].removesuffix("</g>") + f'<rect x="{x}" y="{y}" width="{a}" height="{b}" rx="{w / 2:g}" fill="{colour}"/></g>'
 
 
 def tasks(c, dock="line"):
@@ -127,12 +128,12 @@ def tasks(c, dock="line"):
     for pre in ("", "south", "north", "west", "east"):
         p = pre + "-" if pre else ""
         e = side.get(pre, "bottom")
-        kw = dict(cut=7, corners="tl br")
+        kw = dict(cut=FORM["rb"])
         for st, f, op, bar in (
                 ("normal", s2, .0, (mix(c["muted"], s2, .35), 2)),
                 ("minimized", s2, .0, None),
                 ("hover", mix(s2, tx, .10), .85, (c["muted"], 2)),
-                ("focus", mix(dp, s2, .25), .95, (ln, 3)),
+                ("focus", mix(s2, tx, .10), .85, (ln, 3)),
                 ("attention", c["accent"], .85, (ln, 3)),
                 ("progress", dp, .95, None)):
             n, rim = f"{p}{st}", None
@@ -140,7 +141,9 @@ def tasks(c, dock="line"):
                 rim = {"normal": mix(c["muted"], s2, .35), "focus": ln, "attention": ln}.get(st) if dock == "frame" else None
                 op = {"block": {"normal": .8, "focus": 1}, "none": {"focus": 0}}.get(dock, {}).get(st, op)
                 f, bar = c["accent"] if dock == "block" and st == "focus" else f, None
-            s.box(n, 7, f, rim, op=op, center=f"{n}-center", edge={e: bar} if bar else None, **kw)
+            s.box(n, 16, f, rim, op=op, center=f"{n}-center", **kw)
+            if bar:                          # a short stroke under it, not a line from side to side
+                foot(s, n, e, 16, *bar)
         margins(s, f"{p}normal-", 5)
     for g in ("north", "south", "east", "west"):
         s.element(f"group-expander-{'top' if g=='north' else 'bottom' if g=='south' else 'right' if g=='east' else 'left'}",
@@ -148,23 +151,27 @@ def tasks(c, dock="line"):
     return s.svg()
 
 
+def edge_of(c):
+    """Round what is chosen."""
+    return mix(c["line"], c["sel"], .35)
+
+
 def viewitem(c):
     s = Sheet()
-    ln, dp, tx = c["line"], c["sel"], c["text"]
-    red = {"left": (ln, 3)}
-    for n, f, op, e in (("normal", dp, 0, None), ("hover", mix(dp, c["surface"], .35), .85, None),
-                        ("selected", dp, .95, red), ("selected+hover", mix(dp, tx, .10), .95, red)):
-        s.box(n, 7, f, None, 6, "br", op=op, center=f"{n}-center", edge=e)
+    dp, tx = c["sel"], c["text"]
+    for n, f, op, e in (("normal", dp, 0, None), ("hover", c["near"], .8, None),
+                        ("selected", dp, .9, edge_of(c)), ("selected+hover", mix(dp, tx, .10), .95, edge_of(c))):
+        s.box(n, 10, f, e, FORM["rb"], op=op, lop=.8, center=f"{n}-center")
     s.element("hint-tile-center", 6, 6, "")
     return s.svg()
 
 
 def listitem(c):
     s = Sheet()
-    for n, f, op, e in (("normal", c["surface"], 0, None), ("hover", c["surface2"], .9, None),
-                        ("pressed", c["sel"], .95, {"left": (c["line"], 3)}),
+    for n, f, op, e in (("normal", c["surface"], 0, None), ("hover", c["near"], .8, None),
+                        ("pressed", c["sel"], .95, edge_of(c)),
                         ("section", c["surface2"], .5, None)):
-        s.box(n, 7, f, None, 6, "br", op=op, center=f"{n}-center", edge=e)
+        s.box(n, 10, f, e, FORM["rb"], op=op, center=f"{n}-center")
         margins(s, f"{n}-", 6, 4)
     s.element("separator", 40, 1, f'<rect width="40" height="1" fill="{c["border"]}" fill-opacity=".6"/>')
     return s.svg()
@@ -178,10 +185,9 @@ def button(c):
                            ("toolbutton-hover", mix(s2, tx, .08), None, .9),
                            ("toolbutton-focus", s2, ln, 0),
                            ("toolbutton-pressed", c["sel"], None, 1)):
-        s.box(n, 7, f, line, 6, op=op, center=f"{n}-center",
-              edge={"bottom": (ln, 2)} if n == "toolbutton-pressed" else None)
+        s.box(n, 10, f, line, FORM["rb"], op=op, lop=.8, center=f"{n}-center")
         margins(s, f"{n}-", 6, 4)
-    s.box("mask-normal", 7, "#000000", None, 6, center="mask-normal-center")
+    s.box("mask-normal", 10, "#000000", None, FORM["rb"], center="mask-normal-center")
     s.element("normal-hint-compose-over-border", 6, 6, "")
     return s.svg()
 
@@ -191,7 +197,7 @@ def lineedit(c):
     v = mix(c["bg"], c["surface"], .2)
     for n, f, line, op in (("base", v, c["border"], 1), ("hover", v, c["muted"], 0),
                            ("focus", v, c["line"], 0), ("focusframe", v, c["line"], 0)):
-        s.box(n, 6, f, line, 5, "br", op=op, center=f"{n}-center")
+        s.box(n, 10, f, line, FORM["rb"], op=op, center=f"{n}-center")
         margins(s, f"{n}-", 6, 4)
     s.element("hint-focus-over-base", 6, 6, "")
     return s.svg()
@@ -208,58 +214,56 @@ def heading(c):
 
 def tabbar(c):
     s = Sheet()
-    for d, e in (("north", "bottom"), ("south", "top"), ("west", "right"), ("east", "left")):
+    for d in ("north", "south", "west", "east"):
         n = f"{d}-active-tab"
-        s.box(n, 5, c["surface2"], None, 0, op=.6, center=f"{n}-center", edge={e: (c["line"], 2)})
+        s.box(n, 10, c["sel"], edge_of(c), FORM["rb"], op=.85, center=f"{n}-center")
         margins(s, f"{n}-", 5)
     return s.svg()
 
 
 def menubaritem(c):
     s = Sheet()
-    for n, op, e in (("normal", 0, None), ("hover", .95, {"bottom": (c["line"], 2)}),
-                     ("pressed", .95, {"bottom": (c["line"], 2)})):
-        s.box(n, 5, c["sel"], None, 0, op=op, center=f"{n}-center", edge=e)
+    for n, f, op in (("normal", c["near"], 0), ("hover", c["near"], .9), ("pressed", c["sel"], .95)):
+        s.box(n, 9, f, None, 8, op=op, center=f"{n}-center")
         margins(s, f"{n}-", 7, 3)
     return s.svg()
 
 
 def slider(c):
     s = Sheet()
-    s.box("groove", 2, c["border"], None, 0, center="groove-center")
-    s.box("groove-highlight", 2, c["line"], None, 0, center="groove-highlight-center")
+    s.box("groove", 3, mix(c["surface2"], c["text"], .14), None, 3, center="groove-center")
+    s.box("groove-highlight", 3, c["accent"], None, 3, center="groove-highlight-center")
     for o in ("horizontal", "vertical"):
-        d = "M6,0 H14 L10,16 H2 Z" if o == "horizontal" else "M0,6 V14 L16,10 V2 Z"
-        for st, f in (("handle", c["text"]), ("hover", "#FFFFFF"), ("focus", "#FFFFFF")):
-            s.element(f"{o}-slider-{st}", 16, 16, f'<path d="{d}" fill="{f}"/>')
-        s.element(f"{o}-slider-shadow", 16, 16, "")
-    s.element("hint-handle-size", 16, 16, "")
+        for st, f in (("handle", "#F4F1EA"), ("hover", "#FFFFFF"), ("focus", "#FFFFFF")):
+            s.element(f"{o}-slider-{st}", 18, 18, f'<circle cx="9" cy="9" r="8" fill="{f}" stroke="{c["accent"]}" stroke-width="1"/>')
+        s.element(f"{o}-slider-shadow", 18, 18, "")
+    s.element("hint-handle-size", 18, 18, "")
     return s.svg()
 
 
 def meter(c, vertical=False):
     s = Sheet()
-    s.box("bar-inactive", 2, c["border"], None, 0, center="bar-inactive-center")
-    s.box("bar-active", 2, c["line"], None, 0, center="bar-active-center")
-    s.element("hint-bar-size", 5, 5, "")
+    s.box("bar-inactive", 3, mix(c["surface2"], c["text"], .14), None, 3, center="bar-inactive-center")
+    s.box("bar-active", 3, c["accent"], None, 3, center="bar-active-center")
+    s.element("hint-bar-size", 6, 6, "")
     return s.svg()
 
 
 def switch(c):
     s = Sheet()
-    s.box("inactive", 5, c["surface2"], c["muted"], 5, center="inactive-center")
-    s.box("active", 5, c["accent"], c["line"], 5, center="active-center")
-    for n, f in (("handle", c["text"]), ("handle-hover", "#FFFFFF"), ("handle-focus", "#FFFFFF"), ("handle-pressed", "#FFFFFF")):
-        s.element(n, 18, 18, f'<path d="M8,3 H15 L10,15 H3 Z" fill="{f}"/>')
-    s.element("handle-shadow", 18, 18, "")
-    s.element("hint-bar-size", 34, 18, "")
+    s.box("inactive", 11, mix(c["surface2"], c["text"], .10), mix(c["border"], c["muted"], .3), 11, center="inactive-center", mid=16)
+    s.box("active", 11, c["accent"], c["line"], 11, center="active-center", mid=16)
+    for n, f in (("handle", "#F4F1EA"), ("handle-hover", "#FFFFFF"), ("handle-focus", "#FFFFFF"), ("handle-pressed", "#FFFFFF")):
+        s.element(n, 22, 22, f'<circle cx="11" cy="11" r="8" fill="{f}"/>')
+    s.element("handle-shadow", 22, 22, "")
+    s.element("hint-bar-size", 40, 22, "")
     return s.svg()
 
 
 def checks(c):
     s = Sheet()
     s.element("checkbox", 16, 16, f'<path d="M3,8.2 L6.6,11.8 L13,4.4" fill="none" stroke="{c["line"]}" stroke-width="2.4"/>')
-    s.element("radiobutton", 16, 16, f'<path d="M8,3.5 L12.5,8 L8,12.5 L3.5,8 Z" fill="{c["line"]}"/>')
+    s.element("radiobutton", 16, 16, f'<circle cx="8" cy="8" r="4" fill="{c["line"]}"/>')
     return s.svg()
 
 
@@ -280,9 +284,9 @@ def busy(c):
 
 def pager(c):
     s = Sheet()
-    s.box("normal", 3, c["surface2"], c["border"], 0, op=.8, center="normal-center")
-    s.box("hover", 3, c["surface2"], c["muted"], 0, center="hover-center")
-    s.box("active", 3, c["sel"], c["line"], 0, center="active-center")
+    s.box("normal", 7, c["surface2"], c["border"], 6, op=.8, center="normal-center")
+    s.box("hover", 7, c["surface2"], c["muted"], 6, center="hover-center")
+    s.box("active", 7, c["sel"], c["line"], 6, center="active-center")
     return s.svg()
 
 
@@ -291,8 +295,8 @@ def scrollbar(c):
     for o in ("horizontal", "vertical"):
         s.box(f"background-{o}", 2, None, None, 0, center=f"background-{o}-center")
     for n, f in (("slider", c["border"]), ("mouseover-slider", c["muted"]), ("sunken-slider", c["line"])):
-        s.box(n, 3, f, None, 3, center=f"{n}-center")
-    s.element("hint-scrollbar-size", 7, 7, "")
+        s.box(n, 4, f, None, 4, center=f"{n}-center")
+    s.element("hint-scrollbar-size", 8, 8, "")
     return s.svg()
 
 
@@ -317,11 +321,11 @@ def desktoptheme(root, t):
     # Panels carry their own text colours, so they stay readable even if
     # the account's colour scheme is set to something else.
     write(d / "colors", colours(t))
-    for folder, op in (("", .94), ("translucent/", .84), ("solid/", 1), ("opaque/", 1)):
+    for folder, op in FOLDERS:
         write(d / f"{folder}dialogs/background.svg", surface(c, op))
         write(d / f"{folder}widgets/background.svg", surface(c, op))
-        write(d / f"{folder}widgets/panel-background.svg", surface(c, op, cut=12, pad=4, m=13))
-        write(d / f"{folder}widgets/tooltip.svg", surface(c, op, cut=8, pad=6, m=9))
+        write(d / f"{folder}widgets/panel-background.svg", surface(c, op, pad=4, more=lambda s: dock_panel(s, c)))
+        write(d / f"{folder}widgets/tooltip.svg", surface(c, max(op, .9), cut=FORM["rb"], pad=6, m=11))
     for n, f in (("tasks", tasks), ("viewitem", viewitem), ("listitem", listitem), ("button", button),
                  ("lineedit", lineedit), ("plasmoidheading", heading), ("tabbar", tabbar),
                  ("menubaritem", menubaritem), ("slider", slider), ("bar_meter_horizontal", meter),
@@ -350,7 +354,6 @@ def aurorae(root, t):
     def frame(pre, k, fill, edge, cutline, maxi=False):
         p, y0, L = (0 if maxi else P), s.y, (0 if maxi else P + B)
         top = p + T
-        cut = 0 if maxi else 13
 
         def g(id_, x, y, w, h, body):
             if w and h:

@@ -6,7 +6,7 @@ sudosoc-bar - the bar along the top.
   sudosoc-bar show PIECE...       word address vpn scope load updates menu seconds
                                   control notes
   sudosoc-bar hide PIECE...
-  sudosoc-bar set KEY=VALUE...    height=34            24 to 56 pixels
+  sudosoc-bar set KEY=VALUE...    height=36            24 to 56 pixels
                                   stay=always|behind|auto
                                   look=solid|clear|adaptive
                                   float=yes|no
@@ -28,7 +28,7 @@ import dock  # noqa: E402
 PIECES = {"word": True, "vpn": True, "address": False, "scope": False, "load": False, "updates": True}     # the widget's own
 STAY = dock.HIDE
 LOOK = {"adaptive": "adaptive", "solid": "opaque", "clear": "translucent"}
-FIRST = {"height": 34, "stay": "always", "look": "adaptive", "float": False, "clock": "middle", "menu": True, "seconds": False, "control": True, "notes": True, **PIECES}
+FIRST = {"height": 36, "stay": "always", "look": "adaptive", "float": True, "clock": "middle", "menu": True, "seconds": False, "control": True, "notes": True, **PIECES}
 # What each of ours says already, so the tray does not say it again.
 COVERS = {"control": ["org.kde.plasma.volume", "org.kde.plasma.networkmanagement", "org.kde.plasma.bluetooth", "org.kde.plasma.battery", "org.kde.plasma.brightness"],
           "notes": ["org.kde.plasma.notifications"]}
@@ -131,6 +131,10 @@ def upgrade():
         # where its bell was. Ours are at the top right, so its are too.
         import subprocess
         subprocess.run(["kwriteconfig6", "--notify", "--file", "plasmanotifyrc", "--group", "Notifications", "--key", "PopupPosition", "TopRight"], capture_output=True)
+    flag = flag.with_name("bar-floats")            # once, since 0.14: glass that floats, as the dock does
+    if not flag.exists() and change(float=True, height=36):
+        flag.parent.mkdir(parents=True, exist_ok=True)
+        flag.write_text("1\n")
     if shell('var n=0;for(var i=0;i<U.length;++i)if(!U[i].widgets("com.sudosoc.bar").length){U[i].addWidget("com.sudosoc.bar");n++}if(U.length)print(n?"new":"ok")') != "new":
         return True
     return arrange()

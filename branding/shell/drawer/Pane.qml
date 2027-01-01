@@ -7,5 +7,5 @@ Item {
     Glass { id: g }
     readonly property bool can: g.can()
     function all(win, on) { g.behind(win, on) }
-    function part(win, on, x, y, w, h, cut) { g.behind(win, on, x, y, w, h, cut) }
+    function part(win, on, x, y, w, h, round) { g.behind(win, on, x, y, w, h, round) }
 }

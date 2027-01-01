@@ -11,20 +11,13 @@ from PyQt6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QPolygonF
 from PyQt6.QtWidgets import QLineEdit, QSizePolicy, QToolTip, QWidget
 
-from sudosoc_skin import MONO, head_font
+from sudosoc_skin import FORM, MONO, head_font, slash
 from core import mix
 
-LEAN = 9                        # how far a slash leans over the height of a bar
 
 
 def poly(*p):
     return QPolygonF([QPointF(x, y) for x, y in p])
-
-
-def slab(x, w, h, left=True, right=True, top=0):
-    """A piece of a bar between two slashes."""
-    a, b = (LEAN if left else 0), (LEAN if right else 0)
-    return poly((x + a, top), (x + w + b, top), (x + w, h), (x, h))
 
 
 def mono(px, bold=False):
@@ -152,7 +145,7 @@ class Tabs(Bar):
 
     def each(self):
         n = max(1, len(self.items))
-        return max(116, min(230, (self.room() - LEAN) / n))
+        return max(116, min(230, self.room() / n))
 
     def _keep_in_view(self):
         w, room = self.each(), self.room()
@@ -176,7 +169,7 @@ class Tabs(Bar):
         p.fillRect(0, H - 1, self.width(), 1, QColor(c["border"]))
         self.spots = []
         p.save()
-        p.setClipRect(QRectF(0, 0, room + LEAN, H))
+        p.setClipRect(QRectF(0, 0, room, H))
         f = head_font(10)
         order = [i for i in range(len(self.items)) if i != self.now] + ([self.now] if self.now < len(self.items) else [])
         for i in order:
@@ -184,46 +177,42 @@ class Tabs(Bar):
             if self.drag and self.drag[0] == i:
                 x = max(0, min(room - w, self.drag[1]))
             on, hot = i == self.now, self.hot in (("tab", i), ("close", i))
-            shape = poly((x + 10, 5), (x + w - 4, 5), (x + w - 4 + LEAN, H) if on else (x + w - 4, H), (x, H), (x, 15)) if on else poly((x + 10, 5), (x + w - 4, 5), (x + w - 4, H - 1), (x, H - 1), (x, 15))
+            box = QRectF(x + 3, 5, w - 6, H - 10)
+            if on or hot:
+                p.setPen(QPen(QColor(mix(c["line"], c["sel"], .35)), 1) if on else Qt.PenStyle.NoPen)
+                p.setBrush(QColor(c["sel"] if on else c["near"]))
+                p.drawRoundedRect(box.adjusted(.5, .5, -.5, -.5), FORM["rb"], FORM["rb"])
             if on:
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(QColor(c["bg"]))
-                p.drawPolygon(shape)
+                slash(p, x + 13, 11, H - 22, c["line"])
+            elif i + 1 != self.now and not hot:
                 p.setPen(QPen(QColor(c["border"]), 1))
-                p.drawPolyline(poly((x + .5, H), (x + .5, 15), (x + 10, 5.5), (x + w - 4, 5.5), (x + w - 4 + LEAN, H)))
-                p.setPen(QPen(QColor(c["line"]), 2.4))
-                p.drawPolyline(poly((x + 1, 15), (x + 10.5, 5.5), (x + w * .62, 5.5)))
-            elif hot:
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(QColor(c["surface2"]))
-                p.drawPolygon(shape)
-            if not on and i + 1 != self.now:
-                p.setPen(QPen(QColor(c["border"]), 1))
-                p.drawLine(QPointF(x + w - 1, 13), QPointF(x + w - 7, H - 10))
-            tx = x + 16
+                p.drawLine(QPointF(x + w, 13), QPointF(x + w, H - 13))
+            tx = x + (22 if on else 16)
             tone = {"run": c["link"], "bad": c["error"], "new": c["warning"]}.get(it["state"])
             if tone:
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(QColor(tone))
-                p.drawPolygon(poly((tx + 3, 15), (tx + 7, 15), (tx + 4, 26), (tx, 26)))
+                p.drawEllipse(QPointF(tx + 3, H / 2), 3.2, 3.2)
                 tx += 13
-            p.setPen(QColor(c["text"] if on or hot else c["muted"]))
+            p.setPen(QColor(c["seltext"] if on else c["text"] if hot else c["muted"]))
             p.setFont(f)
             cross = on or hot
             room_ = w - (tx - x) - (30 if cross else 12)
-            p.drawText(QRectF(tx, 5, room_, H - 6), Qt.AlignmentFlag.AlignVCenter, QFontMetricsF(f).elidedText(it["text"], Qt.TextElideMode.ElideRight, room_))
+            p.drawText(QRectF(tx, 0, room_, H), Qt.AlignmentFlag.AlignVCenter, QFontMetricsF(f).elidedText(it["text"], Qt.TextElideMode.ElideRight, room_))
             r = QRectF(x, 0, w, H).intersected(QRectF(0, 0, room, H))
             if r.width() > 0:
                 self.spots.append((r, ("tab", i), it.get("tip", "")))
             if cross:
-                k = QRectF(x + w - 26, 11, 18, 18)
+                k = QRectF(x + w - 27, 10, 18, 18)
                 self.spots.append((k, ("close", i), "Close  Ctrl+Shift+W"))
                 if self.hot == ("close", i):
-                    p.fillRect(k, QColor(c["surface2"]))
+                    p.setPen(Qt.PenStyle.NoPen)
+                    p.setBrush(QColor(c["line"]))
+                    p.drawEllipse(k)
                 p.save()
                 p.translate(k.x() + 3.5, k.y() + 3.5)
                 p.scale(.78, .78)
-                sign(p, "cross", 0, 0, c["line"] if self.hot == ("close", i) else c["muted"])
+                sign(p, "cross", 0, 0, "#FFFFFF" if self.hot == ("close", i) else c["seltext"] if on else c["muted"])
                 p.restore()
         p.restore()
         x = min(len(self.items) * w - self.shift, room) + 8
@@ -239,9 +228,9 @@ class Tabs(Bar):
         hot, on = self.hot == ("tool", name), name in self.on
         if hot or on:
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(c["deep"] if on else c["surface2"]))
-            p.drawPolygon(poly((x + 7, 6), (x + 30, 6), (x + 30, 25), (x + 23, 32), (x, 32), (x, 13)))
-        sign(p, name, x + 8, 12, "#FFFFFF" if on else c["text"] if hot else c["muted"])
+            p.setBrush(QColor(c["sel"] if on else c["near"]))
+            p.drawRoundedRect(QRectF(x, 5, 30, 28), FORM["rb"], FORM["rb"])
+        sign(p, name, x + 8, 12, c["seltext"] if on else c["text"] if hot else c["muted"])
         self.spots.append((r, ("tool", name), tip))
 
     def mousePressEvent(self, e):
@@ -418,7 +407,7 @@ class Status(Bar):
         m = QFontMetricsF(f)
         p.setFont(f)
         if not self.mode and not self.going:
-            text = "MODE NOT SET UP"
+            text = "Mode not set up"
             w = m.horizontalAdvance(text) + 28
             p.setPen(QColor(c["muted"]))
             p.drawText(QRectF(12, 0, w, H), Qt.AlignmentFlag.AlignVCenter, text)
@@ -426,27 +415,27 @@ class Status(Bar):
             return x + w
         for name, picture, tip in (("locked", "lock", "Locked: nothing gets in. For every day."), ("lab", "flask", "Lab: private networks can reach this machine, so listeners and shells work.")):
             left = self.until - time.time() if name == "lab" and self.mode == "lab" else 0
-            text = name.upper() + (f"  {int(left // 3600)}:{int(left % 3600 // 60):02}" if left > 0 else "")
+            text = name.capitalize() + (f"  {int(left // 3600)}:{int(left % 3600 // 60):02}" if left > 0 else "")
             w = m.horizontalAdvance(text) + 46
             on, going, hot = self.mode == name and not self.going, self.going == name, self.hot == name
-            shape = slab(x, w, H, left=x > 0, top=2)
+            shape = QRectF(x + 3, 3, w - 6, H - 6)
             fill = QColor(c["warning"] if name == "lab" else c["success"])
             ink = c["bg"] if QColor(c["bg"]).lightnessF() < .5 else "#FFFFFF"
             p.setPen(Qt.PenStyle.NoPen)
             if on:
                 p.setBrush(fill)
-                p.drawPolygon(shape)
+                p.drawRoundedRect(shape, shape.height() / 2, shape.height() / 2)
             elif going:
                 fill.setAlphaF(.25 + .3 * abs(math.sin(self.beat * math.pi)))
                 p.setBrush(fill)
-                p.drawPolygon(shape)
+                p.drawRoundedRect(shape, shape.height() / 2, shape.height() / 2)
             else:
                 p.setBrush(QColor(c["surface2"]))
-                p.drawPolygon(shape)
+                p.drawRoundedRect(shape, shape.height() / 2, shape.height() / 2)
             col = ink if on else c["text"] if hot or going else c["muted"]
             sign(p, picture, x + 13, 9, col)
             p.setPen(QColor(col))
-            p.drawText(QRectF(x + 33, 2, w, H - 2), Qt.AlignmentFlag.AlignVCenter, text)
+            p.drawText(QRectF(x + 33, 0, w, H), Qt.AlignmentFlag.AlignVCenter, text)
             self.spots.append((QRectF(x, 0, w, H), name, tip + ("" if on else "\nClick to switch; it asks for your password.") + ("\nRight-click to give it an end." if name == "lab" else "")))
             x += w
         return x + 4
@@ -457,12 +446,9 @@ class Status(Bar):
         last = key == "clock"
         if hot or last:
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(mix(c["deep"], c["surface"], .35) if last and not hot else c["surface2"]))
-            p.drawPolygon(slab(x, w + (LEAN if last else 0), H, top=1))
-        p.setPen(QPen(QColor(c["border"]), 1.2))
-        e = x + w if left else x
-        p.drawLine(QPointF(e + LEAN, 3), QPointF(e, H))
-        tx = x + 17
+            p.setBrush(QColor(c["near"] if hot else c["surface2"]))
+            p.drawRoundedRect(QRectF(x + 4, 3, w - 8, H - 6), (H - 6) / 2, (H - 6) / 2)
+        tx = x + 15
         if key == "pulse":
             for i, (code, took, _) in enumerate(self.past):
                 h = 5 + min(13, 3.2 * math.log2(1 + took))
@@ -471,7 +457,7 @@ class Status(Bar):
                 k.setAlphaF(.35 + .65 * (i + 1) / len(self.past))
                 p.setBrush(k)
                 b = H - 7
-                p.drawPolygon(poly((tx + i * 6 + h * .28, b - h), (tx + i * 6 + h * .28 + 3, b - h), (tx + i * 6 + 3, b), (tx + i * 6, b)))
+                p.drawRoundedRect(QRectF(tx + i * 6, b - h, 4, h), 2, 2)
         else:
             if picture:
                 sign(p, picture, tx, 9, colour)

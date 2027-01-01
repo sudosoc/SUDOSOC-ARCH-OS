@@ -79,8 +79,8 @@ PlasmoidItem {
     }
     P5.DataSource { id: sh; engine: "executable"; onNewData: s => disconnectSource(s); function run(c) { connectSource(c + " # " + Date.now()); root.expanded = false } }
 
-    component Words: Text { color: Skin.text; font.family: Skin.head; font.pixelSize: 14; font.weight: Font.Medium; textFormat: Text.PlainText; elide: Text.ElideRight }
-    component Small: Words { color: Skin.muted; font.family: Skin.body; font.pixelSize: 12; font.weight: Font.Normal }
+    component Words: Text { color: Skin.text; font.family: Skin.head; font.pixelSize: Skin.word; font.weight: Font.Medium; textFormat: Text.PlainText; elide: Text.ElideRight }
+    component Small: Words { color: Skin.muted; font.family: Skin.body; font.pixelSize: Skin.small; font.weight: Font.Normal }
     component Round: MouseArea {
         id: rd
         property string glyph
@@ -88,8 +88,8 @@ PlasmoidItem {
         property int side: 30
         width: side; height: side; implicitWidth: side; implicitHeight: side; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
         Accessible.role: Accessible.Button; Accessible.name: says
-        Rectangle { anchors.fill: parent; color: rd.containsMouse ? Skin.deep : "transparent"; border.color: rd.containsMouse ? Skin.line : "transparent" }
-        Glyph { anchors.centerIn: parent; width: rd.side * .55; height: width; name: rd.glyph; color: rd.containsMouse ? Skin.seltext : Skin.muted }
+        Rectangle { anchors.fill: parent; radius: Skin.rb; color: rd.containsMouse ? Skin.near : "transparent"; border.color: rd.containsMouse ? Skin.rim : "transparent" }
+        Glyph { anchors.centerIn: parent; width: rd.side * .55; height: width; name: rd.glyph; color: rd.containsMouse ? Skin.text : Skin.muted }
         Hint { text: rd.says; visible: rd.says !== "" && rd.containsMouse }
     }
     component Chip: MouseArea {
@@ -98,8 +98,8 @@ PlasmoidItem {
         property bool on: false
         implicitWidth: w.implicitWidth + 22; implicitHeight: 28; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
         Accessible.role: Accessible.Button; Accessible.name: text
-        Plate { anchors.fill: parent; cut: 6; slash: false; fill: ch.containsMouse ? Skin.deep : ch.on ? Skin.accent : Skin.surface2; line: ch.containsMouse ? Skin.line : Skin.border }
-        Words { id: w; anchors.centerIn: parent; text: ch.text; font.pixelSize: 13; color: ch.containsMouse ? Skin.seltext : ch.on ? "#FFFFFF" : Skin.text }
+        Plate { anchors.fill: parent; size: "button"; fill: ch.containsMouse ? Skin.near : ch.on ? Skin.accent : Skin.surface2; line: ch.containsMouse ? Skin.rim : Skin.border }
+        Words { id: w; anchors.centerIn: parent; text: ch.text; font.pixelSize: Skin.small; color: ch.on ? "#FFFFFF" : Skin.text }
     }
 
     compactRepresentation: MouseArea {
@@ -110,14 +110,13 @@ PlasmoidItem {
         Accessible.role: Accessible.Button; Accessible.name: root.toolTipMainText
         onPressed: was = root.expanded
         onClicked: e => { if (e.button === Qt.MiddleButton) root.rest(root.quiet ? 0 : -1); else root.expanded = !was }
-        Rectangle { anchors.fill: parent; color: Skin.deep; opacity: root.expanded ? 1 : face.containsMouse ? .7 : 0 }
-        Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 2; color: Skin.line; visible: root.expanded }
+        Touch { open: root.expanded; near: face.containsMouse }
         Glyph { id: bell; anchors.centerIn: parent; width: Math.min(20, face.height * .56); height: width; name: root.quiet ? "bell-off" : "bell"; color: root.quiet ? Skin.muted : Skin.text }
         Rectangle {
             visible: root.fresh > 0 && !root.quiet
             anchors { left: bell.right; leftMargin: -8; bottom: bell.top; bottomMargin: -9 }
-            width: Math.max(13, n.implicitWidth + 6); height: 13; color: Skin.accent
-            Text { id: n; anchors.centerIn: parent; text: root.fresh > 99 ? "99" : root.fresh; color: "#FFFFFF"; font.family: Skin.head; font.pixelSize: 10; font.weight: Font.Bold }
+            width: Math.max(13, n.implicitWidth + 6); height: 13; radius: 6.5; color: Skin.accent
+            Text { id: n; anchors.centerIn: parent; text: root.fresh > 99 ? "99" : root.fresh; color: "#FFFFFF"; font.family: Skin.head; font.pixelSize: Skin.tiny; font.weight: Font.Bold }
         }
     }
 
@@ -130,14 +129,14 @@ PlasmoidItem {
             spacing: 10
             RowLayout {
                 spacing: 4
-                Words { Layout.fillWidth: true; text: "Notifications"; font.pixelSize: 18; font.weight: Font.DemiBold }
+                Words { Layout.fillWidth: true; text: "Notifications"; font.pixelSize: Skin.strong; font.weight: Font.DemiBold }
                 Round { glyph: "gear"; says: "Which programs may, and how"; onClicked: sh.run("sudosoc-settings Notifications") }
                 Round { visible: root.many > 0; glyph: "broom"; says: "Clear all"; onClicked: notes.clear(Nm.Notifications.ClearExpired) }
             }
             RowLayout {
                 spacing: 6
                 Glyph { name: root.quiet ? "bell-off" : "bell"; width: 18; height: 18; color: root.quiet ? Skin.text : Skin.muted }
-                Small { Layout.fillWidth: true; color: Skin.text; font.pixelSize: 13; text: root.quiet ? (root.timed ? "Quiet until " + root.when(root.until) : "Quiet while a program asks for it") : "Leave me alone for" }
+                Small { Layout.fillWidth: true; color: Skin.text; font.pixelSize: Skin.small; text: root.quiet ? (root.timed ? "Quiet until " + root.when(root.until) : "Quiet while a program asks for it") : "Leave me alone for" }
                 Chip { visible: !root.quiet; text: "1 h"; onClicked: root.rest(60) }
                 Chip { visible: !root.quiet; text: "4 h"; onClicked: root.rest(240) }
                 Chip { visible: !root.quiet; text: "Morning"; onClicked: root.rest(1) }
@@ -148,11 +147,11 @@ PlasmoidItem {
                 id: list
                 Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 4; boundsBehavior: Flickable.StopAtBounds
                 model: root.expanded ? notes : null
-                C.ScrollBar.vertical: C.ScrollBar { id: bar; width: 6; policy: size < 1 ? C.ScrollBar.AlwaysOn : C.ScrollBar.AlwaysOff; contentItem: Rectangle { color: bar.pressed || bar.hovered ? Skin.text : Skin.border } background: null }
+                C.ScrollBar.vertical: C.ScrollBar { id: bar; width: 6; policy: size < 1 ? C.ScrollBar.AlwaysOn : C.ScrollBar.AlwaysOff; contentItem: Rectangle { radius: 3; color: bar.pressed || bar.hovered ? Skin.text : Skin.border } background: null }
                 Column {
                     anchors.centerIn: parent; visible: list.count === 0; spacing: 10
                     Glyph { anchors.horizontalCenter: parent.horizontalCenter; name: "tick"; width: 40; height: 40; weight: 1.3; color: Skin.muted }
-                    Small { text: "Nothing waits for you."; font.pixelSize: 14 }
+                    Small { text: "Nothing waits for you."; font.pixelSize: Skin.word }
                 }
                 delegate: Item {
                     id: nt
@@ -165,7 +164,7 @@ PlasmoidItem {
                     RowLayout {
                         visible: nt.head; anchors { fill: parent; topMargin: 4 } spacing: 8
                         Kirigami.Icon { source: nt.model.applicationIconName || String(nt.model.applicationName || "").toLowerCase() || "sudosoc-glyph-bell"; fallback: "sudosoc-glyph-bell"; implicitWidth: 18; implicitHeight: 18 }
-                        Words { Layout.fillWidth: true; text: nt.model.applicationName || "The system"; font.pixelSize: 13 }
+                        Words { Layout.fillWidth: true; text: nt.model.applicationName || "The system"; font.pixelSize: Skin.small }
                         Small { visible: (nt.model.groupChildrenCount || 0) > (nt.model.expandedGroupChildrenCount || 0); text: nt.model.groupChildrenCount + " in all" }
                         Round { side: 24; glyph: nt.model.isGroupExpanded ? "up" : "down"; says: nt.model.isGroupExpanded ? "Fewer" : "All of them"; visible: nt.model.groupChildrenCount > 3; onClicked: nt.model.isGroupExpanded = !nt.model.isGroupExpanded }
                         Round { side: 24; glyph: "cancel"; says: "Clear these"; onClicked: notes.close(nt.at) }
@@ -176,8 +175,8 @@ PlasmoidItem {
                         visible: !nt.head; anchors.fill: parent; hoverEnabled: true
                         cursorShape: nt.model.hasDefaultAction ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: if (nt.model.hasDefaultAction) { notes.invokeDefaultAction(nt.at); root.expanded = false }
-                        Rectangle { anchors.fill: parent; color: Skin.surface2; opacity: hit.containsMouse ? 1 : .6 }
-                        Rectangle { width: 3; height: parent.height; color: nt.model.urgency === Nm.Notifications.CriticalUrgency ? Skin.error : Skin.border }
+                        Rectangle { anchors.fill: parent; radius: Skin.rc; color: Skin.surface2; opacity: hit.containsMouse ? 1 : .6 }
+                        Slash { x: 5; y: 11; height: 16; visible: nt.model.urgency === Nm.Notifications.CriticalUrgency }
                         ColumnLayout {
                             id: body
                             anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 14; rightMargin: 10; topMargin: 10 }
@@ -193,7 +192,7 @@ PlasmoidItem {
                                 Round { side: 22; opacity: hit.containsMouse || containsMouse ? 1 : .4; glyph: "cancel"; says: "Clear"; onClicked: notes.close(nt.at) }
                             }
                             Small {
-                                visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 4; color: Skin.text; opacity: .85; font.pixelSize: 13
+                                visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 4; color: Skin.text; opacity: .85; font.pixelSize: Skin.small
                                 // Their words, and nothing that a program could draw with them.
                                 text: String(nt.model.body || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&").trim()
                             }
@@ -209,7 +208,7 @@ PlasmoidItem {
             // the month
             RowLayout {
                 spacing: 4
-                Words { Layout.fillWidth: true; text: root.loc.toString(cal.at, "MMMM yyyy"); font.pixelSize: 15 }
+                Words { Layout.fillWidth: true; text: root.loc.toString(cal.at, "MMMM yyyy"); font.pixelSize: Skin.word }
                 Round { glyph: "circle"; says: "Today"; visible: cal.at.getMonth() !== root.now.getMonth() || cal.at.getFullYear() !== root.now.getFullYear(); onClicked: cal.at = new Date(root.now.getFullYear(), root.now.getMonth(), 1) }
                 Round { glyph: "left"; says: "The month before"; onClicked: cal.at = new Date(cal.at.getFullYear(), cal.at.getMonth() - 1, 1) }
                 Round { glyph: "right"; says: "The month after"; onClicked: cal.at = new Date(cal.at.getFullYear(), cal.at.getMonth() + 1, 1) }
@@ -228,8 +227,8 @@ PlasmoidItem {
                         readonly property bool mine: d.getMonth() === cal.at.getMonth()
                         readonly property bool today: d.toDateString() === root.now.toDateString()
                         Layout.fillWidth: true; Layout.preferredWidth: 1; implicitHeight: 26
-                        Plate { anchors.centerIn: parent; width: 34; height: 24; cut: 6; slash: false; visible: parent.today; fill: Skin.accent; line: Skin.line }
-                        Small { anchors.centerIn: parent; font.pixelSize: 13; text: parent.d.getDate(); color: parent.today ? "#FFFFFF" : parent.mine ? Skin.text : Skin.muted; opacity: parent.mine || parent.today ? 1 : .45 }
+                        Plate { anchors.centerIn: parent; width: 34; height: 24; size: "button"; visible: parent.today; fill: Skin.accent; line: Skin.line }
+                        Small { anchors.centerIn: parent; font.pixelSize: Skin.small; text: parent.d.getDate(); color: parent.today ? "#FFFFFF" : parent.mine ? Skin.text : Skin.muted; opacity: parent.mine || parent.today ? 1 : .45 }
                     }
                 }
             }

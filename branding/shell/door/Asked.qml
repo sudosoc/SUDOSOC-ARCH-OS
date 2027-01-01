@@ -14,7 +14,7 @@ Item {
     MouseArea { anchors.fill: parent; onClicked: a.shown = false }
     Item {
         anchors.centerIn: parent; width: 440; height: col.implicitHeight + 60
-        Plate { anchors.fill: parent; cut: 20; fill: Skin.surface; line: Skin.border }
+        Plate { anchors.fill: parent; size: "window"; fill: Skin.surface; line: Skin.border }
         MouseArea { anchors.fill: parent }
         ColumnLayout {
             id: col
@@ -30,7 +30,7 @@ Item {
                     Layout.fillWidth: true; implicitHeight: 58; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     Accessible.role: Accessible.Button; Accessible.name: modelData.name
                     onClicked: a.pick(modelData.id)
-                    Plate { anchors.fill: parent; cut: 10; slash: r.containsMouse; fill: r.containsMouse ? Skin.deep : Skin.surface2; line: r.containsMouse ? Skin.line : Skin.border }
+                    Plate { anchors.fill: parent; size: "button"; fill: r.containsMouse ? Skin.blue : Skin.surface2; line: r.containsMouse ? Skin.line : Skin.border }
                     Glyph { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 26; height: 26; name: r.modelData.id === "new" ? "plus" : "user"; color: r.containsMouse ? Skin.seltext : Skin.text }
                     Column {
                         x: 58; anchors.verticalCenter: parent.verticalCenter

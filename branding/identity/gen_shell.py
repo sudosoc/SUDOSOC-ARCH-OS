@@ -9,19 +9,18 @@ import json
 import shutil
 import sys
 from pathlib import Path
-from core import cut, load, mark_defs, mark_svg, mark, mix, rgbs, wordmark, write  # noqa: F401
+from core import FORM, cut, load, mark_defs, mark_svg, mark, mix, rgbs, wordmark, write  # noqa: F401
 
 SITE = "https://github.com/sudosoc/SUDOSOC-ARCH-OS"
 
 
 def skin(c):
     keys = {k: c[k] for k in ("bg", "surface", "surface2", "border", "text", "muted",
-                              "accent", "line", "deep", "sel", "seltext", "success", "warning", "error", "link")}
-    # By day what is under the pointer is pale, for the words on it are dark.
-    keys["deep"] = c["sel"]
+                              "accent", "line", "deep", "sel", "seltext", "success", "warning", "error", "link", "rim", "near")}
+    keys["blue"] = c["deep"]
     keys.update(head="Chakra Petch", body="IBM Plex Sans Arabic")
-    return ".pragma library\n// Generated from the palette - edit the theme, not this.\n" + \
-        "".join(f'var {k} = "{v}";\n' for k, v in keys.items())
+    return ".pragma library\n// Generated from the palette and the measures in core.py - edit those, not this.\n" + \
+        "".join(f'var {k} = "{v}";\n' for k, v in keys.items()) + "".join(f"var {k} = {v};\n" for k, v in FORM.items())
 
 
 def word_svg(c):

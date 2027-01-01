@@ -317,7 +317,7 @@ class Arsenal(QWidget):
 
     def fill_home(self):
         v = emptied(self.hv)
-        hero = Plate(16)
+        hero = Plate()
         h = QVBoxLayout(hero)
         h.setContentsMargins(26, 20, 26, 20)
         h.setSpacing(4)
@@ -332,7 +332,7 @@ class Arsenal(QWidget):
         holder.addWidget(hero)
         v.addLayout(holder)
         if store.flathub() != "yes":
-            c = Plate(12)
+            c = Plate()
             b = QHBoxLayout(c)
             b.setContentsMargins(20, 14, 16, 14)
             b.setSpacing(16)

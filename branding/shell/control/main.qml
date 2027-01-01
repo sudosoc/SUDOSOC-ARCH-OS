@@ -96,8 +96,8 @@ PlasmoidItem {
     readonly property var rest: Object.keys(tiles).filter(k => !order.includes(k) && tiles[k].have)
     function shift(k, by) { const l = order.slice(), v = shown, i = v.indexOf(k), o = v[i + by]; if (!o) return; l[order.indexOf(k)] = o; l[order.indexOf(o)] = k; cfg.tiles = l }
 
-    component Words: Text { color: Skin.text; font.family: Skin.head; font.pixelSize: 14; font.weight: Font.Medium; textFormat: Text.PlainText; elide: Text.ElideRight }
-    component Small: Words { color: Skin.muted; font.family: Skin.body; font.pixelSize: 12; font.weight: Font.Normal }
+    component Words: Text { color: Skin.text; font.family: Skin.head; font.pixelSize: Skin.word; font.weight: Font.Medium; textFormat: Text.PlainText; elide: Text.ElideRight }
+    component Small: Words { color: Skin.muted; font.family: Skin.body; font.pixelSize: Skin.small; font.weight: Font.Normal }
 
     compactRepresentation: MouseArea {
         id: face
@@ -109,8 +109,7 @@ PlasmoidItem {
         onPressed: was = root.expanded
         onClicked: root.expanded = !was
         onWheel: w => { if (snd.item) snd.item.to(snd.item.level + (w.angleDelta.y > 0 ? 5 : -5)) }
-        Rectangle { anchors.fill: parent; color: Skin.deep; opacity: root.expanded ? 1 : face.containsMouse ? .7 : 0 }
-        Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 2; color: Skin.line; visible: root.expanded }
+        Touch { open: root.expanded; near: face.containsMouse }
         Row {
             id: line
             anchors.centerIn: parent; spacing: 9
@@ -125,7 +124,7 @@ PlasmoidItem {
             Row {
                 visible: !!root.s.battery; spacing: 4; height: line.side
                 Glyph { width: line.side; height: width; name: root.s.battery && root.s.battery.charging ? "charging" : "battery"; color: root.s.battery && root.s.battery.level < 15 && !root.s.battery.charging ? Skin.error : Skin.text }
-                Words { height: parent.height; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; text: root.s.battery ? root.s.battery.level : "" }
+                Words { height: parent.height; verticalAlignment: Text.AlignVCenter; font.pixelSize: Skin.small; text: root.s.battery ? root.s.battery.level : "" }
             }
         }
     }
@@ -141,8 +140,8 @@ PlasmoidItem {
             property bool on: false
             width: 34; height: 34; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             Accessible.role: Accessible.Button; Accessible.name: says
-            Plate { anchors.fill: parent; cut: 7; slash: rd.containsMouse; fill: rd.on ? Skin.accent : rd.containsMouse ? Skin.deep : Skin.surface2; line: rd.containsMouse ? Skin.line : Skin.border }
-            Glyph { anchors.centerIn: parent; width: 18; height: 18; name: rd.glyph; color: rd.on ? "#FFFFFF" : rd.containsMouse ? Skin.seltext : Skin.text }
+            Plate { anchors.fill: parent; size: "button"; fill: rd.on ? Skin.accent : rd.containsMouse ? Skin.near : Skin.surface2; line: rd.containsMouse ? Skin.rim : Skin.border }
+            Glyph { anchors.centerIn: parent; width: 18; height: 18; name: rd.glyph; color: rd.on ? "#FFFFFF" : Skin.text }
             Hint { text: rd.says; visible: rd.says !== "" && rd.containsMouse }
         }
         component Level: RowLayout {
@@ -156,7 +155,7 @@ PlasmoidItem {
             signal wide()
             Layout.fillWidth: true; spacing: 10
             Round { glyph: lv.glyph; says: lv.says; onClicked: lv.tapped() }
-            C.Slider {
+            Track {
                 id: sl
                 Layout.fillWidth: true; implicitHeight: 34; from: 0; to: 100; stepSize: 1
                 Accessible.name: lv.says
@@ -165,11 +164,6 @@ PlasmoidItem {
                 onPressedChanged: if (!pressed) { lv.moved(value); let_.restart() }
                 Timer { id: beat; interval: 60; onTriggered: lv.moved(sl.value) }
                 Timer { id: let_; interval: 1200; onTriggered: hold.held = false }
-                background: Rectangle {
-                    x: sl.leftPadding; y: sl.height / 2 - 4; width: sl.availableWidth; height: 8; color: Skin.surface2; border.color: Skin.border
-                    Rectangle { width: sl.visualPosition * parent.width; height: 8; color: Skin.line }
-                }
-                handle: Rectangle { x: sl.leftPadding + sl.visualPosition * (sl.availableWidth - width); y: sl.height / 2 - 11; width: 9; height: 22; color: Skin.text; transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -.3, 0, 3, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) } }
             }
             Words { text: Math.round(sl.pressed ? sl.value : lv.value); Layout.preferredWidth: 26; horizontalAlignment: Text.AlignRight }
             Round { visible: lv.more; glyph: "right"; says: "Where it is heard"; onClicked: lv.wide() }
@@ -183,13 +177,13 @@ PlasmoidItem {
             Accessible.role: Accessible.Button; Accessible.name: a.name + ", " + a.says; Accessible.checked: a.on
             onClicked: if (!root.editing && root.busy === "") a.act()
             opacity: root.busy === modelData ? .55 : 1
-            Plate { anchors.fill: parent; cut: 11; slash: t.on || t.containsMouse; cutLine: t.on && t.a.tone ? t.a.tone : Skin.line; fill: t.containsMouse ? Skin.deep : t.on ? Qt.tint(Skin.surface2, Qt.alpha(t.a.tone || Skin.link, .16)) : Skin.surface2; line: t.containsMouse ? Skin.line : Skin.border }
-            Rectangle { visible: t.on; width: 3; anchors { left: parent.left; top: parent.top; bottom: parent.bottom; topMargin: 12; bottomMargin: 1; leftMargin: 1 } color: t.a.tone || Skin.line }
-            Glyph { id: g; x: 15; anchors.verticalCenter: parent.verticalCenter; width: 24; height: 24; name: t.a.glyph; color: t.containsMouse ? Skin.seltext : t.on ? Skin.text : Skin.muted }
+            // On is red, and whatever is not is glass.
+            Plate { anchors.fill: parent; size: "card"; fill: t.on ? Qt.tint(Skin.sel, t.containsMouse ? "#18FFFFFF" : "#00000000") : t.containsMouse ? Skin.near : Skin.surface2; line: t.on ? Skin.line : t.containsMouse ? Skin.rim : Skin.border }
+            Glyph { id: g; x: 15; anchors.verticalCenter: parent.verticalCenter; width: 24; height: 24; name: t.a.glyph; color: t.on ? Skin.seltext : Skin.text; hot: t.on ? color : Skin.line }
             Column {
                 anchors { left: g.right; leftMargin: 12; right: more.visible || ed.visible ? (ed.visible ? ed.left : more.left) : parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                Words { width: parent.width; text: t.a.name; color: t.containsMouse ? Skin.seltext : Skin.text }
-                Small { width: parent.width; text: root.busy === t.modelData ? "Changing..." : t.a.says }
+                Words { width: parent.width; text: t.a.name; color: t.on ? Skin.seltext : Skin.text }
+                Small { width: parent.width; text: root.busy === t.modelData ? "Changing..." : t.a.says; color: t.on ? Qt.alpha(Skin.seltext, .72) : Skin.muted }
             }
             MouseArea {
                 id: more
@@ -198,7 +192,7 @@ PlasmoidItem {
                 Accessible.role: Accessible.Button; Accessible.name: t.a.name + ", more"
                 onClicked: root.open(t.a.more)
                 Rectangle { x: 0; y: 12; width: 1; height: parent.height - 24; color: Skin.border }
-                Glyph { anchors.centerIn: parent; width: 15; height: 15; name: "right"; color: more.containsMouse ? Skin.line : Skin.muted }
+                Glyph { anchors.centerIn: parent; width: 15; height: 15; name: "right"; color: t.on || more.containsMouse ? Skin.text : Skin.muted }
                 Hint { text: "Choose one"; visible: more.containsMouse }
             }
             Row {
@@ -218,7 +212,7 @@ PlasmoidItem {
             RowLayout {
                 spacing: 8
                 Round { visible: root.page !== "" || root.editing; glyph: "left"; says: "Back"; onClicked: { root.page = ""; root.editing = false } }
-                Words { Layout.fillWidth: true; font.pixelSize: 18; font.weight: Font.DemiBold; text: root.editing ? "Your tiles" : ({ wifi: "Wi-Fi", bluetooth: "Bluetooth", output: "Sound comes out of", vpn: "VPN", power: "Power" })[root.page] || "Control centre" }
+                Words { Layout.fillWidth: true; font.pixelSize: Skin.strong; font.weight: Font.DemiBold; text: root.editing ? "Your tiles" : ({ wifi: "Wi-Fi", bluetooth: "Bluetooth", output: "Sound comes out of", vpn: "VPN", power: "Power" })[root.page] || "Control centre" }
                 Round { visible: !root.page && !root.editing; glyph: "edit"; says: "Choose the tiles"; onClicked: root.editing = true }
                 Round { visible: !root.editing; glyph: "gear"; says: "Settings"; onClicked: root.go("sudosoc-settings " + root.quote({ wifi: "Connections", bluetooth: "Bluetooth", output: "Sound", vpn: "VPN", power: "Power" }[root.page] || "")) }
                 Round { visible: !root.page && !root.editing; glyph: "power"; says: "Leave, restart, shut down"; onClicked: root.go("busctl --user call org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt promptAll") }
@@ -260,10 +254,10 @@ PlasmoidItem {
                     width: ListView.view.width; height: 46; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     Accessible.role: Accessible.Button; Accessible.name: modelData.name
                     onClicked: root.pick(modelData)
-                    Rectangle { anchors.fill: parent; color: it.containsMouse ? Skin.deep : Skin.surface2; opacity: it.containsMouse ? 1 : .6 }
-                    Rectangle { width: 3; height: parent.height; color: Skin.line; visible: it.modelData.on }
-                    Glyph { x: 14; width: 20; height: 20; anchors.verticalCenter: parent.verticalCenter; name: ({ wifi: "wifi", bluetooth: "bluetooth", output: "volume", vpn: "key", power: "bolt" })[root.page] || "circle"; opacity: it.modelData.signal !== undefined ? .35 + it.modelData.signal / 150 : 1; color: it.containsMouse ? Skin.seltext : Skin.text }
-                    Words { anchors { left: parent.left; leftMargin: 46; right: tail.left; rightMargin: 8; verticalCenter: parent.verticalCenter } text: it.modelData.name; color: it.containsMouse ? Skin.seltext : Skin.text }
+                    Rectangle { anchors.fill: parent; radius: Skin.rb; color: it.containsMouse ? Skin.near : Skin.surface2; opacity: it.containsMouse ? 1 : .6 }
+                    Slash { x: 5; anchors.verticalCenter: parent.verticalCenter; visible: it.modelData.on }
+                    Glyph { x: 14; width: 20; height: 20; anchors.verticalCenter: parent.verticalCenter; name: ({ wifi: "wifi", bluetooth: "bluetooth", output: "volume", vpn: "key", power: "bolt" })[root.page] || "circle"; opacity: it.modelData.signal !== undefined ? .35 + it.modelData.signal / 150 : 1; color: Skin.text }
+                    Words { anchors { left: parent.left; leftMargin: 46; right: tail.left; rightMargin: 8; verticalCenter: parent.verticalCenter } text: it.modelData.name; color: Skin.text }
                     Row {
                         id: tail
                         anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } spacing: 8

@@ -104,7 +104,7 @@ Item {
     }
 
     // -------------------------------------------------------------- pieces
-    component Head: Text { color: Skin.muted; font.family: Skin.head; font.pixelSize: 14; font.weight: Font.Medium }
+    component Head: Text { color: Skin.muted; font.family: Skin.head; font.pixelSize: Skin.word; font.weight: Font.Medium }
     component Chip: MouseArea {
         id: ch
         property string text
@@ -112,12 +112,12 @@ Item {
         property bool on: false
         implicitWidth: line.width + 22; implicitHeight: 34; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
         Accessible.role: Accessible.Button; Accessible.name: text || glyph
-        Rectangle { anchors.fill: parent; color: ch.on ? Skin.deep : ch.containsMouse ? Skin.surface2 : "transparent"; border.color: ch.on || ch.containsMouse ? Skin.line : Skin.border }
+        Rectangle { anchors.fill: parent; radius: Skin.rb; color: ch.on ? Skin.sel : ch.containsMouse ? Skin.surface2 : "transparent"; border.color: ch.on || ch.containsMouse ? Skin.rim : Skin.border }
         Row {
             id: line
             anchors.centerIn: parent; spacing: 7
             Glyph { visible: ch.glyph !== ""; name: ch.glyph; width: 16; height: 16; weight: 2; color: ch.on ? Skin.seltext : Skin.text; anchors.verticalCenter: parent.verticalCenter }
-            Text { visible: ch.text !== ""; text: ch.text; color: ch.on ? Skin.seltext : Skin.text; font.family: Skin.body; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
+            Text { visible: ch.text !== ""; text: ch.text; color: ch.on ? Skin.seltext : Skin.text; font.family: Skin.body; font.pixelSize: Skin.word; anchors.verticalCenter: parent.verticalCenter }
         }
     }
     component Tile: MouseArea {
@@ -145,18 +145,18 @@ Item {
             anchors.fill: parent; enabled: sheet.held !== null && sheet.held !== t.a && !t.a.tab && !t.a.tool
             onDropped: { const a = sheet.held, b = t.a; if (b.apps) sheet.move(a, b.id); else if (sheet.now) sheet.move(a, sheet.now.id); else sheet.join(a, b) }
         }
-        Plate { anchors { fill: parent; margins: 3 } cut: 10; visible: t.containsMouse || t.here || dropping.containsDrag; slash: visible; fill: Skin.deep; line: dropping.containsDrag ? Skin.line : "transparent"; opacity: .9 }
+        Plate { anchors { fill: parent; margins: 3 } size: "card"; lit: false; visible: t.containsMouse || t.here || dropping.containsDrag; fill: t.here ? Skin.sel : Skin.near; line: dropping.containsDrag ? Skin.line : "transparent"; opacity: .9 }
         Item {
             id: art
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 10 }
             width: sheet.pic; height: width; opacity: t.lacks ? .45 : 1
             scale: dropping.containsDrag ? 1.12 : 1
-            Behavior on scale { NumberAnimation { duration: 120 } }
+            Behavior on scale { NumberAnimation { duration: Skin.quick } }
             Kirigami.Icon { anchors.fill: parent; visible: !t.pack && !!t.a.icon; source: t.a.icon || "" }
             Glyph { anchors.centerIn: parent; visible: !t.pack && !t.a.icon; name: t.a.glyph || "terminal"; width: parent.width * .6; height: width }
             // a folder shows what is in it
             Plate {
-                anchors.fill: parent; visible: t.pack; cut: width * .18; fill: Skin.surface2; line: Skin.border
+                anchors.fill: parent; visible: t.pack; size: "card"; fill: Skin.surface2; line: Skin.border
                 Grid {
                     readonly property int n: t.a.apps ? t.a.apps.length : 0
                     readonly property real s: sheet.pic * (n < 5 ? .33 : .235)
@@ -169,7 +169,7 @@ Item {
         }
         Text {
             anchors { left: parent.left; right: parent.right; top: art.bottom; topMargin: 6; leftMargin: 5; rightMargin: 5 }
-            text: t.a.name; textFormat: Text.PlainText; color: t.lacks ? Skin.muted : Skin.text; font.family: Skin.body; font.pixelSize: 13
+            text: t.a.name; textFormat: Text.PlainText; color: t.lacks ? Skin.muted : Skin.text; font.family: Skin.body; font.pixelSize: Skin.small
             horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; lineHeight: .92
         }
         Glyph { visible: t.lacks; anchors { right: parent.right; top: parent.top; margins: 9 } width: 14; height: 14; name: "download"; color: Skin.muted }
@@ -177,8 +177,8 @@ Item {
     component Bar: C.ScrollBar {
         id: bar
         width: 12; padding: 0; minimumSize: .1; policy: size < 1 ? C.ScrollBar.AlwaysOn : C.ScrollBar.AlwaysOff
-        contentItem: Item { implicitWidth: 12; Rectangle { anchors { fill: parent; leftMargin: 3; rightMargin: 3 } color: bar.pressed ? Skin.line : bar.hovered ? Skin.text : Skin.muted } }
-        background: Rectangle { color: Skin.surface2; opacity: .5 }
+        contentItem: Item { implicitWidth: 12; Rectangle { anchors { fill: parent; leftMargin: 3; rightMargin: 3 } radius: 3; color: bar.pressed ? Skin.line : bar.hovered ? Skin.text : Skin.muted } }
+        background: null
     }
 
     // ------------------------------------------------------- it stretches
@@ -190,10 +190,10 @@ Item {
         Transition {
             to: "up"
             ParallelAnimation {
-                NumberAnimation { target: sheet; property: "side"; duration: sheet.still ? 0 : sheet.cfg.motion === "rise" ? 1 : 300; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
+                NumberAnimation { target: sheet; property: "side"; duration: sheet.still ? 0 : sheet.cfg.motion === "rise" ? 1 : Skin.slow; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
                 SequentialAnimation {
                     PauseAnimation { duration: sheet.still || sheet.cfg.motion === "rise" ? 0 : 90 }
-                    NumberAnimation { target: sheet; property: "rise"; duration: sheet.still ? 0 : 340; easing.type: Easing.OutBack; easing.overshoot: .7 }
+                    NumberAnimation { target: sheet; property: "rise"; duration: sheet.still ? 0 : Skin.slow; easing.type: Easing.OutBack; easing.overshoot: .7 }
                 }
             }
         },
@@ -201,17 +201,17 @@ Item {
             to: ""
             SequentialAnimation {
                 ParallelAnimation {
-                    NumberAnimation { target: sheet; property: "rise"; duration: sheet.still ? 0 : 190; easing.type: Easing.InCubic }
-                    SequentialAnimation { PauseAnimation { duration: sheet.still ? 0 : 50 } NumberAnimation { target: sheet; property: "side"; duration: sheet.still ? 0 : 180; easing.type: Easing.InCubic } }
+                    NumberAnimation { target: sheet; property: "rise"; duration: sheet.still ? 0 : Skin.calm; easing.type: Easing.InCubic }
+                    SequentialAnimation { PauseAnimation { duration: sheet.still ? 0 : 50 } NumberAnimation { target: sheet; property: "side"; duration: sheet.still ? 0 : Skin.calm; easing.type: Easing.InCubic } }
                 }
                 ScriptAction { script: { sheet.inside = null; sheet.trail = []; sheet.gone() } }
             }
         }
     ]
-    Rectangle { anchors.fill: parent; color: sheet.cfg.behind === "deep" ? Skin.bg : "#000000"; opacity: ({ dim: .42, blur: .3, deep: .9, clear: 0 }[sheet.cfg.behind] ?? .42) * Math.min(1, sheet.rise) }
+    Rectangle { anchors.fill: parent; radius: Skin.rb; color: sheet.cfg.behind === "deep" ? Skin.bg : "#000000"; opacity: ({ dim: .42, blur: .3, deep: .9, clear: 0 }[sheet.cfg.behind] ?? .42) * Math.min(1, sheet.rise) }
     // KWin blurs whole parts at once, so it is asked when the sheet has nearly
     // come, and let go as soon as it leaves.
-    Loader { id: pane; active: sheet.cfg.behind === "blur" || (sheet.cfg.body || "solid") !== "solid"; source: "Pane.qml" }
+    Loader { id: pane; active: sheet.cfg.behind === "blur" || (sheet.cfg.body || "glass") !== "solid"; source: "Pane.qml" }
     readonly property bool blurs: up && rise > .3
     onBlursChanged: glaze()
     function glaze() {
@@ -219,7 +219,7 @@ Item {
         if (!pane.item || !w) return;
         if (!blurs) pane.item.all(w, false);
         else if (sheet.cfg.behind === "blur") pane.item.all(w, true);
-        else pane.item.part(w, true, (sheet.width - body.fullW) / 2, sheet.height - body.gap - body.fullH, body.fullW, body.fullH, 20);
+        else pane.item.part(w, true, (sheet.width - body.fullW) / 2, sheet.height - body.gap - body.fullH, body.fullW, body.fullH, Skin.rw);
     }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: sheet.close(); onWheel: e => e.accepted = true }
 
@@ -227,18 +227,17 @@ Item {
         id: body
         readonly property real fullW: sheet.cfg.fill ? sheet.width - 24 : Math.min(sheet.width - 60, sheet.cfg.wide || 1120)
         readonly property real fullH: sheet.cfg.fill ? sheet.height - 52 : Math.min(sheet.height - 70, sheet.cfg.tall || 680)
-        readonly property int gap: 8
+        readonly property int gap: Skin.edge
         width: sheet.from.width + (fullW - sheet.from.width) * sheet.side
         height: Math.max(40, sheet.from.height + (fullH - sheet.from.height) * sheet.rise)
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: gap }
         opacity: Math.min(1, sheet.side * 3)
         Plate {
-            anchors.fill: parent; cut: 20
+            anchors.fill: parent; size: "window"
             // By day glass has to stay lighter than what is behind it.
-            fill: sheet.cfg.body === "glass" ? Qt.alpha(Skin.surface, .62) : sheet.cfg.body === "frost" ? Qt.alpha(Skin.surface2, .38) : Skin.surface
-            line: sheet.cfg.body === "frost" ? "#59FFFFFF" : Skin.border
+            fill: sheet.cfg.body === "glass" ? Qt.alpha(Skin.surface, Skin.glass) : sheet.cfg.body === "frost" ? Qt.alpha(Skin.surface2, .38) : Skin.surface
+            line: Skin.rim
         }
-        Rectangle { visible: (sheet.cfg.body || "solid") !== "solid"; x: 21; y: 1; width: parent.width - 22; height: 1; color: "#FFFFFF"; opacity: .22 }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: { pop.shut(); if (sheet.inside) { sheet.inside = null; sheet.trail = [] } } }
         DropArea { anchors.fill: parent; enabled: sheet.held !== null; onDropped: if (!sheet.now && sheet.held) sheet.move(sheet.held, "") }
 
@@ -255,8 +254,8 @@ Item {
                     Layout.fillWidth: true; Layout.preferredHeight: 46
                     leftPadding: 46; rightPadding: 14
                     placeholderText: "Find a program or a security tool"; placeholderTextColor: Skin.muted
-                    color: Skin.text; font.family: Skin.body; font.pixelSize: 16; selectionColor: Skin.deep
-                    background: Plate { cut: 10; fill: Skin.bg; line: search.activeFocus ? Skin.line : Skin.border; Glyph { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 19; height: 19; name: "search"; color: Skin.muted } }
+                    color: Skin.text; font.family: Skin.body; font.pixelSize: Skin.strong; selectionColor: Skin.sel
+                    background: Plate { size: "button"; fill: Skin.bg; line: search.activeFocus ? Skin.line : Skin.border; Glyph { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 19; height: 19; name: "search"; color: Skin.muted } }
                     onTextChanged: { found.currentIndex = 0; pop.shut() }
                     Keys.onPressed: e => {
                         if (e.key === Qt.Key_Escape) { if (pop.visible) pop.shut(); else if (text) text = ""; else if (sheet.inside) sheet.out(); else sheet.close() }
@@ -304,7 +303,7 @@ Item {
                     boundsBehavior: Flickable.StopAtBounds; interactive: sheet.held === null
                     C.ScrollBar.vertical: Bar {}
                     delegate: Item { required property var modelData; required property int index; width: found.cellWidth; height: found.cellHeight; Tile { anchors.horizontalCenter: parent.horizontalCenter; a: parent.modelData; here: search.text !== "" && found.currentIndex === parent.index } }
-                    Text { anchors.centerIn: parent; visible: found.count === 0; text: "Nothing matches \u201C" + search.text + "\u201D."; color: Skin.muted; font.family: Skin.body; font.pixelSize: 15 }
+                    Text { anchors.centerIn: parent; visible: found.count === 0; text: "Nothing matches \u201C" + search.text + "\u201D."; color: Skin.muted; font.family: Skin.body; font.pixelSize: Skin.word }
                 }
             }
         }
@@ -314,7 +313,7 @@ Item {
             id: room
             anchors.fill: parent
             visible: opacity > 0; opacity: sheet.now && !search.text ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 140 } }
+            Behavior on opacity { NumberAnimation { duration: Skin.quick } }
             Rectangle { anchors { fill: parent; margins: 2 } color: Skin.bg; opacity: .72 }
             MouseArea { anchors.fill: parent; onClicked: { sheet.inside = null; sheet.trail = [] } onWheel: e => e.accepted = true }
             DropArea { anchors.fill: parent; enabled: sheet.held !== null; onDropped: if (sheet.held) { sheet.move(sheet.held, ""); sheet.inside = null } }
@@ -323,9 +322,9 @@ Item {
                 property var f: null                        // stays while it fades
                 Connections { target: sheet; function onNowChanged() { if (sheet.now) pack.f = sheet.now } }
                 anchors.centerIn: parent
-                width: Math.min(parent.width - 60, 6 * sheet.tw + 60); height: Math.min(parent.height - 50, 470); cut: 18; fill: Skin.surface2; line: Skin.border
+                width: Math.min(parent.width - 60, 6 * sheet.tw + 60); height: Math.min(parent.height - 50, 470); size: "window"; fill: Skin.surface2; line: Skin.border
                 scale: sheet.now ? 1 : .82
-                Behavior on scale { NumberAnimation { duration: 190; easing.type: Easing.OutBack } }
+                Behavior on scale { NumberAnimation { duration: Skin.calm; easing.type: Easing.OutBack } }
                 MouseArea { anchors.fill: parent; onClicked: { pop.shut(); search.forceActiveFocus() } }
                 DropArea { anchors.fill: parent; enabled: sheet.held !== null && !!sheet.now && !sheet.now.tab }        // back where it was
                 readonly property var items: !f ? [] : f.tab ? (f.kids.length ? f.kids : f.tools.filter(n => sheet.data_.tools[n]).map(n => sheet.tool(n, f.glyph)).sort((a, b) => b.have - a.have)) : f.apps
@@ -340,13 +339,13 @@ Item {
                             id: word
                             Layout.fillWidth: true
                             text: pack.f ? pack.f.name : ""; readOnly: !pack.f || !!pack.f.tab; maximumLength: 30; clip: true
-                            color: Skin.text; font.family: Skin.head; font.pixelSize: 21; font.weight: Font.DemiBold; selectionColor: Skin.deep; selectByMouse: true
+                            color: Skin.text; font.family: Skin.head; font.pixelSize: Skin.title; font.weight: Font.DemiBold; selectionColor: Skin.sel; selectByMouse: true
                             onEditingFinished: if (pack.f && !pack.f.tab && text.trim() !== pack.f.name) sheet.rename(pack.f, text.trim())
                             Keys.onEscapePressed: sheet.out()
                             onAccepted: search.forceActiveFocus()
                             Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: -4 } height: 1; color: parent.activeFocus ? Skin.line : Skin.border; visible: !parent.readOnly }
                         }
-                        Text { text: pack.items.length; color: Skin.muted; font.family: Skin.head; font.pixelSize: 15 }
+                        Text { text: pack.items.length; color: Skin.muted; font.family: Skin.head; font.pixelSize: Skin.word }
                         Chip { glyph: "cancel"; onClicked: { sheet.inside = null; sheet.trail = [] } }
                     }
                     GridView {
@@ -358,7 +357,7 @@ Item {
                         boundsBehavior: Flickable.StopAtBounds; interactive: sheet.held === null
                         C.ScrollBar.vertical: Bar {}
                         delegate: Item { required property var modelData; width: things.cellWidth; height: things.cellHeight; Tile { anchors.horizontalCenter: parent.horizontalCenter; a: parent.modelData } }
-                        Text { anchors.centerIn: parent; visible: things.count === 0; text: "Empty. Drag programs here."; color: Skin.muted; font.family: Skin.body; font.pixelSize: 15 }
+                        Text { anchors.centerIn: parent; visible: things.count === 0; text: "Empty. Drag programs here."; color: Skin.muted; font.family: Skin.body; font.pixelSize: Skin.word }
                     }
                     GridView {
                         Layout.fillWidth: true; Layout.fillHeight: true; clip: true
@@ -369,11 +368,11 @@ Item {
                             required property string modelData
                             width: 54; height: 50; hoverEnabled: true
                             onClicked: { sheet.draw(pack.f, modelData); sheet.picking = false }
-                            Rectangle { anchors.fill: parent; color: Skin.deep; visible: parent.containsMouse }
+                            Rectangle { anchors.fill: parent; radius: Skin.rb; color: Skin.sel; visible: parent.containsMouse }
                             Glyph { anchors.centerIn: parent; name: parent.modelData }
                         }
                     }
-                    Text { visible: !!pack.f && !pack.f.tab; text: "Drag one out to take it from the folder"; color: Skin.muted; font.family: Skin.body; font.pixelSize: 12 }
+                    Text { visible: !!pack.f && !pack.f.tab; text: "Drag one out to take it from the folder"; color: Skin.muted; font.family: Skin.body; font.pixelSize: Skin.small }
                 }
             }
         }
@@ -394,7 +393,7 @@ Item {
         property var items: []
         function at(p, l) { items = l; x = Math.min(sheet.width - width - 10, p.x); y = Math.min(sheet.height - rows.height - 24, p.y); visible = true }
         function shut() { visible = false }
-        visible: false; z: 60; cut: 9; fill: Skin.bg; line: Skin.border
+        visible: false; z: 60; size: "button"; fill: Skin.bg; line: Skin.border
         width: 234; height: rows.height + 14
         Column {
             id: rows
@@ -406,9 +405,9 @@ Item {
                     required property var modelData
                     width: rows.width; height: 34; hoverEnabled: true
                     onClicked: { const act = modelData[2]; pop.shut(); act() }
-                    Rectangle { anchors.fill: parent; color: Skin.deep; visible: it.containsMouse }
-                    Glyph { x: 13; anchors.verticalCenter: parent.verticalCenter; width: 17; height: 17; name: it.modelData[1]; color: it.containsMouse ? Skin.seltext : Skin.muted }
-                    Text { x: 42; anchors.verticalCenter: parent.verticalCenter; text: it.modelData[0]; color: Skin.text; font.family: Skin.body; font.pixelSize: 14 }
+                    Rectangle { anchors.fill: parent; radius: Skin.rb; color: Skin.sel; visible: it.containsMouse }
+                    Glyph { x: 13; anchors.verticalCenter: parent.verticalCenter; width: 17; height: 17; name: it.modelData[1]; color: it.containsMouse ? Skin.text : Skin.muted }
+                    Text { x: 42; anchors.verticalCenter: parent.verticalCenter; text: it.modelData[0]; color: Skin.text; font.family: Skin.body; font.pixelSize: Skin.word }
                 }
             }
         }

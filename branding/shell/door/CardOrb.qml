@@ -54,7 +54,7 @@ Card {
             Rectangle {
                 required property int index
                 anchors.centerIn: parent; width: 300 + (index + 1) * 128 + orb.beat * 18 * (index + 1); height: width; radius: width / 2
-                color: Qt.alpha([Skin.deep, Skin.accent, Skin.deep, Skin.accent][index], [.20, .13, .09, .05][index] + orb.beat * .05)
+                color: Qt.alpha([Skin.blue, Skin.accent, Skin.blue, Skin.accent][index], [.20, .13, .09, .05][index] + orb.beat * .05)
                 border.color: Qt.alpha(Skin.text, .05 + orb.beat * .08); z: -index
             }
         }

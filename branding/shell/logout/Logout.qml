@@ -45,7 +45,7 @@ Item {
         onTriggered: { root.remaining--; if (root.remaining <= 0) { stop(); root.go() } }
     }
 
-    Rectangle { anchors.fill: parent; color: Skin.bg; opacity: .90 }
+    Rectangle { anchors.fill: parent; color: Skin.bg; opacity: .82 }
     MouseArea { anchors.fill: parent; onClicked: root.cancelRequested() }
 
     component Choice: Item {
@@ -63,14 +63,8 @@ Item {
         Accessible.role: Accessible.Button
         Accessible.name: title
         Accessible.onPressAction: picked()
-        transform: Translate { y: ch.hot ? -8 : 0; Behavior on y { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } } }
-        Plate {
-            anchors.fill: parent; cut: 26
-            visible: !ch.hot
-        }
-        // two plates, not one that changes colour: the curve renderer
-        // repaints a changed outline but can keep the old fill
-        Plate { anchors.fill: parent; cut: 26; visible: ch.hot; fill: Skin.deep; line: Skin.line; lineWidth: 1.6 }
+        transform: Translate { y: ch.hot ? -8 : 0; Behavior on y { NumberAnimation { duration: Skin.quick; easing.type: Easing.OutCubic } } }
+        Plate { anchors.fill: parent; size: "window"; fill: ch.hot ? Skin.sel : Qt.alpha(Skin.surface2, .7); line: ch.hot ? Skin.line : Skin.rim }
         Glyph {
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 46 }
             width: 64; height: 64; name: ch.glyph; weight: 1.3
@@ -79,12 +73,12 @@ Item {
         Text {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 52 }
             text: ch.title; color: ch.hot ? Skin.seltext : Skin.text
-            font.family: Skin.head; font.pixelSize: 19; font.weight: Font.DemiBold
+            font.family: Skin.head; font.pixelSize: Skin.strong; font.weight: Font.DemiBold
         }
         Text {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 28 }
             text: ch.hint; color: ch.hot ? Skin.text : Skin.muted
-            font.family: Skin.body; font.pixelSize: 12
+            font.family: Skin.body; font.pixelSize: Skin.small
         }
         MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: ch.picked(); cursorShape: Qt.PointingHandCursor }
     }
@@ -107,13 +101,13 @@ Item {
             Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 30
             text: root.all ? "Leaving, " + (me.fullName || me.loginName) + "?"
                 : root.restarting ? "Restarting" : root.halting ? "Shutting down" : "Logging out"
-            color: Skin.text; font.family: Skin.head; font.pixelSize: 34; font.weight: Font.DemiBold
+            color: Skin.text; font.family: Skin.head; font.pixelSize: Skin.large; font.weight: Font.DemiBold
         }
         Text {
             Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 6; Layout.bottomMargin: 44
             horizontalAlignment: Text.AlignHCenter
             color: others.count > 0 ? Skin.warning : Skin.muted
-            font.family: Skin.body; font.pixelSize: 15
+            font.family: Skin.body; font.pixelSize: Skin.word
             text: {
                 const n = [];
                 if (others.count > 0 && !(sdtype === ShutdownType.ShutdownTypeNone))

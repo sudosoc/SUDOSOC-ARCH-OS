@@ -26,7 +26,7 @@ Item {
 
     component Head: Text { color: p.ink; font.family: Skin.head; font.weight: Font.DemiBold; textFormat: Text.PlainText; style: Text.Raised; styleColor: "#59000000" }
     component Body: Text { color: p.ink; font.family: Skin.body; textFormat: Text.PlainText; style: Text.Raised; styleColor: "#59000000" }
-    component Slab: Plate { cut: 14 * p.k; fill: Qt.alpha(Skin.bg, .72); line: Skin.border }
+    component Slab: Plate { size: "card"; fill: Qt.alpha(Skin.bg, .72); line: Skin.border }
     component Slash: Rectangle { id: sl; color: Skin.line; transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -.34, 0, sl.height * .17, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) } }
 
     component Hand: Rectangle {
@@ -84,7 +84,7 @@ Item {
                     required property string modelData
                     required property int index
                     spacing: 10 * p.k; rightPadding: index % 2 && index < 5 ? 22 * p.k : 0
-                    Repeater { model: 4; Plate { required property int index; readonly property bool on: (Number(parent.modelData) >> (3 - index)) & 1; width: 38 * p.k; height: 38 * p.k; cut: 9 * p.k; slash: false; fill: on ? Skin.line : Qt.alpha(Skin.surface2, .6); line: on ? Skin.line : Skin.border } }
+                    Repeater { model: 4; Plate { required property int index; readonly property bool on: (Number(parent.modelData) >> (3 - index)) & 1; width: 38 * p.k; height: 38 * p.k; size: "card"; fill: on ? Skin.line : Qt.alpha(Skin.surface2, .6); line: on ? Skin.line : Skin.border } }
                     Head { anchors.horizontalCenter: undefined; width: 38 * p.k; horizontalAlignment: Text.AlignHCenter; text: parent.modelData; font.pixelSize: 24 * p.k }
                 }
             }
@@ -111,7 +111,7 @@ Item {
     }
     Component { id: line; Row { spacing: 18 * p.k; Slash { width: 46 * p.k; height: 3 * p.k; anchors.verticalCenter: parent.verticalCenter } Head { text: p.loc.toString(p.now, "dddd, d MMMM"); font.weight: Font.Medium; font.pixelSize: 30 * p.k } } }
     Component { id: tall; Column { spacing: -4 * p.k; Head { text: p.loc.toString(p.now, "dddd"); font.pixelSize: 54 * p.k } Head { text: p.loc.toString(p.now, "d MMMM yyyy"); font.weight: Font.Light; font.pixelSize: 32 * p.k; color: Skin.muted } } }
-    Component { id: chip; Item { implicitWidth: c.implicitWidth + 40 * p.k; implicitHeight: 48 * p.k; Slab { anchors.fill: parent; cut: 10 * p.k } Head { id: c; anchors.centerIn: parent; text: p.loc.toString(p.now, "ddd d MMM"); font.pixelSize: 22 * p.k } } }
+    Component { id: chip; Item { implicitWidth: c.implicitWidth + 40 * p.k; implicitHeight: 48 * p.k; Slab { anchors.fill: parent; size: "card" } Head { id: c; anchors.centerIn: parent; text: p.loc.toString(p.now, "ddd d MMM"); font.pixelSize: 22 * p.k } } }
     Component {
         id: calendar
         Item {
@@ -133,7 +133,7 @@ Item {
                         required property int index
                         readonly property int d: index - cal.skip + 1
                         width: 44 * p.k; height: 34 * p.k
-                        Plate { anchors.centerIn: parent; width: 34 * p.k; height: 30 * p.k; cut: 7 * p.k; slash: false; fill: Skin.accent; line: Skin.line; visible: parent.d === p.now.getDate() }
+                        Plate { anchors.centerIn: parent; width: 34 * p.k; height: 30 * p.k; size: "card"; fill: Skin.accent; line: Skin.line; visible: parent.d === p.now.getDate() }
                         Body { anchors.centerIn: parent; visible: parent.d > 0; text: parent.d; color: parent.d === p.now.getDate() ? "#FFFFFF" : p.ink; font.pixelSize: 16 * p.k }
                     }
                 }
@@ -177,9 +177,9 @@ Item {
                 Body { width: parent.width; elide: Text.ElideRight; text: med.f.artist; color: Skin.muted; font.pixelSize: 15 * p.k }
                 Row {
                     topPadding: 5 * p.k; spacing: 2
-                    SlantButton { width: 54 * p.k; height: 32 * p.k; glyph: "back"; label: "Previous"; onClicked: p.ask("media previous") }
-                    SlantButton { width: 54 * p.k; height: 32 * p.k; glyph: med.f.on ? "pause" : "play"; label: med.f.on ? "Pause" : "Play"; onClicked: p.ask("media toggle") }
-                    SlantButton { width: 54 * p.k; height: 32 * p.k; glyph: "skip"; label: "Next"; onClicked: p.ask("media next") }
+                    Push { width: 54 * p.k; height: 32 * p.k; glyph: "back"; label: "Previous"; onClicked: p.ask("media previous") }
+                    Push { width: 54 * p.k; height: 32 * p.k; glyph: med.f.on ? "pause" : "play"; label: med.f.on ? "Pause" : "Play"; onClicked: p.ask("media toggle") }
+                    Push { width: 54 * p.k; height: 32 * p.k; glyph: "skip"; label: "Next"; onClicked: p.ask("media next") }
                 }
             }
         }

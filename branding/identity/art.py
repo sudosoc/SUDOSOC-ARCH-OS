@@ -5,7 +5,7 @@ Every function here draws one real thing on a 64 x 64 grid: a terminal is a
 terminal, a printer is a printer. What makes them one family is not a
 shared tile but shared materials - the brushed silver of the mark, blood
 red, dark blue, charcoal and off-white paper - one light from the upper
-left, one cut corner, and one red part that says what the object is for.
+left, round corners, and one red part that says what the object is for.
 """
 import json
 import math
@@ -53,8 +53,12 @@ class Kit:
         return f'<path d="{d}" fill="{self.f(fill)}"{s}{a} {extra}/>'
 
     def r(self, x, y, bw, bh, fill, k=0, **a):
-        """A box; k cuts the upper left and lower right corners."""
-        return self.p(f"M{x+k:g},{y:g} H{x+bw:g} V{y+bh-k:g} L{x+bw-k:g},{y+bh:g} H{x:g} V{y+k:g} Z", fill, **a)
+        """A box; k says how round its corners are."""
+        k = min(k * 1.1, bw / 2, bh / 2)
+        if not k:
+            return self.p(f"M{x:g},{y:g} H{x+bw:g} V{y+bh:g} H{x:g} Z", fill, **a)
+        c = f"A{k:g},{k:g} 0 0 1"
+        return self.p(f"M{x+k:g},{y:g} H{x+bw-k:g} {c} {x+bw:g},{y+k:g} V{y+bh-k:g} {c} {x+bw-k:g},{y+bh:g} H{x+k:g} {c} {x:g},{y+bh-k:g} V{y+k:g} {c} {x+k:g},{y:g} Z", fill, **a)
 
     def o(self, x, y, r, fill="none", stroke=None, w=1.6, o=1, ry=None):
         s = f' stroke="{self.f(stroke)}" stroke-width="{w:g}"' if stroke else ""
@@ -71,9 +75,8 @@ class Kit:
         """An application window: silver edge, dark title, red close."""
         return (self.under(rx=24) + self.r(x, y, w, h, "M", 7) + self.r(x + 2, y + 2, w - 4, h - 4, "K", 6.2)
                 + self.r(x + 2, y + 11, w - 4, h - 13, "S")
-                + self.p(f"M{x+w-10},{y+4.4} h5 l-1.6,4.4 h-5 Z", self.line)
-                + self.p(f"M{x+w-17},{y+4.4} h4.4 l-1.6,4.4 h-4.4 Z", "#8A909A")
-                + self.p(f"M{x+2},{y+h-2} H{x+w-9} L{x+w-2},{y+h-9} V{y+h-2} Z", "none") + inside)
+                + self.o(x + w - 7.5, y + 6.6, 2.3, self.line)
+                + self.o(x + w - 14.5, y + 6.6, 2.3, "#8A909A") + inside)
 
     def screen(self, inside, stand=True):
         """A monitor on its foot."""

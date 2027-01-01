@@ -5,7 +5,7 @@ from PyQt6.QtCore import QAbstractListModel, QEvent, QModelIndex, QPointF, QRect
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PyQt6.QtWidgets import QAbstractItemView, QFrame, QListView, QStyle, QStyledItemDelegate
 
-from sudosoc_skin import BODY, PAL, head_font, plate_path
+from sudosoc_skin import BODY, PAL, head_font, pane
 
 ITEM = Qt.ItemDataRole.UserRole
 SRC = {"repo": PAL["deep"], "aur": "#7A5C1E", "blackarch": PAL["accent"], "flathub": "#3F4A3A"}
@@ -91,7 +91,7 @@ class Paint(QStyledItemDelegate):
         f.setAlphaF(.95 if hot else .5)
         p.setBrush(f)
         p.setPen(QPen(QColor(PAL["line"] if cur else PAL["muted"] if hot else PAL["border"]), 1))
-        p.drawPolygon(plate_path(box.width(), box.height(), 12))
+        p.drawPath(pane(box.width(), box.height(), "card"))
         p.setPen(QPen(QColor(PAL["line"]), 1.6))
         p.drawLine(QPointF(.5, 12), QPointF(12, .5))
         p.drawLine(QPointF(box.width() - 12, box.height() - .5), QPointF(box.width() - .5, box.height() - 12))
@@ -147,7 +147,7 @@ class Paint(QStyledItemDelegate):
             p.translate(b.topLeft())
             p.setBrush(QColor(PAL["accent"] if on else PAL["surface2"]))
             p.setPen(QPen(QColor(PAL["line"] if main or on else PAL["border"]), 1))
-            p.drawPolygon(plate_path(b.width(), b.height(), 7))
+            p.drawPath(pane(b.width(), b.height(), "button"))
             p.translate(-b.topLeft())
             p.setPen(QColor("#FFFFFF" if on else PAL["text"] if self.view.isEnabled() else PAL["muted"]))
             small.setPixelSize(13)

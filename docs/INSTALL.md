@@ -171,7 +171,7 @@ Double-clicking an `.apk` installs it into the Android layer; double-clicking an
 
 Printing is on, and starts when something is printed. A printer on a cable is
 found by itself. For one on the network, turn on *Look for printers on the
-network* in **Settings > Network > Print and scan**: it opens one door in the
+network* in **Settings > Devices > Print and scan**: it opens one door in the
 firewall, to your own network only. Printers since about 2015 need no driver.
 
 ### VPN

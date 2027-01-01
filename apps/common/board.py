@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QLineEdit, QPushB
 
 import keys as K
 import sudosoc_skin as skin
-from sudosoc_skin import PAL, head_font, muted, plate_path
+from sudosoc_skin import PAL, head_font, muted, pane
 
 MODS = (Qt.Key.Key_Meta, Qt.Key.Key_Control, Qt.Key.Key_Alt, Qt.Key.Key_Shift, Qt.Key.Key_Super_L, Qt.Key.Key_Super_R, Qt.Key.Key_AltGr, Qt.Key.Key_unknown)
 
@@ -45,7 +45,7 @@ class Line(QWidget):
         if self.hot or wait:
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(PAL["sel"]))
-            p.drawPolygon(plate_path(self.width(), self.height(), 7))
+            p.drawPath(pane(self.width(), self.height(), "button"))
         ink = QColor(PAL["seltext"] if self.hot or wait else PAL["text"])
         f = head_font(9.5)
         m, x = QFontMetrics(f), self.width() - 8.0
@@ -72,7 +72,7 @@ class Line(QWidget):
                     p.translate(r.topLeft())
                     p.setPen(QColor(PAL["border"]))
                     p.setBrush(QColor(PAL["surface2"]))
-                    p.drawPolygon(plate_path(r.width(), r.height(), 5))
+                    p.drawPath(pane(r.width(), r.height(), 5))
                     p.restore()
                     p.setPen(QColor(PAL["text"]))
                     p.drawText(r, Qt.AlignmentFlag.AlignCenter, cap)
