@@ -33,6 +33,7 @@ from .look import Themes, Wallpapers
 from .menu_page import Menu
 from .others import Others
 from .overview import Overview
+from .panes import Panes
 from .paper import Paper
 from .power import Power
 from .problem import Problem
@@ -42,8 +43,10 @@ from .security import Security
 from .shared import Shared
 from .signin import SignIn
 from .snapshots import Snapshots
+from .splash import Splash
 from .startup import Startup
 from .terminal_page import Terminal
+from .touchkeys import TouchKeys
 from .updates import Updates
 from .users import Users
 from .vpn import Vpn
@@ -57,11 +60,11 @@ SECTIONS = (
     Section("Overview", "sudosoc-app", "How this system stands right now", (("", (Overview,)),)),
     Section("Appearance", "preferences-desktop-theme", "Everything that changes how the system looks", (
         ("The whole look", (Themes, Wallpapers, LockScreen)),
-        ("Bar, dock and menu", (Bar, Dock, Menu)),
+        ("Bar, dock and menu", (Bar, Dock, Menu, Panes)),
         ("Pieces", (K("kcm_icons", "Icons"), K("kcm_cursortheme", "Pointer", "cursor mouse"), K("kcm_fonts", "Fonts", "text size"), Terminal, Others)),
-        ("Movement", (Effects, K("kcm_kwin_effects", "Every effect", "kwin effects list"))),
-        ("Single parts of a theme", (K("kcm_colors", "Colours"), K("kcm_style", "Application style"), K("kcm_desktoptheme", "Panels and popups", "plasma style"),
-                                     K("kcm_kwindecoration", "Window frames", "decoration titlebar buttons"), K("kcm_splashscreen", "Splash screen"), K("kcm_fontinst", "Font files", "install font"))))),
+        ("Movement", (Effects, Splash, K("kcm_kwin_effects", "Every effect", "kwin effects list"))),
+        ("Single parts of a theme", (K("kcm_colors", "Colours"), K("kcm_style", "Application style"), K("kcm_desktoptheme", "Other panel styles", "plasma style"),
+                                     K("kcm_kwindecoration", "Window frames", "decoration titlebar buttons"), K("kcm_fontinst", "Font files", "install font"))))),
     Section("Windows", "preferences-desktop-virtual", "How windows behave, and how to move between them", (
         ("", (K("kcm_kwinoptions", "Window behaviour", "behaviour focus titlebar moving"), K("kcm_kwin_virtualdesktops", "Workspaces", "virtual desktops"), K("kcm_kwintabbox", "Task switcher", "alt tab"),
               Hands, K("kcm_kwinscreenedges", "Screen edges", "tiling maximise drag"), K("kcm_workspace", "Clicks", "feedback single double click"))),
@@ -80,7 +83,7 @@ SECTIONS = (
         ("When something is plugged in", (K("kcm_device_automounter", "Connect by itself", "automount removable usb"), K("kcm_solid_actions", "When plugged in", "device actions"), K("kcm_bolt", "Thunderbolt"))))),
     Section("Keyboard and mouse", "preferences-desktop-keyboard", "Keys, pointer, touch and pen", (
         ("", (K("kcm_keyboard", "Keyboard", "layout arabic english language"), K("kcm_keys", "Shortcuts", "keys hotkeys"), K("kcm_mouse", "Mouse"), K("kcm_touchpad", "Touchpad"))),
-        ("More to hold", (K("kcm_virtualkeyboard", "On-screen keyboard"), K("kcm_touchscreen", "Touch screen"), K("kcm_tablet", "Drawing tablet"), K("kcm_gamecontroller", "Controller", "gamepad joystick"))))),
+        ("More to hold", (TouchKeys, K("kcm_touchscreen", "Touch screen"), K("kcm_tablet", "Drawing tablet"), K("kcm_gamecontroller", "Controller", "gamepad joystick"))))),
     Section("Programs", "applications-all", "Linux, Windows and Android side by side", (
         ("", (Access, Defaults, K("kcm_filetypes", "File types", "associations open with"), AtLogin, Everyday)),
         ("Other systems", (Windows, Android, Shared)))),
@@ -111,7 +114,7 @@ SECTIONS = (
 WERE = {"look": "Appearance", "desktop": "Windows", "display and sound": "Display", "input": "Keyboard and mouse", "personal": "Accounts and language", "advanced": "System"}
 # Plasma still asks for its own by name, and so do its notices and menus.
 TAKEN = {"kcm_componentchooser": "Defaults", "kcm_autostart": "At login", "kcm_screenlocker": "Screen off and lock", "kcm_users": "Users", "kcm_regionandlang": "Language", "kcm_powerdevilprofilesconfig": "Power",
-         "kcm_sddm": "Signing in", "kcm_animations": "Motion and effects", "kcm_clock": "Date and time", "kcm_updates": "Updates", "kcm_about-distro": "About", "picture": "Users", "login options": "Signing in", "screen lock": "Screen off and lock",
+         "kcm_sddm": "Signing in", "kcm_animations": "Motion and effects", "kcm_splashscreen": "Splash screen", "kcm_virtualkeyboard": "On-screen keyboard", "kcm_plasmakeyboard": "On-screen keyboard", "kcm_clock": "Date and time", "kcm_updates": "Updates", "kcm_about-distro": "About", "picture": "Users", "login options": "Signing in", "screen lock": "Screen off and lock",
          "sleep and lid": "Power", "motion": "Motion and effects"}
 OTHER = "Other"
 # Plasma's own front page, its phone panels, what a page of ours does in full
@@ -122,7 +125,7 @@ NOT_HERE = {"kcm_landingpage", "kcm_wallpaper", "kcm_lookandfeel", "kcm_plasmalo
             "kcm_cellular_network", "kcm_trash", "kcm_samba", "kwincompositing", "kcm_feedback",
             "kcm_clock", "kcm_updates", "kcm_about-distro",
             # slow to open, or without what our page shows at a glance
-            "kcm_componentchooser", "kcm_autostart", "kcm_screenlocker", "kcm_users", "kcm_regionandlang", "kcm_powerdevilprofilesconfig", "kcm_sddm", "kcm_animations"}
+            "kcm_componentchooser", "kcm_autostart", "kcm_screenlocker", "kcm_users", "kcm_regionandlang", "kcm_powerdevilprofilesconfig", "kcm_sddm", "kcm_animations", "kcm_splashscreen", "kcm_virtualkeyboard", "kcm_plasmakeyboard"}
 
 
 def sections():

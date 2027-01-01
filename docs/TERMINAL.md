@@ -97,11 +97,11 @@ Choosing one types it and waits for you to press Enter.
 ## The prompt
 
 ```
- seif / SUDOSOC ARCH OS / ~/Projects/argus / main* / LAB   12s  failed 2
+ seif / SUDOSOC ARCH OS / ~/Projects/argus / main* 12s  failed 2
 ❯
 ```
 
-Who you are, the system, where you are, the git branch, LAB while the system is
+Who you are, the system, where you are, the git branch,
 open, how long the last command took if that was over five seconds, and its code
 if it failed. Over SSH the second plate names the machine, and as root the arrow is
 a `#`. It works in any terminal; only the status bar needs ours.

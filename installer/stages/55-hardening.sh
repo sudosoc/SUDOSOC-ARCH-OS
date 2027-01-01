@@ -578,6 +578,7 @@ set_mode() {
     local mode="$1" ends="${2:-0}"
     install -d -m 755 "$(dirname "$STATE")"
     echo "$mode" >"$STATE"
+    logger -t sudosoc-mode "Switched to $mode" 2>/dev/null || true      # for Protection > History
 
     say ""
     say "Switching to ${mode} mode"

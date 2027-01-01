@@ -467,6 +467,7 @@ PY
     # What is installed, and where it came from: "sudosoc version" and
     # "sudosoc upgrade" read these.
     run_sh "printf '%s\\n' '$SUDOSOC_VERSION' | sudo tee /usr/share/sudosoc/version >/dev/null"
+    run sudo install -m 644 "$SUDOSOC_ROOT/CHANGELOG.md" /usr/share/sudosoc/CHANGELOG.md
     run_sh "printf '%s\\n' '$SUDOSOC_ROOT' | sudo tee /usr/share/sudosoc/source >/dev/null"
     run sudo install -d -m 755 /usr/share/sudosoc/templates
     run_sh "sudo install -m 644 '$SUDOSOC_ROOT'/branding/menus/templates/files/* /usr/share/sudosoc/templates/"

@@ -110,3 +110,21 @@ Check it took with:
 cat /sys/kernel/security/lsm
 aa-status
 ```
+
+## What goes without the password
+
+`/usr/lib/sudosoc/easy` is a list, and the only thing `/etc/sudoers.d/zz-sudosoc-easy`
+lets the group wheel run without a password: a theme or a splash that is shipped, the
+look of the login screen, the time zone, a snapshot, old package files, logs past
+200 MB, crash records, locking, and starting again one of nine services. It takes
+no path and no command from outside. Lab mode, packages, accounts, the firewall and
+everything else still ask. Delete the sudoers file to be asked for all of it.
+
+## What a program may reach
+
+**Settings > Programs > Programs and permissions**, or `sudosoc-access`. A Flatpak is
+held to its permissions by Flatpak itself. A program from pacman may do all that you
+may; what you take from it is taken by starting it in a room (bubblewrap) where that
+thing is not there. This holds when it is started from the menu, the dock or a file,
+and not when its name is typed in a terminal. It keeps an honest program from what it
+does not need; it is no cage for a hostile one.

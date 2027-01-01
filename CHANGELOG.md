@@ -1,5 +1,56 @@
 # Changes
 
+## 0.15.0 - 2027-01-01
+
+**See it first.** A page that changes how something looks has a picture of it at
+the top, at its true size. What you choose goes to the picture; Apply puts it on
+the desktop, and Undo puts the picture back.
+
+**Added**
+- **Bar**: what is running has a place on it, and so has a window that was put
+  away. Pictures, names, plates or dots; every window, or only those put away.
+- **Motion and effects**: nine ways for a window to come and go that are ours
+  (Glass, Rise, Drop, Unfold, Slash, Ember, Signal, Pixels, Focus), how menus
+  appear, and one slider for the speed of everything.
+- **Splash screen**: seven new ones between the login and the desktop, among them
+  a hand that is scanned, a radar and a heartbeat.
+- **Panels and popups**: what they are made of, their corners and their edge.
+- **Lock screen**: a picture of its own, 24 new shapes for its pieces, and eight
+  ways for a letter of the password to arrive.
+- **Programs and permissions**: what each program may reach, every program that may
+  reach one thing, and a switch to take it away.
+- **Connections in the control centre**: cable and Wi-Fi in one list, with the
+  password asked for in its place.
+- **On-screen keyboard**: 38 languages, a key that goes through those you chose, and
+  the glass of the lock screen.
+- **Fix a problem** checks everything at once, knows seven more problems and takes
+  your own words. **Clean up** shows the disk as a ring and removes what you tick in
+  one go. **About** says what is in the machine and what is new.
+- Pages of ours in place of slow ones: Defaults, At login, Users, Language, Power,
+  Screen off and lock, Signing in.
+
+**Changed**
+- Themes, day and night, a snapshot, old downloads and a service that hangs no
+  longer ask for the password. Everything else that changes the system does, once.
+- A theme changes in about a second. The boot image follows in the background.
+- The programs button stands in the middle of the dock and carries the mark.
+- Only what At login lists starts at login; what was open last time does not.
+- The lock's settings are with Display. The account's picture is chosen by clicking
+  it in Users, and is the same everywhere.
+- Notifications fill the height of the screen. Details, at the foot of Settings and
+  Arsenal, can be dragged taller.
+- The terminal no longer writes LAB beside the folder.
+
+**Fixed**
+- "Wired connection deactivated" again and again: two programs managed the network.
+- Day and night sometimes did nothing, or stopped half-way.
+- The bar could not be lower than 44 pixels.
+- The Arch logo in place of our splash at boot, on machines that start from one
+  file and on those with NVIDIA.
+- History was empty, and the chooser of default programs had no programs.
+- Health says why a service failed, and starting it again works or says why not.
+- The keyboard on the screen went away when a field was clicked with the mouse.
+
 ## 0.14.0 - 2027-01-01
 
 **One look.** The bar, the dock, the menus, the popups, the windows, Settings,

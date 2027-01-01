@@ -30,7 +30,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent / "common")]
 
 from PyQt6.QtCore import QFileSystemWatcher, QPoint, QProcess, QSize, Qt, QTimer  # noqa: E402
-from PyQt6.QtGui import QGuiApplication, QIcon, QKeySequence, QShortcut  # noqa: E402
+from PyQt6.QtGui import QColor, QGuiApplication, QIcon, QKeySequence, QPainter, QPainterPath, QShortcut  # noqa: E402
 from PyQt6.QtNetwork import QAbstractSocket, QLocalServer, QNetworkInterface  # noqa: E402
 from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,  # noqa: E402
                              QScrollArea, QScrollBar, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
@@ -309,6 +309,32 @@ class Commands(QFrame):
         return False
 
 
+class Corner(QWidget):
+    """A lower corner of the terminal that comes down from the top. It hangs from
+    the edge of the screen and has no frame, so its roundness is cut out here."""
+
+    def __init__(self, window, right):
+        super().__init__(window)
+        self.right, self.r = right, skin.FORM["rw"]
+        self.setFixedSize(self.r, self.r)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    def paintEvent(self, _):
+        p, r = QPainter(self), self.r
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if self.right:
+            p.translate(r, 0)
+            p.scale(-1, 1)
+        cut = QPainterPath()
+        cut.moveTo(0, 0)
+        cut.arcTo(0, -r, 2 * r, 2 * r, 180, 90)
+        cut.lineTo(0, r)
+        cut.closeSubpath()
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationOut)
+        p.fillPath(cut, QColor("#000000"))
+        p.end()
+
+
 class Window(QWidget):
     def __init__(self, app, tabs, drop=False):
         """tabs: [(folder, arguments, name)]"""
@@ -343,6 +369,7 @@ class Window(QWidget):
         self.status.act.connect(self.chip)
         self.said = QLabel(self)
         self.said.hide()
+        self.corners = [Corner(self, r) for r in (False, True)] if drop else []
         self.said_t = QTimer(self, singleShot=True, interval=3600)
         self.said_t.timeout.connect(self.said.hide)
         self.box = Commands(self)
@@ -649,6 +676,9 @@ class Window(QWidget):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self.still = time.monotonic() + 1.5
+        for c in self.corners:
+            c.move(self.width() - c.r if c.right else 0, self.height() - c.r)
+            c.raise_()
 
     def closeEvent(self, e):
         panes = [p for t in self.all() for p in t.panes]

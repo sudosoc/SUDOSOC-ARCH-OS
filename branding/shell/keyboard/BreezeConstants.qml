@@ -9,7 +9,7 @@ import "skin.js" as Skin
 QtObject {
     property real scaleHint
     readonly property string fontFamily: Skin.body
-    readonly property real keyBackgroundMargin: Math.round(9 * scaleHint)
+    readonly property real keyBackgroundMargin: Math.round(8 * scaleHint)
     readonly property real keyContentMargin: Math.round(40 * scaleHint)
     readonly property real keyIconScale: scaleHint * .7
 
@@ -22,10 +22,10 @@ QtObject {
     property color secondaryDarkColor: Skin.bg
     property color textOnSecondaryColor: Skin.text
 
-    property color keyboardBackgroundColor: Skin.bg
-    property color normalKeyBackgroundColor: Skin.surface2
-    property color normalKeyPressedBackgroundColor: Skin.sel
-    property color highlightedKeyBackgroundColor: Skin.surface
+    property color keyboardBackgroundColor: Qt.alpha(Skin.bg, .74)
+    property color normalKeyBackgroundColor: Qt.alpha(Skin.surface2, .62)
+    property color normalKeyPressedBackgroundColor: Skin.accent
+    property color highlightedKeyBackgroundColor: Qt.alpha(Skin.surface, .5)
     property color capsLockKeyAccentColor: Skin.line
     property color modeKeyAccentColor: Skin.line
     property color keyTextColor: Skin.text
@@ -42,6 +42,6 @@ QtObject {
     property color navigationHighlightColor: Skin.near
     property color navigationHighlightBorderColor: Skin.line
 
-    readonly property real buttonRadius: Skin.rb
+    readonly property real buttonRadius: Math.round(28 * scaleHint)
     readonly property real popupRadius: Skin.rc
 }

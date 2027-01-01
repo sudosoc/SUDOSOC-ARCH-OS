@@ -64,6 +64,53 @@ def door(src, dest, c):
     write(dest / "first.js", ".pragma library\n// How it is until you choose: the first of looks.json.\nvar LOOK = " + json.dumps(looks[0]["look"]) + ";\n")
 
 
+def hand(colour):
+    """An open hand made of dots, each as large as it is deep inside. The hand is
+    a few rounded bars laid over each other."""
+    bars = ((235, 400, 235, 330, 118), (110, 330, 78, 178, 31), (182, 290, 168, 82, 34), (258, 290, 262, 54, 35), (333, 300, 352, 100, 32), (318, 440, 436, 322, 37), (235, 480, 235, 560, 82))
+    dots = []
+    def depth(x, y):
+        best = 0
+        for x1, y1, x2, y2, r in bars:
+            dx, dy = x2 - x1, y2 - y1
+            t = max(0, min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)))
+            best = max(best, r - ((x - x1 - t * dx) ** 2 + (y - y1 - t * dy) ** 2) ** .5)
+        return best
+    for j in range(58):
+        for i in range(48):
+            x, y = 4 + i * 10 + (j % 2) * 5, 4 + j * 9.6
+            d = depth(x, y)
+            if d > 0:
+                # lines of the palm: where it is a little darker
+                dots.append(f'<circle cx="{x:g}" cy="{y:g}" r="{1.5 + 1.9 * min(1, d / 14):.2f}"/>')
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="470" height="560" viewBox="0 0 470 560"><g fill="{colour}">{"".join(dots)}</g></svg>\n'
+
+
+SPLASHES = {"scan": ("Scan", "A hand on glass, and the light that reads it"), "forge": ("Forge", "The mark is put together"), "radar": ("Radar", "A sweep finds each part of the desktop"), "console": ("Console", "What is starting, line by line"),
+            "pulse": ("Pulse", "A heartbeat"), "cells": ("Cells", "A hive closes around the mark"), "quiet": ("Quiet", "The name and a line")}
+
+
+def splashes(src, root, c, back):
+    """Between the login and the desktop: one package each, beside the first one,
+    which is part of the theme itself."""
+    box = lambda what: f'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 -60 1440 1440"><defs>{mark_defs(c)}</defs>{what}</svg>\n'
+    parts = mark(c).split("<path")[1:]
+    for k, (name, about) in SPLASHES.items():
+        d = root / f"plasma/look-and-feel/com.sudosoc.splash.{k}"
+        to = d / "contents/splash"
+        write(d / "metadata.json", meta(f"com.sudosoc.splash.{k}", f"SUDOSOC {name}", "Plasma/LookAndFeel", plugin={"Description": about}))
+        common(src, to, c)
+        shutil.copy(src / "splashes/Ground.qml", to)
+        shutil.copy(src / f"splashes/{k}.qml", to / "Splash.qml")
+        if k == "scan":
+            write(to / "images/hand.svg", hand(mix(c["muted"], c["bg"], .62)))
+            write(to / "images/hand-lit.svg", hand(c["line"]))
+        if k == "forge":
+            for n, x in zip(("plate", "leg", "slash"), parts):
+                write(to / f"images/{n}.svg", box("<path" + x))
+        back(to / "images/background.jpg")
+
+
 def meta(id_, name, structure, **extra):
     d = {"KPackageStructure": structure,
          "KPlugin": {"Id": id_, "Name": name, "Version": "2.0", "License": "GPL-2.0-or-later",
@@ -119,6 +166,7 @@ def main():
     common(src, lf / "contents/splash", c)
     shutil.copy(src / "splash/Splash.qml", lf / "contents/splash")
     picture(t.get("splash", "eclipse"), lf / "contents/splash/images/background.jpg")
+    splashes(src, root, c, lambda to: picture(t.get("splash", "eclipse"), to))
     common(src, lf / "contents/logout", c, ("mark",))
     shutil.copy(src / "logout/Logout.qml", lf / "contents/logout")
     # the card System Settings shows for it

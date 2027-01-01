@@ -189,6 +189,72 @@ settle()
 if (shown, len(b.findChildren(board.Line))) not in ((40, 60), (40, 100)):
     failed.append(f"The board shows {shown} and then {len(b.findChildren(board.Line))} shortcuts")
 b.close()
+# A page with a picture: what is chosen goes to the picture, and nowhere else
+# before Apply; Undo puts it back.
+import conf  # noqa: E402
+conf.CONFIG = out / "config"
+conf.bus = lambda *a: True
+pg = w.page("Motion and effects")
+pg.kept = pg.draft = {}
+pg.shown()
+pg.try_("style", "sudosoc_ember")
+if not pg.dirty or conf.get("kwinrc", "Plugins", "sudosoc_emberEnabled"):
+    failed.append("Motion and effects writes before Apply")
+pg.reset()
+if pg.dirty or pg.draft["style"] == "sudosoc_ember":
+    failed.append("Undo leaves a change behind")
+pg.try_("style", "sudosoc_ember")
+pg.try_("speed", 3)
+for n in range(8):                              # every moment of the picture can be drawn
+    pg.t0 = time.monotonic() - n * .5
+    pg.sight.grab()
+pg.save()
+if pg.dirty or pg.read()["style"] != "sudosoc_ember" or pg.read()["speed"] != 3 or conf.get("kwinrc", "Plugins", "scaleEnabled") != "false":
+    failed.append(f"Apply on Motion and effects gives {pg.read()}")
+for name in [t.title for _, t in titles if hasattr(t, "draft") or hasattr(t, "try_")]:
+    x = w.page(name)
+    x.top.grab()
+import bar  # noqa: E402
+import menu  # noqa: E402
+told = []
+bar.state = lambda: {**bar.FIRST, "lamp": True}
+bar.change = lambda **k: told.append(k) or True
+pg = w.page("Bar")
+pg.kept = pg.draft = {}
+pg.shown()
+for k, v in (("height", 26), ("run", "pills"), ("clock", "right"), ("stay", "auto"), ("run", "dots"), ("run", "names")):
+    pg.try_(k, v)
+    pg.sight.grab()
+if told:
+    failed.append("The bar changes before Apply")
+pg.save()
+if told != [{"height": 26, "run": "names", "clock": "right", "stay": "auto"}]:
+    failed.append(f"The bar is told {told}")
+menu.state = lambda: {**menu.FIRST}
+pg = w.page("Menu")
+pg.kept = pg.draft = {}
+pg.shown()
+for v in ("list", "grid"):
+    pg.try_("view", v)
+    pg.sight.grab()
+dock.state = lambda: {"items": dock.FIRST, "hide": "behind", "size": 62}
+dock.stand = lambda **k: {**dock.STAND}
+dock.pieces = lambda: {"plus": 1, "clock": 1}
+dock.drawer = lambda **k: {**dock.DRAWER}
+dock.button = lambda *a: "among"
+pg = w.page("Dock")
+pg.kept = pg.draft = {}
+pg.shown()
+for k, l in dock.CAN.items():
+    for v in l if k in pg.draft else ():
+        pg.try_(k, v)
+        pg.sight.grab()
+# the way from a name of Plasma's to our page
+import pages  # noqa: E402
+for k, n in pages.TAKEN.items():
+    r = w.resolve(k)
+    if not r or not r[1] or r[1].title != n:
+        failed.append(f"{k} does not lead to {n}")
 # answers of the commands, on their pages
 pg = w.page("Fix a problem")
 pg.now = "sound"

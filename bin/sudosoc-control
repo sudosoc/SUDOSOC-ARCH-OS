@@ -11,7 +11,9 @@ sudosoc-control - the switches one reaches for every day, in one place.
   sudosoc-control night on|off         warmer light in the evening
   sudosoc-control power saver|balanced|performance
   sudosoc-control vpn NAME on|off
-  sudosoc-control keyboard on|off      a keyboard on the screen; with it on, a touch on a field brings it up
+  sudosoc-control keyboard on|off      a keyboard on the screen; with it on, a click or a touch on a field brings it up
+  sudosoc-control keyboard when any|touch|never    what brings it: both, only a touch, or only this command
+  sudosoc-control keyboard languages [en_US ar_AR ...]   those its globe key goes through
   sudosoc-control day|dark             the theme's other half
 
 The control centre on the bar shows the same, and needs no typing.
@@ -181,6 +183,10 @@ def keyboard(on=None):
             run("kwriteconfig6", "--file", "plasmakeyboardrc", "--group", "General", "--key", k, v)
     put("InputMethod", str(BOARD) if on else "")
     put("VirtualKeyboardEnabled", "true" if on else "false")
+    # KWin's own way brings it only for a touch, and takes it away when a field is
+    # pressed with the mouse.
+    if on and not out("kreadconfig6", "--file", "kwinrc", "--group", "Wayland", "--key", "VirtualKeyboardMode"):
+        put("VirtualKeyboardMode", "2")
     run("busctl", "--user", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure")
     for _ in range(30):
         if bus(*VK, "available") == on:
@@ -192,6 +198,24 @@ def keyboard(on=None):
         time.sleep(.6)                       # its window has to be there before it can be shown
         run("busctl", "--user", "call", *VK, "forceActivate")
     return True
+
+
+WHEN = {"never": 0, "touch": 1, "any": 2}
+
+
+def keyboard_when(k=None):
+    if k is None:
+        v = out("kreadconfig6", "--file", "kwinrc", "--group", "Wayland", "--key", "VirtualKeyboardMode")
+        return {str(n): w for w, n in WHEN.items()}.get(v, "any")
+    run("kwriteconfig6", "--file", "kwinrc", "--group", "Wayland", "--key", "VirtualKeyboardMode", str(WHEN[k]))
+    run("busctl", "--user", "set-property", *VK, "mode", "i", str(WHEN[k]))
+    return True
+
+
+def keyboard_languages(l=None):
+    if l is None:
+        return [x for x in (out("kreadconfig6", "--file", "plasmakeyboardrc", "--group", "General", "--key", "enabledLocales") or "en_US,ar_AR").split(",") if x]
+    return run("kwriteconfig6", "--notify", "--file", "plasmakeyboardrc", "--group", "General", "--key", "enabledLocales", ",".join(l)).returncode == 0
 
 
 # -------------------------------------------------------------------- power
@@ -305,6 +329,13 @@ def main(a):
         return 0 if bright(int(x[0])) else 1
     elif c == "night" and x in (["on"], ["off"]):
         return 0 if night(on) else 1
+    elif c == "keyboard" and x[:1] == ["when"] and (len(x) == 1 or x[1] in WHEN):
+        print(keyboard_when()) if len(x) == 1 else keyboard_when(x[1])
+    elif c == "keyboard" and x[:1] == ["languages"]:
+        if any(not re.fullmatch(r"[a-z]{2,3}_[A-Z]{2}", i) for i in x[1:]):
+            print("A language is written as en_US.", file=sys.stderr)
+            return 2
+        print(" ".join(keyboard_languages())) if len(x) == 1 else keyboard_languages(x[1:])
     elif c == "keyboard" and x in (["on"], ["off"]):
         return 0 if keyboard(on) else 1
     elif c == "power" and x and x[0] in NAMES.values():

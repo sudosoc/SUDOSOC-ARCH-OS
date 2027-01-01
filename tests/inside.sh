@@ -28,6 +28,13 @@ desktop-installed)
     t "Accounts have pictures" bash -c 'n=$(find /usr/local/share/plasma/avatars -name "*.png" | wc -l); echo "$n"; (( n > 100 )) && ! ls /usr/share/plasma/avatars/*Konqi.png'
     t "Only our own welcome opens" bash -c 'pacman -Q plasma-welcome; ! ls /usr/lib/qt6/plugins/kf6/kded/kded_plasma_welcome.so && ! ls /usr/share/applications/org.kde.plasma-welcome.desktop'
     t "The name Konsole leads to our terminal" bash -c 'grep -q sudosoc-terminal "$(type -P konsole)" && grep -q sudosoc-terminal /usr/local/share/applications/org.kde.konsole.desktop'
+    # Somebody who may be administrator and has to give a password for it.
+    sudo useradd -m -G wheel plain
+    t "A look, a clean-up and a restart need no password" sudo -iu plain bash -c 'sudo -n /usr/lib/sudosoc/easy theme sudosoc && sudo -n /usr/lib/sudosoc/easy clean crashes'
+    t "Anything else does" bash -c '! sudo -iu plain sudo -n id && ! sudo -iu plain sudo -n /usr/lib/sudosoc/easy theme "../x" && ! sudo -iu plain sudo -n /usr/lib/sudosoc/easy sh -c id && ! sudo -iu plain sudo -n /usr/lib/sudosoc/easy restart "sshd;id"'
+    t "History reads what happened" python3 -c 'import json, subprocess, sys; sys.path[:0] = ["/usr/lib/sudosoc/settings", "/usr/lib/sudosoc"]; from pages import happened as h; o = subprocess.run(["sudo", "journalctl", "--no-pager", "-r", "-n", "4000", "-o", "json", "-g", h.FIND], capture_output=True, text=True).stdout; r = [x for x in (h.read(json.loads(l)) for l in o.splitlines()) if x]; print(len(r), r[:2]); assert r'
+    t "Everything is checked at once" bash -c 'o=$(sudosoc-fix all --json </dev/null); echo "$o" | head -c 600; python3 -c "import json,sys; assert json.loads(sys.stdin.read())" <<<"$o"'
+    t "Only one program manages the network" bash -c '! systemctl is-enabled systemd-networkd.service && systemctl is-enabled NetworkManager.service'
     t "A browser is there" test -x /usr/bin/firefox
     t "Snapshots explain themselves" sudosoc-snapshot status ;;
 desktop-rebooted)

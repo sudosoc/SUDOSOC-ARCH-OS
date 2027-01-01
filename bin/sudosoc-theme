@@ -32,7 +32,7 @@ LIB = Path(os.environ.get("SUDOSOC_LIB", "/usr/lib/sudosoc"))
 SHARE = Path(os.environ.get("SUDOSOC_SHARE", "/usr/share/sudosoc"))
 sys.path[:0] = [str(LIB / "identity"), str(LIB)]
 try:
-    from conf import put as settings
+    from conf import get as chosen, put as settings
     from core import load, rgbs
     import gtk
     import terminal
@@ -180,7 +180,7 @@ def apply(t):
             *(("kwinrc", "org.kde.kdecoration2", k, v) for k, v in frame(t)),
             ("kwinrc", "Effect-blur", "BlurStrength", "9"), ("kwinrc", "Effect-blur", "NoiseStrength", "3"), ("kwinrc", "Plugins", "blurEnabled", "true"),
             ("kwinrc", "org.kde.kdecoration2", "ButtonsOnLeft", "M"), ("kwinrc", "org.kde.kdecoration2", "ButtonsOnRight", "IAX"),
-            ("ksplashrc", "KSplash", "Engine", "KSplashQML"), ("ksplashrc", "KSplash", "Theme", "com.sudosoc.arch"),
+            ("ksplashrc", "KSplash", "Engine", "KSplashQML"), *(() if chosen("ksplashrc", "KSplash", "Theme").startswith("com.sudosoc.") else [("ksplashrc", "KSplash", "Theme", "com.sudosoc.arch")]),
             ("kcminputrc", "Mouse", "cursorTheme", "SUDOSOC-Blade"), ("plasmarc", "Theme", "name", "sudosoc"),
             ("konsolerc", "Desktop Entry", "DefaultProfile", "SUDOSOC.profile"), ("konsolerc", "KonsoleWindow", "ShowMenuBarByDefault", "false"),
             ("kscreenlockerrc", "Greeter", "WallpaperPlugin", "org.kde.image")))

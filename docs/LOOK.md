@@ -46,6 +46,8 @@ sudosoc lock login              the login screen too
 sudosoc lock keyboard button    no keyboard on the screen until you ask for it
 sudosoc lock keys letters       never the pad of figures
 sudosoc lock echo key           light up the key as well
+sudosoc lock letters spark      how a letter of the password arrives
+sudosoc lock picture ash        a picture of its own; "theme" goes back
 ```
 
 The keyboard on the screen comes by itself: letters, or a pad when your password
@@ -59,7 +61,30 @@ starts it at the same place, so the screen does not say which one it was; `echo
 key` gives that up to light the key. Without graphics the glass is plain plates.
 
 The keyboard of the desktop looks the same and writes into any program. **Control
-centre > Keyboard** turns it on, or `sudosoc control keyboard on`.
+centre > Keyboard** turns it on, or `sudosoc control keyboard on`. **Settings >
+Keyboard and mouse > On-screen keyboard** has its languages, which the key with the
+globe goes through, and whether it comes with every click or only with a touch.
+
+## See it first
+
+Themes, Wallpapers, Lock screen, Bar, Dock, Menu, Panels and popups, Motion and
+effects, and Splash screen have a picture at the top. What you choose changes the
+picture; **Apply** changes the desktop and **Undo** the picture. What is *on* the
+dock, and pieces you drag there, change at once.
+
+## Motion
+
+**Settings > Appearance > Motion and effects**: how windows come and go, how menus
+appear, what happens to a window that is put away, and how fast all of it is. The
+effects are KWin's own kind and live in `branding/motion`; KWin needs a graphics
+driver with 3D for those that are drawn.
+
+## Splash screens
+
+One is shown while the machine boots (**Power and start > Boot and login**), and
+another between the login and the desktop (**Appearance > Splash screen**). The
+second kind is in `branding/shell/splashes`: one file each, which Plasma tells how
+far it is, from 1 to 6.
 
 ## The top bar
 
@@ -79,6 +104,8 @@ sudosoc bar                             how it is
 sudosoc bar show address scope load     pieces beside the lamp
 sudosoc bar hide word                   only the light
 sudosoc bar set clock=right height=30 stay=auto
+sudosoc bar show running                what is open, and what was put away
+sudosoc bar set run=pills only=away     how it looks, and which windows
 sudosoc bar reset
 ```
 
@@ -86,7 +113,7 @@ sudosoc bar reset
 
 **Settings > Appearance > Dock** has all of it: what is on it, the name, picture and
 command of each, its shape, colour, place and size, how running programs are
-marked, and what stands beside them. The button with nine squares, or `Meta+A`,
+marked, and what stands beside them. The button with the mark, or `Meta+A`,
 stretches the dock into every program, sorted into folders by what they are for.
 The button itself can stand anywhere among the programs: drag it. Its picture,
 its keys and what is behind the open drawer - dimmed, blurred, glass - are on the

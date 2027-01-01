@@ -166,7 +166,7 @@ class Effects(Draft):
             self.ticks[k] = b
             g.addWidget(b, i // 2, i % 2)
         c.v.addLayout(g)
-        c.row(button("As it came", self.first), button("Every effect of KWin", lambda: self.app.go("Every effect")))
+        c.row(button("As it came", self.first), button("Every effect of KWin", lambda: self.app.go("kcm_kwin_effects")))
 
     def paint(self, p, w, h, k):
         p.fillRect(0, 0, w, h, QColor(PAL["bg"]))

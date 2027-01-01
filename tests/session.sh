@@ -28,6 +28,16 @@ shot() { spectacle -b -n -f -o "$out/$1.png" >/dev/null 2>&1; for _ in $(seq 20)
 differs() { python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat; a, b = (Image.open(f).convert("L").crop((620, 985, 1290, 1050)) for f in sys.argv[1:3]); sys.exit(ImageStat.Stat(ImageChops.difference(a, b)).mean[0] < 3)' "$out/$1.png" "$out/$2.png"; }
 
 /tmp/pointer 953 400; shot 1-desktop
+# Ours for the way windows come and go, and each of the others can take its place.
+fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$@"; }
+[[ "$(fx isEffectLoaded s sudosoc_glass)" == "b true" && "$(fx isEffectLoaded s sudosoc_popups)" == "b true" && "$(fx isEffectLoaded s scale)" == "b false" ]]; say $? "Windows and menus move our way"
+fx unloadEffect s sudosoc_glass >/dev/null
+for k in rise drop unfold slash ember signal pixels focus; do
+    [[ "$(fx loadEffect s sudosoc_$k)" == "b true" ]]; say $? "Motion: $k"
+    kdialog --title "Motion" --msgbox "This is $k" >/dev/null 2>&1 & sleep 3; shot "50-motion-$k"; pkill kdialog; sleep 1; fx unloadEffect s "sudosoc_$k" >/dev/null
+done
+fx loadEffect s sudosoc_glass >/dev/null
+grep -iE "sudosoc.*(shader|error)|failed to compile|ERROR.*frag" "$out/kwin.log" | head -5; say $(( ${PIPESTATUS[0]} == 0 )) "KWin takes our shaders"
 sudosoc-dock >"$out/dock.txt"; say $? "The dock answers"
 sudosoc-bar | grep -q "lamp *yes"; say $? "The lamp is on the bar"
 sudosoc-bar set clock=right && sudosoc-bar | grep -q "clock *right" && sudosoc-bar reset && sudosoc-bar | grep -q "clock *middle"; say $? "The bar can be changed"
@@ -74,16 +84,26 @@ cx="$(python3 -c 'import sys; print(1920 - 35)')"; /tmp/pointer "$cx" 26 click; 
 /tmp/pointer 46 26 click; sleep 3; /tmp/pointer 28 300 wait 200 keys 31 keys 46 keys 30 keys 49 keys 57 keys 25 keys 24 keys 19 keys 20; sleep 5; shot 27-search; /tmp/pointer 1800 900 click; sleep 1
 # Things that happen on top of each other, as they do on a working day.
 /tmp/pointer 46 26 click; sleep 2; shot 32a-menu; notify-send -a "A test" "While the menu is open"; sleep 2; shot 32-menu-and-note; python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat; a, b = (Image.open(f).convert("L").crop((40, 120, 500, 600)) for f in sys.argv[1:]); sys.exit(ImageStat.Stat(ImageChops.difference(a, b)).mean[0] > 2)' "$out/32a-menu.png" "$out/32-menu-and-note.png"; say $? "A notification leaves the open menu alone"; /tmp/pointer 1500 800 click; sleep 1
+# What is running has a place on the bar, and so has what was put away.
+sudosoc-bar | grep -q "running *yes"; say $? "What is running is on the bar"
+barleft() { python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat; a, b = (Image.open(f).convert("L").crop((70, 12, 420, 42)) for f in sys.argv[1:3]); sys.exit(ImageStat.Stat(ImageChops.difference(a, b)).mean[0] < 1)' "$out/$1.png" "$out/$2.png"; }
+shot 36-none; kate >/dev/null 2>&1 & dolphin ~ >/dev/null 2>&1 & sleep 9; shot 36a-two-run; barleft 36-none 36a-two-run; say $? "Two programs appear on the bar"
+busctl --user call org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component invokeShortcut s "Window Minimize" >/dev/null; sleep 2; shot 36b-one-away; barleft 36-none 36b-one-away; say $? "One that is put away stays there"
+for s in names pills dots icons; do sudosoc-bar set run=$s; sleep 1.5; shot "36c-run-$s"; done; pkill kate; pkill dolphin; sleep 1
 kate >/dev/null 2>&1 & sleep 6; (sleep .6; notify-send -a "A test" "While a window is dragged") & /tmp/pointer 953 300 down 700 420 wait 400 600 500 wait 400 800 380 wait 400; shot 33-drag-and-note; /tmp/pointer 800 380 up; sudosoc-drawer; sleep 2; notify-send -a "A test" "While the drawer is open"; sleep 2; shot 34-drawer-and-note; sudosoc-drawer; sleep 1; pkill kate
 # The keyboard on the screen: ours to look at, and the real one still writes.
 : >/tmp/typed.txt; kate /tmp/typed.txt >/dev/null 2>&1 & sleep 6; /tmp/pointer 953 400 click; notify-send -a "A test" "While you write"; sleep 1.5; /tmp/pointer 953 400 keys 45 keys 21 keys 44 keys 29+31; sleep 2; grep -q xyz /tmp/typed.txt; say $? "A notification does not take the keyboard from who writes"; sudosoc-control keyboard on; say $? "The on-screen keyboard turns on"; sleep 3; shot 35-keyboard
 [[ "$(busctl --user get-property org.kde.KWin /VirtualKeyboard org.kde.kwin.VirtualKeyboard visible)" == "b true" ]]; say $? "and is on the screen"; tr '\0' '\n' <"/proc/$(pgrep -xo plasma-keyboard)/environ" | grep -q "QML_IMPORT_PATH=/usr/share/sudosoc/keyboard"; say $? "with our looks"
+/tmp/pointer 953 300 click; sleep 2; [[ "$(busctl --user get-property org.kde.KWin /VirtualKeyboard org.kde.kwin.VirtualKeyboard visible)" == "b true" ]]; say $? "A click in the text leaves it there"; shot 35b-keyboard-after-click
+sudosoc-control keyboard languages ar_AR en_US fr_FR; sleep 2; shot 35c-keyboard-arabic; sudosoc-control keyboard languages en_US ar_AR
 /tmp/pointer 953 400 keys 30 keys 48 keys 46 keys 29+31; sleep 2; grep -q abc /tmp/typed.txt; say $? "The real keyboard writes beside it"; sudosoc-control keyboard off; sleep 1; ! pgrep -x plasma-keyboard >/dev/null; say $? "and it goes when it is turned off"; pkill kate
 sudosoc-theme light; sleep 12; shot 28-day; sudosoc-settings Themes; sleep 8; shot 29-day-settings; pkill -f "sudosoc_setting[s].py"; dolphin ~ >/dev/null 2>&1 & sleep 7; shot 30-day-files; pkill dolphin; sudosoc-theme dark; sleep 12
 python3 -c 'import sys; from PIL import Image, ImageStat; m = [ImageStat.Stat(Image.open(f).convert("L").crop((300, 16, 700, 38))).mean[0] for f in sys.argv[1:]]; print("  ", m); sys.exit(not m[0] < 60 < 150 < m[1])' "$out/1-desktop.png" "$out/28-day.png"; say $? "By day the bar is light"
 mkdir -p ~/peek; cp /tmp/day/photo.jpg /tmp/day/note.pdf ~/peek 2>/dev/null; dolphin --select ~/peek/photo.jpg >/dev/null 2>&1 & sleep 8; /tmp/pointer 953 1020 keys 57; sleep 5; shot 31-preview; pgrep -f "[p]review.py" >/dev/null || pgrep -f "sudosoc-previe[w]" >/dev/null; say $? "Space in the file manager shows the file"; pkill -f "previe[w]"; pkill dolphin
 sleep 1; pkill -f "monitor/[m]onitor.py"; grep -A6 Traceback ~/.local/state/sudosoc/monitor.log && say 1 "The monitor reports no errors"
-sudosoc-settings Appearance; sleep 7; shot 8a-appearance; sudosoc-settings "Window behaviour"; sleep 8; shot 8-settings; pkill -f sudosoc_settings.py
+sudosoc-settings Appearance; sleep 7; shot 8a-appearance; n=0
+for p in Bar Dock Menu "Lock screen" Themes Wallpapers "Panels and popups" "Motion and effects" "Splash screen" "Programs and permissions" Defaults "At login" History Users "Screen off and lock" "On-screen keyboard" "Fix a problem#all" "Clean up" About; do n=$((n + 1)); sudosoc-settings "$p"; sleep 6; shot "51-$n-page"; done
+ sudosoc-settings "Window behaviour"; sleep 8; shot 8-settings; pkill -f sudosoc_settings.py
 grep -q "library=sudosoc-frame" ~/.config/kwinrc && sudo grep -q sudosoc-frame "/proc/$(pgrep -xo kwin_wayland)/maps"; say $? "Windows have our frame"
 sudosoc-arsenal wireshark; sleep 9; shot 9-arsenal; pkill -f arsenal.py
 sudosoc-terminal -w /usr/share; sleep 6; shot 10-terminal
@@ -94,6 +114,14 @@ sudosoc-terminal set scheme=crimson prompt=blocks; sleep 1.5; shot 11-terminal-c
 sudosoc-terminal --drop; sleep 3; shot 12-terminal-drop
 python3 -c 'import sys; from PIL import Image, ImageChops, ImageStat; a, b = (Image.open(f).convert("L").crop((300, 0, 1600, 60)) for f in sys.argv[1:]); sys.exit(ImageStat.Stat(ImageChops.difference(a, b)).mean[0] < 1)' "$out/1-desktop.png" "$out/12-terminal-drop.png"; say $? "The drop-down comes from the top edge"
 grep -A6 Traceback ~/.local/state/sudosoc/terminal.log && say 1 "The terminal reports no errors"; pkill -f sudosoc_terminal.py
+# What one program is kept from, and the rest is not.
+sudosoc-access block org.kde.kate network files >/dev/null; sudosoc-access run org.kde.kate -- sh -c 'ls /sys/class/net; ls ~' >/tmp/held 2>&1; cat /tmp/held | head -5
+sudosoc-access show org.kde.kate | head -12; echo x >~/secret-note; sudosoc-access run org.kde.kate -- sh -c 'cat ~/secret-note' 2>/dev/null | grep -q x; say $(( $? == 0 )) "A program that is kept from my files does not see them"
+sudosoc-access run org.kde.kate -- python3 -c 'import socket; socket.create_connection(("1.1.1.1", 443), 4)' >/dev/null 2>&1; say $(( $? == 0 )) "and one kept from the network has none"
+sudosoc-access allow org.kde.kate network files >/dev/null; rm -f ~/secret-note
+# Every splash, from its first stage to its last.
+for s in com.sudosoc.arch com.sudosoc.splash.{scan,forge,radar,console,pulse,cells,quiet}; do timeout 9 ksplashqml --test "$s" >>"$out/splash.log" 2>&1 & sleep 4.5; shot "52-${s##*.}"; wait $!; done
+grep -E "Error|not defined|Unable|Cannot" "$out/splash.log" | sort -u | head -5; say $(( ${PIPESTATUS[0]} == 0 )) "Every splash opens without an error"
 # Every way in, on the real lock screen: it opens, takes letters and has nothing to complain about.
 for d in glass eclipse gate orb panel people island console; do
     sudosoc-lock use "$d" >/dev/null

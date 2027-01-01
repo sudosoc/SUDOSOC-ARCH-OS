@@ -11,6 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 bad = []
 for f in sorted((ROOT / "branding/shell").rglob("*.qml")):
+    if "splashes" in f.parts:                # drawn for a screen of any size, in parts of it
+        continue
     if f.parent.name in ("door", "splash", "sddm", "lock"):
         continue
     for n, line in enumerate(f.read_text().splitlines(), 1):

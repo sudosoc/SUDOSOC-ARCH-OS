@@ -1,6 +1,7 @@
 import os
 import re
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 
 from PyQt6.QtCore import QDate, QLocale, Qt, QTime
@@ -15,6 +16,7 @@ F = "plasma-localerc"
 PARTS = (("LC_TIME", "Dates and times"), ("LC_NUMERIC", "Numbers"), ("LC_MONETARY", "Money"), ("LC_MEASUREMENT", "Measures"), ("LC_PAPER", "Paper"))
 
 
+@lru_cache(None)
 def own(l):
     q = QLocale(l.split("@")[0].split(".")[0])
     n = q.nativeLanguageName() or l
@@ -51,12 +53,14 @@ class Language(Page):
         c = self.card("The desktop speaks", "Menus and panels of the desktop, and every program that has been translated. SUDOSOC's own windows are in English.")
         self.lang = QComboBox()
         self.lang.setMinimumWidth(340)
+        self.lang.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)     # or it measures all of them, in every script
         for l in translated():
             self.lang.addItem(own(l), l)
         c.row(self.lang)
         c = self.card("Dates, numbers and money", "The way of a country, whatever the language is.")
         self.land = QComboBox()
         self.land.setMinimumWidth(340)
+        self.land.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)     # or it measures all of them, in every script
         self.land.setEditable(True)
         self.land.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         for l in regions():

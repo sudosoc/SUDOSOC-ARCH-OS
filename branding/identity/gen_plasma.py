@@ -54,12 +54,12 @@ def shadow(s, n=20, a=.42, k=0):
     margins(s, "shadow-", n)
 
 
-def surface(c, op, cut=FORM["rw"], pad=8, m=FORM["rw"] + 2, more=None, near=None):
+def surface(c, op, cut=FORM["rw"], pad=8, m=FORM["rw"] + 2, more=None, near=None, bare=False):
     """Popups, the dock, notifications: a pane of glass."""
     s = Sheet()
     fill = mix(c["bg"], c["surface"], .45)
     s.items.append("")
-    s.box("X", m, fill, c["rim"], cut, op=op, lop=.75, center="X-center")
+    s.box("X", m, fill, None if bare else c["rim"], cut, op=op, lop=.75, center="X-center")
     s.items = [i.replace('id="X-', 'id="') for i in s.items]
     s.box("mask", m, "#000000", None, cut, center="mask-center")
     margins(s, "", pad)
@@ -74,28 +74,42 @@ def surface(c, op, cut=FORM["rw"], pad=8, m=FORM["rw"] + 2, more=None, near=None
 FOLDERS = (("", .92), ("translucent/", FORM["glass"]), ("solid/", 1), ("opaque/", 1))
 
 
-def dock(c, root, shape, tint, solid, mark):
-    """The dock in a user's own colours and shape: files that stand before the
-    theme's, under <root>/plasma/desktoptheme/sudosoc."""
-    d = Path(root) / "plasma/desktoptheme/sudosoc"
-    for folder, op in FOLDERS:
-        write(d / f"{folder}widgets/panel-background.svg", surface(c, op, pad=4, near=16, more=lambda s: (bar_panel(s, c, op), dock_panel(s, c, shape, tint, solid))))
-    write(d / "widgets/tasks.svg", tasks(c, mark))
-
-
 # A pane cannot be lower than its two corners. The bar has to come down to 24
 # pixels, so its corners are the ones that still fit there.
 BAR = 12
 
 
-def bar_panel(s, c, op):
+# What a popup can be made of: how solid where nothing blurs behind it, and where
+# something does. Its corners, and the colour of its edge.
+MADE = {"clear": (.80, .52), "glass": (.92, FORM["glass"]), "smoke": (.96, .88), "solid": (1, 1)}
+CORNERS = {"sharp": 3, "soft": FORM["rb"] + 1, "round": FORM["rw"], "very": 30}
+EDGES = ("line", "bright", "red", "none")
+
+
+def dock(c, root, shape, tint, solid, mark, pane="glass", corner="round", edge="line"):
+    """The dock, the bar and the popups in a user's own shape: files that stand
+    before the theme's, under <root>/plasma/desktoptheme/sudosoc."""
+    k = CORNERS[corner]
+    c = {**c, "rim": {"bright": mix(c["rim"], c["text"], .55), "red": c["line"]}.get(edge, c["rim"])}
+    d = Path(root) / "plasma/desktoptheme/sudosoc"
+    no = edge == "none"
+    for folder, op in FOLDERS:
+        op = op if folder in ("solid/", "opaque/") else MADE[pane][folder == "translucent/"]
+        write(d / f"{folder}widgets/panel-background.svg", surface(c, op, pad=4, near=16, more=lambda s: (bar_panel(s, c, op, min(BAR, k), no), dock_panel(s, c, shape, tint, solid, no))))
+        for n in ("dialogs/background", "widgets/background"):
+            write(d / f"{folder}{n}.svg", surface(c, op, cut=k, m=k + 2, bare=no))
+        write(d / f"{folder}widgets/tooltip.svg", surface(c, max(op, .9), cut=min(k, FORM["rb"]), pad=6, m=11, bare=no))
+    write(d / "widgets/tasks.svg", tasks(c, mark))
+
+
+def bar_panel(s, c, op, k=BAR, bare=False):
     """The bar along the top: the same glass, on corners of its own size."""
-    s.box("north", BAR, mix(c["bg"], c["surface"], .45), c["rim"], BAR, op=op, lop=.75, center="north-center")
+    s.box("north", BAR, mix(c["bg"], c["surface"], .45), None if bare else c["rim"], k, op=op, lop=.75, center="north-center")
     margins(s, "north-", 2)
-    s.box("mask-north", BAR, "#000000", None, BAR, center="mask-north-center")
+    s.box("mask-north", BAR, "#000000", None, k, center="mask-north-center")
 
 
-def dock_panel(s, c, shape="round", tint="theme", solid=74):
+def dock_panel(s, c, shape="round", tint="theme", solid=74, bare=False):
     """The dock's own background, added to a sheet: pieces for panels at the
     bottom, beside the plain ones that every other panel uses.
     shape is round, pill, flat, line or bare."""
@@ -113,7 +127,7 @@ def dock_panel(s, c, shape="round", tint="theme", solid=74):
             s.items.append(f'<g id="south-{n}" transform="translate({x0+x} {y0+y})"><rect width="{w}" height="{h}" fill="#000" fill-opacity="0"/>{body}</g>')
         s.y += 2 * m + mid + 6
     else:
-        s.box("south", m, fill, edge if k else None, k, op=op, lop=.75, center="south-center")
+        s.box("south", m, fill, edge if k and not bare else None, k, op=op, lop=.75, center="south-center")
     margins(s, "south-", 4)
     # On X11 the panel is cut to what is drawn, and that would leave the line alone.
     if shape != "bare":

@@ -106,8 +106,9 @@ def size(n):
 
 STYLE = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "sudosoc/dock.json"
 PLAIN = {"shape": "round", "tint": "theme", "solid": 74, "mark": "line"}
+PANES = {"pane": "glass", "corner": "round", "edge": "line"}      # of every popup, and the bar: Settings > Panels and popups
 STAND = {"side": "middle", "float": True, "wide": False, "gap": 1}
-CAN = {"shape": ("round", "pill", "flat", "line", "bare"), "tint": ("theme", "ink", "deep", "blood"), "mark": ("line", "frame", "block", "none"), "side": ("left", "middle", "right")}
+CAN = {"shape": ("round", "pill", "flat", "line", "bare"), "tint": ("theme", "ink", "deep", "blood"), "mark": ("line", "frame", "block", "none"), "side": ("left", "middle", "right"), "pane": ("clear", "glass", "smoke", "solid"), "corner": ("sharp", "soft", "round", "very"), "edge": ("line", "bright", "red", "none")}
 DRAWER = {"glyph": "mark", "face": "plate", "behind": "dim", "body": "glass", "fill": False, "open": "folders", "motion": "stretch", "icon": 56, "wide": 1120, "tall": 680, "often": True, "tools": True}
 DRAWER_CAN = {"face": ("plate", "bare", "full"), "behind": ("dim", "blur", "deep", "clear"), "body": ("solid", "glass", "frost"), "open": ("folders", "all"), "motion": ("stretch", "rise", "none"), "icon": range(40, 97), "wide": range(640, 2401), "tall": range(420, 1501)}
 
@@ -117,7 +118,7 @@ def style():
         d = json.loads(STYLE.read_text())
     except (OSError, ValueError):
         d = {}
-    d = {k: d.get(k, v) for k, v in PLAIN.items()}
+    d = {k: d[k] if k in d and (k not in CAN or d[k] in CAN[k]) else v for k, v in {**PLAIN, **PANES}.items()}
     return d if d["shape"] in CAN["shape"] else {**d, "shape": "round"}     # a plate, up to 0.13
 
 
@@ -129,7 +130,7 @@ def restyle(tell=True, **new):
         STYLE.parent.mkdir(parents=True, exist_ok=True)
         STYLE.write_text(json.dumps(s, indent=1) + "\n")
     mine = APPS.parent / "plasma/desktoptheme/sudosoc"
-    if s == PLAIN:
+    if s == {**PLAIN, **PANES}:
         if mine.is_dir():
             shutil.rmtree(mine)
     else:
@@ -141,11 +142,11 @@ def restyle(tell=True, **new):
             if f.is_file():
                 to = mine / f.relative_to(src)
                 to.parent.mkdir(parents=True, exist_ok=True)
-                if f.name not in ("panel-background.svg", "tasks.svg"):
+                if f.name not in ("panel-background.svg", "tasks.svg", "tooltip.svg", "background.svg"):
                     to.symlink_to(f)
         import sudosoc_skin
         import gen_plasma
-        gen_plasma.dock(sudosoc_skin.palette(), APPS.parent, s["shape"], s["tint"], int(s["solid"]), s["mark"])
+        gen_plasma.dock(sudosoc_skin.palette(), APPS.parent, s["shape"], s["tint"], int(s["solid"]), s["mark"], s["pane"], s["corner"], s["edge"])
     if not tell:
         return True
     # Plasma keeps drawings it has made; it lets go of them when the theme changes.

@@ -5,12 +5,14 @@ sudosoc-fix - something does not work: why, and what to do about it.
   sudosoc-fix                 what it knows about
   sudosoc-fix PROBLEM         looks step by step, says the cause, asks before
                               each repair
+  sudosoc-fix all             goes through every one of them, and says only what is wrong
   sudosoc-fix PROBLEM --json  the same for Settings; repairs nothing
   sudosoc-fix PROBLEM --do N  carry out repair N of that list
   sudosoc-fix PROBLEM --offer say that something is wrong, with a button to
                               find out why
 
-Problems: sound network bluetooth screen printer slow space
+Problems: sound mic camera network bluetooth keys screen desktop programs update
+          sleep printer slow space
 """
 import json
 import os
@@ -256,16 +258,170 @@ def space():
     for m in ("/", "/boot", str(Path.home())):
         if os.path.ismount(m) or m == "/":
             d = shutil.disk_usage(m)
-            f = d.free / d.total
-            yield (ok if f > .12 else lambda n, s: bad(n, s, "Clean up", open_="Clean up"))(m, f"{d.free / 2**30:.1f} GB of {d.total / 2**30:.0f} GB free.")
+            whole = d.used + d.free             # what the system keeps for itself is not room
+            f = d.free / whole
+            yield (ok if f > .12 else lambda n, s: bad(n, s, "Clean up", open_="Clean up"))("The system disk" if m == "/" else m, f"{d.free / 2**30:.1f} GB of {whole / 2**30:.0f} GB free.")
     held = out("sh", "-c", "lsof +L1 -nP 2>/dev/null | awk 'NR>1 && $7>104857600 {print $1}' | sort -u | head -3").split()
     if held:
         yield bad("Deleted, but still held", "These programs still hold large files that were deleted: " + ", ".join(held) + ". The room comes back when they are closed.", tone="warn")
 
 
+def mic():
+    if not active("wireplumber.service", True):
+        yield bad("Sound service", "Not running, and the microphone goes through it.", "Start it again", ["systemctl", "--user", "restart", "pipewire.service", "wireplumber.service", "pipewire-pulse.service"])
+        return
+    v = out("wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@")
+    if not v:
+        yield bad("Microphone", "None is found. A headset with one plug often needs its port chosen as a headset.", "Choose the profile", open_="Sound")
+        return
+    name = next((m[1] for x in out("wpctl", "inspect", "@DEFAULT_AUDIO_SOURCE@").splitlines() if (m := re.search(r'node\.description = "(.+)"', x))), "The microphone")
+    if "MUTED" in v:
+        yield bad("Microphone", f"{name} is muted.", "Let it hear", ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "0"])
+    elif float(re.search(r"[\d.]+", v)[0]) < .2:
+        yield bad("Microphone", f"{name} is turned down.", "Turn it up", ["wpctl", "set-volume", "@DEFAULT_AUDIO_SOURCE@", "80%"])
+    else:
+        yield ok("Microphone", f"{name}, at {round(float(re.search(r'[0-9.]+', v)[0]) * 100)} %.")
+    yield bad("In one program only", "That program may listen to another microphone, or may have been told not to listen.", "See who may", open_="Programs and permissions", tone="off")
+
+
+def camera():
+    cams = sorted(Path("/sys/class/video4linux").glob("video*")) if Path("/sys/class/video4linux").is_dir() else []
+    if not cams:
+        yield bad("Camera", "The kernel sees none. Many laptops have a slide or a key that cuts it off; one that is cut off looks as if it were not there.", tone="bad")
+        return
+    yield ok("Camera", "Found: " + ", ".join(sorted({(c / "name").read_text().strip() for c in cams})) + ".")
+    who = {out("ps", "-o", "comm=", "-p", x) for x in out("sh", "-c", "fuser /dev/video* 2>/dev/null").split()} - {""}
+    if who:
+        yield bad("In use", "One program at a time can have it, and it is held by " + ", ".join(sorted(who)) + ". Close that one first.", tone="warn")
+    yield bad("In one program only", "A browser asks for each page; the answer is kept beside the address. Other programs are listed in Settings.", "See who may", open_="Programs and permissions", tone="off")
+
+
+def keys():
+    txt = Path("/proc/bus/input/devices").read_text() if Path("/proc/bus/input/devices").exists() else ""
+    have = lambda w: bool(re.search(w, txt, re.I))
+    yield ok("Keyboard", "The kernel sees one.") if re.search(r"Handlers=.*kbd", txt) else bad("Keyboard", "The kernel sees none. Try another port; one without a cable may need a new battery.")
+    yield ok("Mouse or touchpad", "The kernel sees one.") if re.search(r"Handlers=.*mouse", txt) else bad("Mouse or touchpad", "The kernel sees none. Try another port or a new battery.")
+    conf = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    off = [m[1] for f in ("kcminputrc",) if (conf / f).exists() for m in re.finditer(r"^\[Libinput\](?:\[\d+\])*\[([^\]]+)\]\n(?:[^\[]*\n)?Enabled=false", (conf / f).read_text(), re.M)]
+    if off:
+        yield bad("Switched off", ", ".join(off) + " is switched off in Settings.", "Open Touchpad" if have("touchpad") else "Open Mouse", open_="Touchpad" if have("touchpad") else "Mouse")
+    lay = next((l[11:] for l in (conf / "kxkbrc").read_text().splitlines() if l.startswith("LayoutList=")), "") if (conf / "kxkbrc").exists() else ""
+    yield bad("Wrong letters", f"The keyboard is set to: {lay or 'the layout of the system'}. Another layout, or a second one and the key that changes between them, is chosen in Settings.", "Open Keyboard", open_="Keyboard", tone="off")
+
+
+def desktop():
+    if not active("plasma-plasmashell.service", True) and not out("pgrep", "-x", "plasmashell"):
+        yield bad("Bar and dock", "The desktop is not running.", "Start it", ["systemctl", "--user", "restart", "plasma-plasmashell.service"])
+    else:
+        yield ok("Bar and dock", "The desktop is running.")
+    n = len([x for x in out("journalctl", "--user", "-b", "--no-pager", "-o", "cat", "-g", "plasmashell.*(crash|dumped core|SEGV)").splitlines() if x])
+    if n:
+        yield bad("It fell over", f"The desktop has crashed {n} times since the machine was switched on. What it keeps for speed may be broken; it can be made again.", "Make it again",
+                  ["sh", "-c", 'rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}"/plasmashell "${XDG_CACHE_HOME:-$HOME/.cache}"/plasma_theme_* "${XDG_CACHE_HOME:-$HOME/.cache}"/icon-cache.kcache; kbuildsycoca6 --noincremental; systemctl --user restart plasma-plasmashell.service'], tone="warn")
+    have = out("sudosoc-dock") if shutil.which("sudosoc-dock") else ""
+    bar = out("sudosoc-bar") if shutil.which("sudosoc-bar") else ""
+    if shutil.which("sudosoc-dock") and not (have and bar):
+        yield bad("Bar and dock", "One of them is missing. They can be put back as they came; what you pinned in the menu stays.", "Put them back", ["sh", "-c", "sudosoc-theme off; sudosoc-theme apply \"$(sudosoc-theme current)\""])
+    yield bad("Frozen, or drawn wrong", "Starts the bar, the dock and the desktop again. Your programs stay open.", "Start it again", ["systemctl", "--user", "restart", "plasma-plasmashell.service"], tone="off")
+    yield bad("An icon or a program is missing in the menu", "The list of programs is made again.", "Make it again", ["kbuildsycoca6", "--noincremental"], tone="off")
+
+
+def programs():
+    seen = {}
+    for l in out("coredumpctl", "list", "--no-legend", "--no-pager", "--since", "-7d").splitlines():
+        m = re.search(r"(?:SIG\w+|\d+) +\S+ +(/\S+)", l)
+        if m:
+            seen[Path(m[1]).name] = seen.get(Path(m[1]).name, 0) + 1
+    if seen:
+        for n, c in sorted(seen.items(), key=lambda x: -x[1])[:4]:
+            p = (out("pacman", "-Qoq", shutil.which(n) or "/nowhere").splitlines() or [""])[0]
+            yield bad(n, f"Crashed {c} {'time' if c == 1 else 'times'} this week." + (f" Installing {p} again replaces any file of it that is broken." if p else ""), *((f"Install {p} again", ["pacman", "-S", "--noconfirm", p], True) if p else ()), tone="warn")
+    else:
+        yield ok("Crashes", "No program has crashed this week.")
+    # What an ordinary user may not look into is not missing.
+    lost = sorted({m[1] for m in re.finditer(r"^warning: (\S+): /\S+ \(No such file or directory\)", run("env", "LC_ALL=C", "pacman", "-Qkq", timeout=60).stderr, re.M)})
+    if lost:
+        names = lost[:12]
+        yield bad("Files that are gone", "Parts of these are missing: " + ", ".join(names) + ".", "Put them back", ["pacman", "-S", "--noconfirm", *names], True)
+    else:
+        yield ok("Files of programs", "All there.")
+    yield bad("It does not open, and says nothing", "Start it in the terminal by its name: there it says why. One you have held back in Settings may need what was taken from it.", "See what is held back", open_="Programs and permissions", tone="off")
+
+
+def update():
+    if Path("/var/lib/pacman/db.lck").exists():
+        busy = out("pgrep", "-x", "pacman") or out("pgrep", "-x", "packagekitd")
+        yield bad("The lock", "Another update or installation is at work. Let it finish.", tone="warn") if busy else bad("The lock", "An installation was cut off and left its lock behind, so nothing can be installed.", "Take the lock off", ["rm", "-f", "/var/lib/pacman/db.lck"], True)
+    else:
+        yield ok("The lock", "Nothing stands in the way.")
+    d = shutil.disk_usage("/")
+    if d.free < 3 * 2**30:
+        yield bad("Room", f"{d.free / 2**30:.1f} GB is left, and an update needs about three.", "Clean up", open_="Clean up")
+    age = max((p.stat().st_mtime for p in Path("/var/lib/pacman/sync").glob("*.db")), default=0) if Path("/var/lib/pacman/sync").is_dir() else 0
+    import time
+    if age and time.time() - age > 30 * 86400:
+        yield bad("Signatures", "The last update was more than a month ago. The keys that sign packages change, and with old ones every package is refused.", "Renew the keys", ["pacman", "-Sy", "--needed", "--noconfirm", "archlinux-keyring"], True, tone="warn")
+    m = Path("/etc/pacman.d/mirrorlist")
+    first = (re.search(r"^Server\s*=\s*(\S+)", m.read_text(), re.M) or [None, ""])[1] if m.exists() else ""
+    if first:
+        url = first.replace("$repo", "core").replace("$arch", "x86_64") + "/core.db"
+        code = out("curl", "-sIL", "-o", "/dev/null", "-m", "8", "-w", "%{http_code}", url)
+        host = first.split("/")[2]
+        if code != "200":
+            fix = ("Find better ones", ["sh", "-c", "reflector --latest 15 --protocol https --sort rate --save /etc/pacman.d/mirrorlist"], True) if shutil.which("reflector") else ()
+            yield bad("Where packages come from", f"{host} does not answer.", *fix, tone="bad")
+        else:
+            yield ok("Where packages come from", f"{host} answers.")
+    yield bad("It still does not update", "Updates shows what the last one said, line by line.", "Open Updates", open_="Updates", tone="off")
+
+
+def sleep():
+    how = Path("/sys/power/mem_sleep").read_text() if Path("/sys/power/mem_sleep").exists() else ""
+    if "mem" not in (Path("/sys/power/state").read_text() if Path("/sys/power/state").exists() else ""):
+        yield bad("Sleep", "This machine cannot sleep, or its firmware has it switched off. Inside a virtual machine that is as it should be.", tone="warn")
+        return
+    yield ok("Sleep", "The machine can do it" + (", the light way only, so its battery goes down while it sleeps." if how and "deep" not in how else "."))
+    hold = [l for l in out("systemd-inhibit", "--list", "--no-legend", "--no-pager").splitlines() if re.search(r"\bsleep\b.*\bblock\b", l)]
+    if hold:
+        yield bad("Kept awake", "These do not let it sleep: " + ", ".join(sorted({l.split()[0] for l in hold})) + ".", tone="warn")
+    if Path("/proc/driver/nvidia").is_dir() and out("systemctl", "is-enabled", "nvidia-suspend.service") not in ("enabled", "static"):
+        yield bad("NVIDIA", "Its driver needs a service to keep what is on the screen during sleep. Without it the screen can stay black afterwards.", "Turn it on", ["systemctl", "enable", "nvidia-suspend.service", "nvidia-hibernate.service", "nvidia-resume.service"], True)
+    last = out("journalctl", "-b", "-k", "--no-pager", "-o", "cat", "-g", "PM: (suspend exit|.*failed to suspend)").splitlines()
+    if any("failed" in x for x in last):
+        yield bad("Last time", "Something refused: " + last[-1][:160], tone="warn")
+    yield bad("When it sleeps", "The lid, the power button and how long it waits are set in one place.", "Open Power", open_="Power", tone="off")
+
+
 ALL = {"sound": (sound, "No sound", "Nothing is heard, or it comes out of the wrong place"), "network": (network, "No internet", "Pages do not open, or Wi-Fi does not connect"),
        "bluetooth": (bluetooth, "Bluetooth", "A device is not found or will not connect"), "screen": (screen, "The screen", "Wrong size, blurred, black, or everything is slow to draw"),
-       "printer": (printer, "The printer", "It is not found, or nothing comes out"), "slow": (slow, "Everything is slow", "Programs take long to answer"), "space": (space, "No room", "The disk is full")}
+       "printer": (printer, "The printer", "It is not found, or nothing comes out"), "slow": (slow, "Everything is slow", "Programs take long to answer"), "space": (space, "No room", "The disk is full"),
+       "mic": (mic, "The microphone", "Others do not hear you"), "camera": (camera, "The camera", "Black, or not found"), "keys": (keys, "Keyboard, mouse, touchpad", "No answer, or the wrong letters"),
+       "desktop": (desktop, "Bar, dock or desktop", "Missing, frozen or drawn wrong"), "programs": (programs, "A program", "Does not open, or closes by itself"), "update": (update, "Updates", "They stop, or packages are refused"),
+       "sleep": (sleep, "Sleep", "Does not sleep, or stays black afterwards")}
+
+
+def everything():
+    """Every problem there is a way to see, at once. What only a person can tell
+    (tone off) is left out."""
+    from concurrent.futures import ThreadPoolExecutor
+    def one(k):
+        try:
+            l = [dict(s, of=k) for s in ALL[k][0]()]
+            # A machine without Bluetooth, a camera or a printer has nothing wrong with it.
+            if k in ("bluetooth", "camera", "printer", "sleep") and l and l[0]["tone"] != "ok":
+                return []
+            return [s for s in l if s["tone"] != "off"]
+        except Exception as e:                  # one that cannot look does not stop the rest
+            return [dict(bad(ALL[k][1], f"It could not look: {e}", tone="warn"), of=k)]
+    with ThreadPoolExecutor(6) as t:
+        rows = [s for l in t.map(one, [k for k in ALL if k != "all"]) for s in l]
+    seen, l = set(), []
+    for s in rows:
+        k = (s["says"], tuple(s.get("cmd") or ()))
+        if k not in seen:
+            seen.add(k)
+            l.append(s)
+    return sorted(l, key=lambda s: ("bad", "warn", "ok").index(s["tone"]))
 
 
 def main(a):
@@ -274,6 +430,8 @@ def main(a):
         for k, (_, n, about) in ALL.items():
             print(f"  {k:<11}{n}: {about}")
         return 0
+    if a[0] == "all":
+        ALL["all"] = (everything, "Everything", "All of it at once")
     if a[0] not in ALL:
         print(f"Not known: {a[0]}. One of: {' '.join(ALL)}", file=sys.stderr)
         return 2

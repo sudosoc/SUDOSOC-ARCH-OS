@@ -18,7 +18,7 @@ var LIST = [
     { name: "Notifications", icon: "preferences-desktop-notification", go: "Notifications" },
     { name: "Date and time", icon: "preferences-system-time", go: "Date and time" },
     { name: "Users", icon: "preferences-system-users", go: "Users" },
-    { name: "My picture", icon: "user-identity", go: "Picture" },
+    { name: "My picture", icon: "user-identity", go: "Users" },
     { name: "Language", icon: "preferences-desktop-locale", go: "Language" },
     { name: "Power", icon: "preferences-system-power-management", go: "Power" },
     { name: "Protection", icon: "preferences-security", go: "Protection" },

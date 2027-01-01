@@ -21,7 +21,7 @@ def same(what, got, want):
         bad.append(f"{what}: {got!r} and not {want!r}")
 
 
-D = {"board": "auto", "pad": "auto", "echo": "fog"}
+D = {"board": "auto", "pad": "auto", "echo": "fog", "beads": "drop"}
 same("Without a file", (L.current(), L.typing()), (L.clean(L.ready()[0]["look"]), D))
 L.put(L.ready()[1]["look"], echo="key", pad="numbers")
 L.put(L.ready()[2]["look"])

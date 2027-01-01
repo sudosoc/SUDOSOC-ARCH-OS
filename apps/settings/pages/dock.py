@@ -111,7 +111,7 @@ class Dock(Draft):
         self.fill(s["items"])
         own = dock.drawer() or {}
         there = dock.pieces() or {}
-        return {"items": tuple(s["items"]), "hide": s["hide"], "size": s["size"], **dock.style(), **(dock.stand() or {}), **{"piece " + k: there.get(k) is not None for k in self.ticks},
+        return {"items": tuple(s["items"]), "hide": s["hide"], "size": s["size"], **{k: v for k, v in dock.style().items() if k in dock.PLAIN}, **(dock.stand() or {}), **{"piece " + k: there.get(k) is not None for k in self.ticks},
                 **({"where": dock.button() or "among", **{("d " + k if k in self.slides else k): v for k, v in own.items()}} if own else {})}
 
     def fill(self, items):

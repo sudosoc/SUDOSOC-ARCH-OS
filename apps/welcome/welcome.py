@@ -3,7 +3,7 @@
 Welcome - the first few choices, asked once.
 
   sudosoc-welcome           open it
-  sudosoc-welcome --first   open it only if it was never finished
+  sudosoc-welcome --first   at the first login, and not by itself again
 
 Nothing is changed while you go through it. The last page lists what will
 happen and does it, one line at a time.
@@ -496,8 +496,11 @@ class Welcome(QWidget):
 
 
 def main():
-    if "--first" in sys.argv and DONE.exists():
-        return 0
+    if "--first" in sys.argv:
+        if DONE.exists():
+            return 0
+        DONE.parent.mkdir(parents=True, exist_ok=True)      # asked once; the menu and About open it again
+        DONE.write_text("1\n")
     app = QApplication(sys.argv[:1])
     app.setApplicationName("Welcome")
     app.setDesktopFileName("sudosoc-welcome")

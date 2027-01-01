@@ -38,7 +38,7 @@ class Security(Page):
         c = self.card("Tools")
         c.v.addLayout(grid([Tile("sudosoc-arsenal", "Arsenal", "Browse and install security tools", lambda: self.runner.run(["sudosoc-arsenal"], "Opening Arsenal...", "Arsenal is open.")),
                             Tile("firewall-config", "Firewall", "Rules, zones and services", self.firewall),
-                            Tile("preferences-desktop-screensaver", "Screen lock", "When, and how soon", lambda: self.app.go("kcm_screenlocker"))], 3))
+                            Tile("preferences-desktop-screensaver", "Screen off and lock", "When, and how soon", lambda: self.app.go("Screen off and lock"))], 3))
 
     def firewall(self):
         if system.have("firewall-config"):
