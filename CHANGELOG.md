@@ -14,6 +14,7 @@ three speeds, and red for what is on or chosen.
 - The keyboard on the screen has the looks of the one on the lock screen, in
   English and Arabic. Its tile is in the control centre, or `sudosoc-control
   keyboard on`. It is off until asked for.
+- Kate and KWrite show code in the colours of the theme, by day and by night.
 - An update that makes our windows slower to open, or that brings a size, a
   corner or a speed of its own, no longer passes the tests.
 

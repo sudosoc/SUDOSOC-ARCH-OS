@@ -452,6 +452,31 @@ PaddingBottom={P}
 
 # --------------------------------------------------------- colour scheme
 
+def writing(t):
+    """The colours of text in Kate, KWrite and whatever else shows code in KDE's
+    way. They take the theme whose page is the colour of ours, so it has to be it."""
+    c, dark = t["colors"], t["dark"]
+    lean = lambda h: mix(h, c["text"], .25) if dark else mix(h, "#000000", .25)
+    red, blue, green, amber = lean(c["line"]), lean(c["link"]), lean(c["success"]), lean(c["warning"])
+    inks = {"Normal": c["text"], "Keyword": red, "Function": blue, "Variable": c["text"], "ControlFlow": red, "Operator": c["text"], "BuiltIn": blue, "Extension": blue,
+            "Preprocessor": amber, "Attribute": blue, "Char": green, "SpecialChar": amber, "String": green, "VerbatimString": green, "SpecialString": green, "Import": red,
+            "DataType": blue, "DecVal": amber, "BaseN": amber, "Float": amber, "Constant": amber, "Comment": c["muted"], "Documentation": c["muted"], "Annotation": amber,
+            "CommentVar": c["muted"], "RegionMarker": c["muted"], "Information": blue, "Warning": amber, "Alert": c["error"], "Others": green, "Error": c["error"]}
+    styles = {k: {"text-color": v, "selected-text-color": c["seltext"]} for k, v in inks.items()}
+    for k in ("Keyword", "ControlFlow", "Alert"):
+        styles[k]["bold"] = True
+    styles["Error"]["underline"] = True
+    bg, soft = mix(c["bg"], c["surface"], .35), c["surface2"]
+    edit = {"BackgroundColor": bg, "TextSelection": c["sel"], "CurrentLine": c["surface"], "SearchHighlight": mix(bg, c["warning"], .45), "ReplaceHighlight": mix(bg, c["success"], .45),
+            "BracketMatching": mix(bg, c["line"], .35), "TabMarker": c["border"], "SpellChecking": c["error"], "IndentationLine": c["border"], "IconBorder": bg, "CodeFolding": soft,
+            "LineNumbers": c["muted"], "CurrentLineNumber": c["text"], "WordWrapMarker": c["border"], "ModifiedLines": c["warning"], "SavedLines": c["success"], "Separator": c["border"],
+            "MarkBookmark": c["link"], "MarkBreakpointActive": c["error"], "MarkBreakpointReached": c["warning"], "MarkBreakpointDisabled": c["muted"], "MarkExecution": c["muted"],
+            "MarkWarning": c["warning"], "MarkError": c["error"], "TemplateBackground": c["surface"], "TemplatePlaceholder": mix(bg, c["success"], .3),
+            "TemplateFocusedPlaceholder": mix(bg, c["success"], .45), "TemplateReadOnlyPlaceholder": mix(bg, c["error"], .3)}
+    return json.dumps({"metadata": {"copyright": ["SPDX-FileCopyrightText: SUDOSOC"], "license": "SPDX-License-Identifier: MIT", "name": f"SUDOSOC {t['name']}", "revision": 1},
+                       "text-styles": styles, "editor-colors": edit, "custom-styles": {}}, indent=1) + "\n"
+
+
 def colours(t):
     c = t["colors"]
     view = mix(c["bg"], c["surface"], .35)
@@ -481,3 +506,4 @@ if __name__ == "__main__":
     desktoptheme(R_, T_)
     aurorae(R_, T_)
     write(R_ / f"color-schemes/SUDOSOC-{T_['id']}.colors", colours(T_))
+    write(R_ / f"org.kde.syntax-highlighting/themes/sudosoc-{T_['id']}.theme", writing(T_))

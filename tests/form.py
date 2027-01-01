@@ -29,6 +29,16 @@ for f in sorted((ROOT / "apps").rglob("*.py")):
     for m in re.finditer(r"head_font\(([\d.]+)", t):
         if m[1] not in SIZES:
             bad.append(f"{f.relative_to(ROOT)}: a heading of {m[1]}; there are {', '.join(sorted(SIZES, key=float))}")
+# Kate takes the colours whose page is the colour of ours, to the last figure.
+sys.path.insert(0, str(ROOT / "branding/identity"))
+import json  # noqa: E402
+import gen_plasma  # noqa: E402
+from core import load, rgbs  # noqa: E402
+for f in sorted((ROOT / "themes").glob("*.json")):
+    t = load(f)
+    page = rgbs(json.loads(gen_plasma.writing(t))["editor-colors"]["BackgroundColor"])
+    if f"[Colors:View]\nBackgroundNormal={page}\n" not in gen_plasma.colours(t):
+        bad.append(f"{f.name}: the page of Kate is not the colour of the page")
 if bad:
     sys.exit("\n".join(bad))
 print("Every surface takes its measures from one place")

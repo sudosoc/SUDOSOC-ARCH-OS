@@ -194,7 +194,7 @@ if [[ -x /usr/local/bin/sudosoc-theme && -d /usr/share/plasma/shells/com.sudosoc
     fi
 fi
 shopt -s nullglob
-FILES+=(/usr/share/wallpapers/SUDOSOC-* /usr/share/color-schemes/SUDOSOC-*.colors)
+FILES+=(/usr/share/wallpapers/SUDOSOC-* /usr/share/org.kde.syntax-highlighting/themes/sudosoc-*.theme /usr/share/color-schemes/SUDOSOC-*.colors)
 shopt -u nullglob
 
 # It has a file on the disk and a word in the boot menu; only it knows both.
