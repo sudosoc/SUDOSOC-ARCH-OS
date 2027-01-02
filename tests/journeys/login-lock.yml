@@ -1,0 +1,41 @@
+# The shortest day there is: start the machine, log in with a password, reach
+# the desktop, lock it, and come back. Every step says what the screen is
+# expected to do and how long it may take; the pictures are what it actually
+# did, in order.
+name: log in, lock, come back
+
+steps:
+  - name: the boot menu
+    wait: {still: 30}
+    shot: 01-boot-menu
+
+  - name: the login screen
+    wait: {change: 180, still: 180}
+    shot: 02-login-screen
+
+  - name: type the password
+    text: "{password}"
+    type_delay: 0.12
+    wait: {change: 6, still: 12}
+    shot: 03-password-typed
+
+  - name: enter, and the desktop
+    key: ret
+    wait: {change: 30, still: 150}
+    shot: 04-desktop
+
+  - name: lock with meta and l
+    key: meta_l+l
+    wait: {change: 15, still: 40}
+    shot: 05-locked
+
+  - name: type the password on the lock screen
+    text: "{password}"
+    type_delay: 0.12
+    wait: {change: 6, still: 12}
+    shot: 06-lock-password-typed
+
+  - name: enter, and the desktop again
+    key: ret
+    wait: {change: 20, still: 60}
+    shot: 07-unlocked

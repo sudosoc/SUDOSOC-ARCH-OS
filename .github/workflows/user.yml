@@ -1,0 +1,84 @@
+# A machine that really starts, with somebody outside it using the keyboard.
+# By hand, or when the files of this test itself change - not on every push:
+# one run costs a machine, a disk and half an hour.
+name: automated user
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/user.yml"
+      - "tests/user-disk.sh"
+      - "tests/user.sh"
+      - "tests/drive.py"
+      - "tests/journeys/**"
+permissions:
+  contents: read
+concurrency:
+  group: user-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The disk is built once and kept. Changing a journey or the driver does not
+  # build it again: the key below only watches what goes onto the disk.
+  disk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: key
+        run: echo "key=disk-${{ hashFiles('install.sh', 'installer/**', 'bin/**', 'apps/**', 'branding/**', 'themes/**', 'tests/user-disk.sh') }}" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: /var/tmp/sudosoc-user/disk.qcow2
+          key: ${{ steps.key.outputs.key }}
+      - name: Make room
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache
+          docker image prune -af >/dev/null || true
+          df -h /
+      - name: Build the disk
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-utils
+          sudo tests/user-disk.sh
+          sudo chmod a+r /var/tmp/sudosoc-user/disk.qcow2
+          ls -lh /var/tmp/sudosoc-user/disk.qcow2
+      - name: Keep the installer's log whatever happened
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        run: sudo chmod -R a+r /var/tmp/sudosoc-user || true
+      - if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: install-log
+          path: /var/tmp/sudosoc-user/install.log
+
+  journeys:
+    needs: disk
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: /var/tmp/sudosoc-user/disk.qcow2
+          key: ${{ needs.disk.outputs.key }}
+          fail-on-cache-miss: true
+      - name: The tools outside the machine
+        run: |
+          get() { sudo timeout 240 sh -c 'apt-get update -qq && apt-get install -y -qq qemu-system-x86 qemu-utils'; }
+          get || get || get
+          python3 -m pip install --quiet --break-system-packages pillow pyyaml
+          sudo chmod 666 /dev/kvm || true
+          ls -l /dev/kvm
+      - name: Log in, lock, come back
+        run: tests/user.sh tests/journeys/login-lock.yml
+      # The pictures and the machine's own log, whether it went well or not.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: pictures
