@@ -1,41 +1,64 @@
 # The shortest day there is: start the machine, log in with a password, reach
-# the desktop, lock it, and come back. Every step says what the screen is
-# expected to do and how long it may take; the pictures are what it actually
-# did, in order.
+# the desktop, lock it, and come back.
+#
+# Every step says what the screen has to BE, not merely that something on it
+# moved - a boot message scrolling past is a change too, and a password typed
+# into one is a password thrown away. "graphical" means the screen is being
+# drawn on: the real size, with the shades of a desktop in it. "text" means it
+# is being written on, the way the boot menu is.
 name: log in, lock, come back
 
 steps:
+  # A picture of the menu while it is up, and no waiting for the screen to go
+  # quiet: during a start-up it only goes quiet once the greeter is there, and
+  # by then the menu is long gone. If this one fails the journey still goes on
+  # - the login screen below is what matters.
   - name: the boot menu
-    wait: {still: 30}
+    sleep: 2
+    expect: text
+    keep_going: true
     shot: 01-boot-menu
 
+  # Everything between here and the login screen is the machine starting up:
+  # text, then a splash, then the greeter. Only the last of those counts.
   - name: the login screen
-    wait: {change: 180, still: 180}
+    wait: {graphical: 180, still: 180}
+    expect: graphical
     shot: 02-login-screen
 
   - name: type the password
+    before: graphical
     text: "{password}"
     type_delay: 0.12
     wait: {change: 6, still: 12}
+    expect: graphical
     shot: 03-password-typed
 
   - name: enter, and the desktop
+    before: graphical
     key: ret
-    wait: {change: 30, still: 150}
+    wait: {change: 30, graphical: 150, still: 150}
+    expect: graphical
     shot: 04-desktop
 
   - name: lock with meta and l
+    before: graphical
     key: meta_l+l
     wait: {change: 15, still: 40}
+    expect: graphical
     shot: 05-locked
 
   - name: type the password on the lock screen
+    before: graphical
     text: "{password}"
     type_delay: 0.12
     wait: {change: 6, still: 12}
+    expect: graphical
     shot: 06-lock-password-typed
 
   - name: enter, and the desktop again
+    before: graphical
     key: ret
     wait: {change: 20, still: 60}
+    expect: graphical
     shot: 07-unlocked

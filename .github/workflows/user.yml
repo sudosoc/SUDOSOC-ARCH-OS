@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: key
-        run: echo "key=disk-${{ hashFiles('install.sh', 'installer/**', 'bin/**', 'apps/**', 'branding/**', 'themes/**', 'tests/user-disk.sh') }}" >>"$GITHUB_OUTPUT"
+        run: echo "key=disk-${{ hashFiles('install.sh', 'installer/**', 'bin/**', 'apps/**', 'branding/**', 'themes/**', 'tests/user-disk.sh', 'tests/user-inside.sh') }}" >>"$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         id: cache
         with:
